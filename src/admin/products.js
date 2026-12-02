@@ -132,7 +132,7 @@ const editView = ({ p, categories, error }) => {
         <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
         <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
           ${categories.map((c) => html`<option value="${c.id}" ${c.id === p.category_id ? raw('selected') : ''}>${c.name}</option>`)}</select></label>
-        <label class="fld"><span>Poids emballé (grammes) — pour le choix du timbre</span><input name="weight_g" type="number" min="0" max="30000" value="${p.weight_g || 0}" class="num"></label>
+        <label class="fld"><span>Poids du produit seul (grammes)</span><input name="weight_g" type="number" min="0" max="30000" value="${p.weight_g || 0}" class="num"><small class="hint">Sans l'emballage d'expédition ni les cadeaux : ils sont comptés à part.</small></label>
       </section>
       <section class="card">
         <h2>Référencement Google</h2>

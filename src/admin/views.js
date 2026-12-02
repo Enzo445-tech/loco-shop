@@ -287,7 +287,7 @@ export const orderDetailView = ({ order: o, events, countryName, canRefund }) =>
         <h3>Adresse de livraison</h3>
         <pre class="addr">${addr}</pre>
         <button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>
-        ${o.weight_g ? html`<p class="muted">Poids des articles : ${o.weight_g} g</p>` : ''}
+        ${o.weight_g ? html`<p class="muted">Poids des articles (sans emballage ni cadeau) : ${o.weight_g} g</p>` : ''}
       </section>
 
       ${o.status !== 'pending' && o.status !== 'cancelled' && o.status !== 'refunded' ? html`

@@ -65,6 +65,11 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.
 5. Retours éventuels sur l'éditeur visuel après ses essais.
 
+**Poids et expédition (à traiter avec l'étape 4) :**
+- Le poids saisi sur un produit = **le produit seul**, sans emballage d'expédition ni cadeau.
+- L'**emballage d'expédition** et les **cadeaux de commande** sont gérés **à part**, et c'est déjà en partie fait dans **Postmark**.
+- À faire au moment de la connexion à Postmark : calculer le poids total d'un colis = articles + emballage + cadeau(x), en reprenant ce qui existe déjà dans Postmark plutôt que de le refaire ici.
+
 **B. Étape 4 — e-mails :**
 - Connexion à son appli **Postmark** (PWA : https://github.com/Enzo445-tech/postmark — il faudra un accès en écriture).
 - E-mails clients via **Brevo** (confirmation, expédition…), e-mail à la propriétaire à chaque commande, alerte stock bas.
