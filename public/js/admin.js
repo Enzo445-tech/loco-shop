@@ -1,9 +1,12 @@
 // Petits comportements de l'admin
+// Icônes (les mêmes que côté serveur, fournies par la page)
+window.svgIcon = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.ADMIN_ICONS || {})[n] || ''}</svg>`;
+window.iconEl = (n, cls) => { const t = document.createElement('template'); t.innerHTML = svgIcon(n, cls); return t.content.firstChild; };
 document.addEventListener('click', (e) => {
   const copy = e.target.closest('[data-copy]');
   if (copy) {
     navigator.clipboard?.writeText(copy.dataset.copy).then(() => {
-      const t = copy.textContent; copy.textContent = 'Copié ✓'; setTimeout(() => { copy.textContent = t; }, 1500);
+      const t = copy.innerHTML; copy.innerHTML = `${svgIcon('check')}Copié`; setTimeout(() => { copy.innerHTML = t; }, 1500);
     });
     return;
   }
@@ -183,7 +186,7 @@ if (pform) {
     const f = document.createElement('figure');
     f.draggable = true;
     if (key) f.dataset.key = key;
-    f.innerHTML = '<img alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">×</button>';
+    f.innerHTML = '<img alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">' + svgIcon('x') + '</button>';
     if (url) f.querySelector('img').src = url;
     return f;
   };
@@ -278,11 +281,11 @@ if (menusForm) {
     custom.hidden = !obj.href || known.has(obj.href);
     const row = el('div', { class: 'mrow' },
       el('input', { class: 'lbl', value: obj[labelKey] || '', placeholder, maxlength: 60, 'aria-label': placeholder, oninput: (e) => { obj[labelKey] = e.target.value; changed(); } }),
-      dropdown ? el('div', { class: 'dest dd-note' }, '▾ Ouvre le menu déroulant ci-dessous') : el('div', { class: 'dest' }, sel, custom),
+      dropdown ? el('div', { class: 'dest dd-note' }, 'Ouvre le menu déroulant ci-dessous') : el('div', { class: 'dest' }, sel, custom),
       el('div', { class: 'mbtns' },
-        el('button', { type: 'button', class: 'btn small', title: 'Monter', disabled: i === 0, onclick: () => move(list, i, -1) }, '↑'),
-        el('button', { type: 'button', class: 'btn small', title: 'Descendre', disabled: i === list.length - 1, onclick: () => move(list, i, 1) }, '↓'),
-        el('button', { type: 'button', class: 'x', title: 'Supprimer', 'aria-label': 'Supprimer', onclick: () => { list.splice(i, 1); changed(); render(); } }, '×')));
+        el('button', { type: 'button', class: 'iconbtn', title: 'Monter', disabled: i === 0, onclick: () => move(list, i, -1) }, iconEl('up')),
+        el('button', { type: 'button', class: 'iconbtn', title: 'Descendre', disabled: i === list.length - 1, onclick: () => move(list, i, 1) }, iconEl('down')),
+        el('button', { type: 'button', class: 'x', title: 'Supprimer', 'aria-label': 'Supprimer', onclick: () => { list.splice(i, 1); changed(); render(); } }, iconEl('trash'))));
     return row;
   }
 
@@ -304,9 +307,9 @@ if (menusForm) {
     fl.replaceChildren(...footer.map((col, i) => el('div', { class: 'fcol' },
       el('div', { class: 'fcol-head' },
         el('input', { class: 'ftitle', value: col.title || '', placeholder: 'Titre de la colonne', maxlength: 60, 'aria-label': 'Titre de la colonne', oninput: (e) => { col.title = e.target.value; changed(); } }),
-        el('button', { type: 'button', class: 'btn small', title: 'Vers la gauche', disabled: i === 0, onclick: () => move(footer, i, -1) }, '←'),
-        el('button', { type: 'button', class: 'btn small', title: 'Vers la droite', disabled: i === footer.length - 1, onclick: () => move(footer, i, 1) }, '→'),
-        el('button', { type: 'button', class: 'x', title: 'Supprimer la colonne', 'aria-label': 'Supprimer la colonne', onclick: () => { if (confirm('Supprimer cette colonne et ses liens ?')) { footer.splice(i, 1); changed(); render(); } } }, '×')),
+        el('button', { type: 'button', class: 'iconbtn', title: 'Vers la gauche', disabled: i === 0, onclick: () => move(footer, i, -1) }, iconEl('left')),
+        el('button', { type: 'button', class: 'iconbtn', title: 'Vers la droite', disabled: i === footer.length - 1, onclick: () => move(footer, i, 1) }, iconEl('right')),
+        el('button', { type: 'button', class: 'x', title: 'Supprimer la colonne', 'aria-label': 'Supprimer la colonne', onclick: () => { if (confirm('Supprimer cette colonne et ses liens ?')) { footer.splice(i, 1); changed(); render(); } } }, iconEl('trash'))),
       col.links.map((l, j) => linkRow(l, col.links, j)),
       el('button', { type: 'button', class: 'link', onclick: () => { col.links.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un lien'))));
     preview();
@@ -318,7 +321,7 @@ if (menusForm) {
     pv.replaceChildren(el('span', { class: 'pv-logo' }, 'LOGO'), ...header.filter((it) => it.label).map((it) => {
       const isDd = (it.children || []).length || it.auto_categories;
       const subs = [...(it.children || []).map((c) => c.label).filter(Boolean), ...(it.auto_categories ? ['+ catégories'] : [])];
-      return el('span', { class: 'pv-item' }, it.label.toUpperCase(), isDd ? ' ▾' : '', isDd ? el('span', { class: 'pv-dd' }, subs.map((t) => el('span', {}, t.toUpperCase()))) : null);
+      return el('span', { class: 'pv-item' }, it.label.toUpperCase(), isDd ? ' +' : '', isDd ? el('span', { class: 'pv-dd' }, subs.map((t) => el('span', {}, t.toUpperCase()))) : null);
     }));
   }
 

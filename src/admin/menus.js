@@ -8,7 +8,7 @@ const menusView = ({ header, footer, destinations, copyright }) => html`
   <form method="post" action="/admin/menus" data-menus>
     <header class="ph">
       <div><h1>Menus</h1><p class="muted">Le menu du haut du site et les colonnes du pied de page.</p></div>
-      <div class="ph-actions"><a class="btn" href="/" target="_blank" rel="noopener">Voir le site ↗</a><button class="btn primary" type="submit">Enregistrer</button></div>
+      <div class="ph-actions"><a class="btn" href="/" target="_blank" rel="noopener">Voir le site</a><button class="btn primary" type="submit">Enregistrer</button></div>
     </header>
     <input type="hidden" name="header_json" value="${json(header)}" data-header-json>
     <input type="hidden" name="footer_json" value="${json(footer)}" data-footer-json>

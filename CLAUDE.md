@@ -10,6 +10,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 - **Aucun serveur payant.** Seuls coûts acceptés : frais SumUp, étiquettes d'envoi, nom de domaine.
 - Site public : **parfait sur mobile**. Admin : **pensé pour l'ordinateur (Mac)** d'abord.
 - Admin : **une seule personne**, protégée par mot de passe.
+- **Jamais d'emoji** dans l'admin ni l'éditeur : icônes simples uniquement, style pro façon Shopify.
 - Elle préfère le **visuel** au textuel (le vieil éditeur de menus en texte lui a donné « une migraine »).
 - **Sécurité** : ne jamais lui demander de coller une clé, un mot de passe ou un jeton dans la conversation. Les secrets se saisissent dans le tableau de bord Cloudflare (type « Secret ») ou via l'outil `request_credential`. Ne jamais afficher la valeur d'un secret. Filtrer la sortie du déploiement : `npx wrangler deploy 2>&1 | grep -E "Deployed|✘"`.
 - Les sauvegardes contiennent des données clients : jamais servies publiquement (`/media/backups/` est bloqué).
@@ -53,6 +54,8 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 3. Produits : éditeur, photos glisser-déposer, variantes, **programmation de mise en ligne / ouverture des ventes avec compte à rebours** (« Available in… »).
 4. Codes promo, livraison et stock, pages, sauvegardes automatiques.
 5. **Éditeur visuel** (dernière étape, validée : « pour une première version, c'est incroyable ») : aperçu cliquable ordinateur/téléphone, bandeau, en-tête et menus, sections de l'accueil, pied de page, couleurs et polices, texte des pages, référencement Google, brouillon puis Publier.
+
+6. **Refonte visuelle de l'admin et de l'éditeur, style Shopify** : barre du haut sombre, menu latéral clair, cartes, boutons, badges, cases à cocher, notifications en bas d'écran. **Aucun emoji** : uniquement des icônes simples (SVG au trait). Le jeu d'icônes est dans `ICONS` (`src/admin/views.js`) ; côté navigateur, `svgIcon(nom)` et `iconEl(nom)` (`public/js/admin.js`). Toute nouvelle icône s'ajoute dans `ICONS`.
 
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**

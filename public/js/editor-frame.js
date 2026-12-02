@@ -6,9 +6,9 @@
   style.textContent = `
     [data-section]{position:relative;cursor:pointer}
     [data-section]::after{content:"";position:absolute;inset:0;pointer-events:none;outline:2px solid transparent;outline-offset:-2px;transition:outline-color .12s;z-index:60}
-    [data-section]:hover::after{outline-color:#3b82f6}
-    [data-section].ed-on::after{outline:3px solid #3b82f6}
-    .ed-tag{position:absolute;z-index:61;top:0;left:0;background:#3b82f6;color:#fff;font:600 12px/1 -apple-system,system-ui,sans-serif;padding:5px 8px;pointer-events:none;opacity:0;transition:opacity .12s;text-transform:none;letter-spacing:0}
+    [data-section]:hover::after{outline-color:#005bd3}
+    [data-section].ed-on::after{outline:3px solid #005bd3}
+    .ed-tag{position:absolute;z-index:61;top:0;left:0;background:#005bd3;color:#fff;font:600 12px/1 -apple-system,system-ui,sans-serif;padding:5px 8px;pointer-events:none;opacity:0;transition:opacity .12s;text-transform:none;letter-spacing:0}
     [data-section]:hover>.ed-tag,[data-section].ed-on>.ed-tag{opacity:1}
     .hdr[data-section]{position:sticky}
     [data-section=home],[data-section=page],[data-section=footer]{scroll-margin-top:90px}`;

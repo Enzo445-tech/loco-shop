@@ -16,7 +16,7 @@ export const STATUS = {
 };
 export const badge = (status) => { const [l, c] = STATUS[status] || [status, 'grey']; return html`<span class="badge b-${c}">${l}</span>`; };
 
-const ICONS = {
+export const ICONS = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   orders: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
   products: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
@@ -31,8 +31,52 @@ const ICONS = {
   backups: '<path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3zM4 7v10c0 2 3.6 3 8 3s8-1 8-3V7M4 12c0 2 3.6 3 8 3s8-1 8-3"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   logout: '<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/>',
+  back: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+  next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  desktop: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  mobile: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  banner: '<path d="M4 10v4h3l6 4V6L7 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>',
+  header: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h3"/>',
+  footer: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M6.5 17.5h5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  bag: '<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',
+  cart: '<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  quote: '<path d="M10 7H6a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3v1a3 3 0 0 1-3 3M19 7h-4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3v1a3 3 0 0 1-3 3"/>',
+  imagetext: '<rect x="3" y="5" width="8" height="14" rx="1.5"/><path d="M14 8h7M14 12h7M14 16h4"/>',
+  text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  upload: '<path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  alert: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
+  dropdown: '<path d="M4 6h16M4 12h9M4 18h9M16 14l2.5 3 2.5-3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  clear: '<path d="M7 20h10M5 15l6-11h6l-3.5 6.5M8.5 14l5 5"/><path d="m4 4 16 16"/>',
+  drag: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
 };
-const icon = (n) => raw(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`);
+// Pour le JavaScript de l'admin (mêmes icônes côté navigateur)
+export const iconScript = raw(`<script>window.ADMIN_ICONS=${JSON.stringify(ICONS)}</script>`);
+export const icon = (n, cls = 'ic') => raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`);
 
 export function adminLayout({ title, active, body, settings = {}, counts = {}, flash }) {
   const nav = (href, key, label, extra = '') => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${extra}</a>`;
@@ -44,34 +88,37 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=7">
-<script src="/admin-assets/admin.js?v=7" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=8">
+<script src="/admin-assets/admin.js?v=8" defer></script>
 </head>
 <body>
+${iconScript}
+<header class="topbar">
+  <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO Clothings</span></a>
+  ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Les paiements passent par le compte de test SumUp : aucun argent réel.">${icon('info')}Mode test</span>` : ''}
+  <div class="top-actions">
+    <a class="top-btn" href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir la boutique</span></a>
+    <form method="post" action="/admin/logout"><button class="top-btn" type="submit" title="Se déconnecter">${icon('logout')}<span>Déconnexion</span></button></form>
+  </div>
+</header>
 <div class="shell">
   <aside class="side">
-    <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO <small>Admin</small></span></a>
     <nav>
       ${nav('/admin', 'home', 'Accueil')}
       ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
       ${nav('/admin/products', 'products', 'Produits')}
       ${nav('/admin/shop/promos', 'promos', 'Codes promo')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
-      <p class="side-title">Site en ligne</p>
-      <a class="side-cta" href="/admin/editor">${icon('look')}<span>Modifier le site</span></a>
+      <p class="side-title">Boutique en ligne</p>
+      ${nav('/admin/editor', 'look', 'Modifier le site')}
       ${nav('/admin/shop/pages', 'pages', 'Pages')}
       <p class="side-title">Réglages</p>
       ${nav('/admin/shop/shipping', 'shipping', 'Livraison et stock')}
       ${nav('/admin/shop/backups', 'backups', 'Sauvegardes')}
     </nav>
-    <div class="side-foot">
-      <a href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir le site</span></a>
-      <form method="post" action="/admin/logout"><button type="submit">${icon('logout')}<span>Déconnexion</span></button></form>
-    </div>
   </aside>
   <main class="main">
-    ${settings.payment_test_mode === '1' ? html`<div class="testbar"><strong>MODE TEST</strong> — les paiements passent par le compte sandbox SumUp, aucun argent réel.</div>` : ''}
-    ${flash ? html`<div class="flash ${flash.type || 'ok'}" role="status">${flash.text}</div>` : ''}
+    ${flash ? html`<div class="flash ${flash.type || 'ok'}" role="status">${icon(flash.type === 'err' ? 'alert' : 'check')}<span>${flash.text}</span></div>` : ''}
     ${body}
   </main>
 </div>
@@ -81,10 +128,11 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=7"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=8"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
-    <h1>LOCO <small>Admin</small></h1>
+    <h1>LOCO Clothings</h1>
+    <p class="sub">Connecte-toi pour gérer ta boutique.</p>
     ${noPassword ? html`<p class="flash err">Aucun mot de passe n'est configuré. Ajoute le secret <code>ADMIN_PASSWORD</code> dans Cloudflare (Workers et Pages → loco-shop → Paramètres → Variables et secrets).</p>` : ''}
     ${locked ? html`<p class="flash err">Trop d'essais. Réessaie dans 15 minutes.</p>` : ''}
     ${error ? html`<p class="flash err">Mot de passe incorrect.</p>` : ''}
@@ -118,7 +166,7 @@ export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, 
       <h2>À préparer <span class="muted">(${todo.length})</span></h2>
       ${todo.length ? html`<table class="tbl"><tbody>${todo.map((o) => html`<tr data-href="/admin/orders/${o.id}">
         <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a></td><td>${o.first_name} ${o.last_name}</td><td>${badge(o.status)}</td><td class="r">${eur(o.total_cents)}</td></tr>`)}</tbody></table>`
-        : html`<p class="empty">Rien à préparer. 👌</p>`}
+        : html`<p class="empty">Rien à préparer pour le moment.</p>`}
     </section>
     <section class="card">
       <h2>Stock bas <span class="muted">(seuil : ${threshold})</span></h2>
@@ -156,9 +204,9 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
   <header class="ph">
     <h1>Commandes</h1>
     <form class="ph-actions" method="get" action="/admin/orders/export.csv">
-      <label class="fld inline"><span>Export compta</span>
+      <label class="export"><span>Export compta</span>
         <select name="month">${months.map((m) => html`<option value="${m.value}">${m.label}</option>`)}</select></label>
-      <button class="btn" type="submit">Télécharger (.csv)</button>
+      <button class="btn" type="submit">${icon('download')}Télécharger</button>
     </form>
   </header>
   <nav class="tabs">
@@ -196,7 +244,7 @@ export const orderDetailView = ({ order: o, events, countryName, canRefund }) =>
   const addr = [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n');
   return html`
   <header class="ph">
-    <div><a class="back" href="/admin/orders">← Commandes</a>
+    <div><a class="back" href="/admin/orders">${icon('back')}Commandes</a>
       <h1>${o.number} ${badge(o.status)} ${o.test_mode ? html`<span class="badge b-yellow">test</span>` : ''}</h1>
       <p class="muted">${o.paid_at ? html`Payée le ${dt(o.paid_at)}` : html`Créée le ${dt(o.created_at)} — jamais payée`}</p></div>
   </header>
@@ -287,7 +335,7 @@ function refundDialog(o, refundable) {
   <dialog id="refund-dlg" class="dlg">
     <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}"
       data-confirm="Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client.">
-      <header><h2>Rembourser ${o.number}</h2><button type="button" class="x" data-close aria-label="Fermer">×</button></header>
+      <header><h2>Rembourser ${o.number}</h2><button type="button" class="x" data-close aria-label="Fermer">${icon('x')}</button></header>
       <table class="tbl">
         <thead><tr><th></th><th>Article</th><th class="r">Prix</th><th class="r">Quantité à rembourser</th></tr></thead>
         <tbody>${lines.map((i) => html`<tr class="${i.left ? '' : 'off'}">

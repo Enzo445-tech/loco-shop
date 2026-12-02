@@ -29,14 +29,19 @@
   };
   const media = (k) => (k ? '/media/' + k.split('/').map(encodeURIComponent).join('/') : '');
   const toFrame = (msg) => frame.contentWindow?.postMessage({ source: 'loco-editor', ...msg }, location.origin);
+  const ic = (n, cls) => window.iconEl(n, cls);
   const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- Enregistrement du brouillon ----------
   let timer = null; let saving = Promise.resolve();
   const setStatus = (t, cls = '') => { statusEl.textContent = t; statusEl.className = `ed-status ${cls}`; };
+  const toast = (t, err = false) => {
+    const n = el('div', { class: `flash ${err ? 'err toast' : 'ok'}`, role: 'status' }, ic(err ? 'alert' : 'check'), el('span', {}, t));
+    document.body.append(n); setTimeout(() => n.classList.add('hide'), 2800); setTimeout(() => n.remove(), 3400);
+  };
   function save(delay = 0) {
     clearTimeout(timer);
-    setStatus('Enregistrement…');
+    setStatus('Enregistrement…', 'saving');
     timer = setTimeout(() => {
       timer = null;
       saving = fetch('/admin/editor/draft', {
@@ -44,10 +49,10 @@
         body: JSON.stringify({ settings: state, pages: pagesDraft }),
       }).then((r) => {
         if (!r.ok) throw new Error();
-        setStatus('Modifications non publiées', 'warn');
+        setStatus('Non publié', 'warn');
         publishBtn.disabled = false; discardBtn.disabled = false;
         frame.contentWindow.location.reload();
-      }).catch(() => setStatus("Erreur d'enregistrement — vérifie ta connexion", 'err'));
+      }).catch(() => { setStatus('Erreur', 'err'); toast("Enregistrement impossible : vérifie ta connexion", true); });
     }, delay);
   }
   const typed = () => save(700);  // texte : on attend la fin de la frappe
@@ -58,7 +63,7 @@
     await flush();
     publishBtn.disabled = true;
     const r = await fetch('/admin/editor/publish', { method: 'POST' });
-    if (r.ok) { setStatus('Publié ✓ — visible par tes clients', 'ok'); discardBtn.disabled = true; frame.contentWindow.location.reload(); } else { publishBtn.disabled = false; setStatus('La publication a échoué, réessaie.', 'err'); }
+    if (r.ok) { setStatus('Publié', 'ok'); toast('Site publié : tes clients voient la nouvelle version'); discardBtn.disabled = true; frame.contentWindow.location.reload(); } else { publishBtn.disabled = false; setStatus('Non publié', 'warn'); toast('La publication a échoué, réessaie.', true); }
   });
   discardBtn.addEventListener('click', async () => {
     if (!confirm('Annuler toutes les modifications non publiées ? Le site reviendra à la version publiée.')) return;
@@ -157,41 +162,41 @@
   function destName(href) {
     if (!href) return null;
     const main = { '/': 'Accueil', '/products': 'Tous les produits', '/contact': 'Contact', '/cart': 'Panier', '/search': 'Recherche' };
-    if (main[href]) return ['🏠', main[href]];
-    let m = href.match(/^\/category\/(.+)$/); if (m) { const c = data.categories.find((x) => x.slug === m[1]); return ['🗂', `Catégorie · ${c ? c.name : m[1]}`]; }
-    m = href.match(/^\/product\/(.+)$/); if (m) { const p = data.products.find((x) => x.slug === m[1]); return ['👕', `Produit · ${p ? p.name : m[1]}`]; }
-    const pg = data.pages.find((x) => x.href === href); if (pg) return ['📄', `Page · ${pg.title}`];
-    return ['🔗', href.replace(/^https?:\/\/(www\.)?/, '')];
+    if (main[href]) return [{ '/': 'home', '/products': 'bag', '/contact': 'mail', '/cart': 'cart', '/search': 'search' }[href], main[href]];
+    let m = href.match(/^\/category\/(.+)$/); if (m) { const c = data.categories.find((x) => x.slug === m[1]); return ['folder', `Catégorie · ${c ? c.name : m[1]}`]; }
+    m = href.match(/^\/product\/(.+)$/); if (m) { const p = data.products.find((x) => x.slug === m[1]); return ['products', `Produit · ${p ? p.name : m[1]}`]; }
+    const pg = data.pages.find((x) => x.href === href); if (pg) return ['pages', `Page · ${pg.title}`];
+    return ['link', href.replace(/^https?:\/\/(www\.)?/, '')];
   }
   function linkPick(label, get, set, o = {}) {
     const wrap = el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label));
     const draw = (opened = false) => {
       const cur = destName(get());
       const btn = el('button', { type: 'button', class: `elink ${cur ? '' : 'empty'}`, onclick: () => draw(!opened) },
-        cur ? [el('span', { class: 'elink-ic' }, cur[0]), el('span', { class: 'elink-t' }, cur[1])] : el('span', { class: 'elink-t' }, o.none || 'Choisir où mène le lien…'),
-        el('span', { class: 'elink-chev' }, opened ? '▴' : '▾'));
+        cur ? [el('span', { class: 'elink-ic' }, ic(cur[0])), el('span', { class: 'elink-t' }, cur[1])] : el('span', { class: 'elink-t' }, o.none || 'Choisir où mène le lien…'),
+        el('span', { class: 'elink-chev' }, ic(opened ? 'up' : 'down')));
       const kids = [btn];
       if (opened) {
         const list = el('div', { class: 'epick-list' });
         const search = el('input', { class: 'epick-search', placeholder: 'Rechercher…', oninput: () => fill(search.value) });
         const choose = (href) => { set(href); changed(); draw(false); if (o.rerender) render(); };
-        const item = (ic, t, href, img) => el('button', { type: 'button', class: `epick-i ${get() === href ? 'on' : ''}`, onclick: () => choose(href) },
-          img ? el('img', { src: img, alt: '' }) : el('span', { class: 'epick-ic' }, ic), el('span', {}, t));
+        const item = (icn, t, href, img) => el('button', { type: 'button', class: `epick-i ${get() === href ? 'on' : ''}`, onclick: () => choose(href) },
+          img ? el('img', { src: img, alt: '' }) : el('span', { class: 'epick-ic' }, ic(icn)), el('span', {}, t));
         const fill = (q = '') => {
           const ok = (t) => t.toLowerCase().includes(q.toLowerCase());
           const groups = [
-            ['Pages principales', [['🏠', 'Accueil', '/'], ['🛍', 'Tous les produits', '/products'], ['✉️', 'Contact', '/contact']]],
-            ['Catégories', data.categories.map((c) => ['🗂', c.name, `/category/${c.slug}`])],
-            ['Produits', data.products.map((p) => ['👕', p.name, `/product/${p.slug}`, p.img])],
-            ['Pages', data.pages.map((p) => ['📄', p.title, p.href])],
+            ['Pages principales', [['home', 'Accueil', '/'], ['bag', 'Tous les produits', '/products'], ['mail', 'Contact', '/contact']]],
+            ['Catégories', data.categories.map((c) => ['folder', c.name, `/category/${c.slug}`])],
+            ['Produits', data.products.map((p) => ['products', p.name, `/product/${p.slug}`, p.img])],
+            ['Pages', data.pages.map((p) => ['pages', p.title, p.href])],
           ];
           list.replaceChildren(...groups.map(([g, items]) => {
             const f = items.filter((i) => ok(i[1]));
             return f.length ? el('div', { class: 'epick-g' }, el('p', {}, g), f.map((i) => item(...i))) : null;
           }).filter(Boolean),
           el('div', { class: 'epick-g' }, el('p', {}, 'Autre site (Instagram, TikTok…)'),
-            el('div', { class: 'epick-url' }, el('input', { placeholder: 'https://…', value: /^https?:/.test(get() || '') ? get() : '' }),
-              el('button', { type: 'button', class: 'btn small', onclick: (e) => { const v = e.target.previousSibling.value.trim(); if (/^https?:\/\/.+/.test(v)) choose(v); else alert('Colle une adresse qui commence par https://'); } }, 'OK'))),
+            el('div', { class: 'epick-url' }, el('input', { class: 'epick-urlin', placeholder: 'https://…', value: /^https?:/.test(get() || '') ? get() : '' }),
+              el('button', { type: 'button', class: 'btn small', onclick: (e) => { const v = e.currentTarget.parentNode.querySelector('input').value.trim(); if (/^https?:\/\/.+/.test(v)) choose(v); else alert('Colle une adresse qui commence par https://'); } }, 'OK'))),
           o.allowNone !== false ? el('button', { type: 'button', class: 'link epick-none', onclick: () => choose('') }, 'Pas de lien') : null);
         };
         fill();
@@ -213,16 +218,16 @@
           el('div', { class: 'eitem-h', onclick: () => { openItem = isOpen ? null : it; if (!isOpen && onOpen) onOpen(i); render(); } },
             el('span', { class: 'eitem-t' }, title(it, i)),
             el('span', { class: 'eitem-btns', onclick: (e) => e.stopPropagation() },
-              el('button', { type: 'button', title: 'Monter', disabled: i === 0, onclick: () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; changed(); render(); } }, '↑'),
-              el('button', { type: 'button', title: 'Descendre', disabled: i === items.length - 1, onclick: () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; changed(); render(); } }, '↓'),
-              el('button', { type: 'button', class: 'del', title: 'Supprimer', disabled: items.length <= min, onclick: () => { if (confirm('Supprimer cet élément ?')) { items.splice(i, 1); changed(); render(); } } }, '🗑'))),
+              el('button', { type: 'button', class: 'iconbtn', title: 'Monter', disabled: i === 0, onclick: () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; changed(); render(); } }, ic('up')),
+              el('button', { type: 'button', class: 'iconbtn', title: 'Descendre', disabled: i === items.length - 1, onclick: () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; changed(); render(); } }, ic('down')),
+              el('button', { type: 'button', class: 'iconbtn del', title: 'Supprimer', disabled: items.length <= min, onclick: () => { if (confirm('Supprimer cet élément ?')) { items.splice(i, 1); changed(); render(); } } }, ic('trash')))),
           isOpen ? el('div', { class: 'eitem-b' }, body(it, i)) : null);
       }),
-      add ? el('button', { type: 'button', class: 'eadd', onclick: () => { const n = add(); items.push(n); openItem = n; changed(); render(); } }, addLabel) : null);
+      add ? el('button', { type: 'button', class: 'eadd', onclick: () => { const n = add(); items.push(n); openItem = n; changed(); render(); } }, ic('plus'), addLabel.replace(/^\+ /, '')) : null);
   }
 
   // ---------- Contenu du panneau ----------
-  const SEC_ICONS = { slideshow: '🖼', products: '🛍', quote: '❝', image_text: '◧', image: '🏞', text: '¶' };
+  const SEC_ICONS = { slideshow: 'slides', products: 'grid', quote: 'quote', image_text: 'imagetext', image: 'image', text: 'text' };
   const SEC_HELP = {
     slideshow: 'Grandes images défilantes avec titre et bouton.',
     products: 'Une grille de produits (mis en avant, récents ou d\'une catégorie).',
@@ -237,10 +242,10 @@
     return (s.title || s.text || '').slice(0, 40);
   };
   const head = (title, sub) => el('div', { class: 'ep-head' },
-    el('button', { type: 'button', class: 'ep-back', onclick: () => { view = { kind: 'list' }; openItem = null; render(); } }, '←'),
+    el('button', { type: 'button', class: 'ep-back', title: 'Retour', 'aria-label': 'Retour', onclick: () => { view = { kind: 'list' }; openItem = null; render(); highlight(); } }, ic('back')),
     el('div', {}, el('h2', {}, title), sub ? el('p', {}, sub) : null));
-  const card = (ic, title, sub, onclick, extra) => el('div', { class: 'ecard', onclick }, el('span', { class: 'ecard-ic' }, ic),
-    el('span', { class: 'ecard-t' }, el('b', {}, title), sub ? el('small', {}, sub) : null), extra || el('span', { class: 'ecard-go' }, '›'));
+  const card = (icn, title, sub, onclick, extra, cls = '') => el('div', { class: `ecard ${cls}`, onclick }, el('span', { class: 'ecard-ic' }, ic(icn)),
+    el('span', { class: 'ecard-t' }, el('b', {}, title), sub ? el('small', {}, sub) : null), extra || el('span', { class: 'ecard-go' }, ic('right')));
 
   function open(kind, id) {
     view = { kind, id };
@@ -259,26 +264,26 @@
     return [
       el('div', { class: 'ep-intro' }, el('h2', {}, 'Modifier le site'), el('p', {}, "Clique directement sur une zone de l'aperçu, ou choisis-la ci-dessous. Rien n'est visible par tes clients avant « Publier ».")),
       el('p', { class: 'ep-group' }, 'En haut de toutes les pages'),
-      card('📣', "Bandeau d'annonce", state.banner_enabled ? state.banner_text : 'Masqué', () => open('banner')),
-      card('☰', 'En-tête', 'Logo et menu', () => open('header')),
+      card('banner', "Bandeau d'annonce", state.banner_enabled ? state.banner_text : 'Masqué', () => open('banner')),
+      card('header', 'En-tête', 'Logo et menu', () => open('header')),
       isHome ? [
         el('p', { class: 'ep-group' }, "Sections de l'accueil"),
         secs.map((s, i) => card(SEC_ICONS[s.type], data.sectionTypes[s.type], secSummary(s), () => open('home', s.id),
           el('span', { class: 'ecard-btns', onclick: (e) => e.stopPropagation() },
-            el('button', { type: 'button', title: s.hidden ? 'Afficher' : 'Masquer', class: s.hidden ? 'off' : '', onclick: () => { s.hidden = !s.hidden; changed(); render(); } }, s.hidden ? '🙈' : '👁'),
-            el('button', { type: 'button', title: 'Monter', disabled: i === 0, onclick: () => { [secs[i - 1], secs[i]] = [secs[i], secs[i - 1]]; changed(); render(); } }, '↑'),
-            el('button', { type: 'button', title: 'Descendre', disabled: i === secs.length - 1, onclick: () => { [secs[i + 1], secs[i]] = [secs[i], secs[i + 1]]; changed(); render(); } }, '↓')))),
-        el('button', { type: 'button', class: 'eadd big', onclick: () => { view = { kind: 'add' }; render(); } }, '+ Ajouter une section'),
+            el('button', { type: 'button', title: s.hidden ? 'Afficher la section' : 'Masquer la section', class: `iconbtn ${s.hidden ? 'off' : ''}`, onclick: () => { s.hidden = !s.hidden; changed(); render(); } }, ic(s.hidden ? 'eyeoff' : 'eye')),
+            el('button', { type: 'button', class: 'iconbtn', title: 'Monter', disabled: i === 0, onclick: () => { [secs[i - 1], secs[i]] = [secs[i], secs[i - 1]]; changed(); render(); } }, ic('up')),
+            el('button', { type: 'button', class: 'iconbtn', title: 'Descendre', disabled: i === secs.length - 1, onclick: () => { [secs[i + 1], secs[i]] = [secs[i], secs[i + 1]]; changed(); render(); } }, ic('down'))), s.hidden ? 'hidden' : '')),
+        el('button', { type: 'button', class: 'eadd big', onclick: () => { view = { kind: 'add' }; render(); } }, ic('plus'), 'Ajouter une section'),
       ] : null,
-      pageSlug ? [el('p', { class: 'ep-group' }, 'Cette page'), card('📄', 'Contenu de la page', 'Titre et texte', () => open('page', pageSlug))] : null,
+      pageSlug ? [el('p', { class: 'ep-group' }, 'Cette page'), card('pages', 'Contenu de la page', 'Titre et texte', () => open('page', pageSlug))] : null,
       !isHome && !pageSlug ? el('p', { class: 'ep-note' }, path.startsWith('/product') || path.startsWith('/categ') || path === '/products'
-        ? ['Le contenu de cette page vient de tes produits. ', el('a', { href: '/admin/products', target: '_blank' }, 'Modifier les produits ↗')]
+        ? ['Le contenu de cette page vient de tes produits. ', el('a', { href: '/admin/products', target: '_blank', class: 'ext' }, 'Modifier les produits', ic('external', 'ic-s'))]
         : 'Cette page a un contenu fixe. Le bandeau, l\'en-tête, le pied de page et les couleurs se modifient ici.') : null,
       el('p', { class: 'ep-group' }, 'En bas de toutes les pages'),
-      card('▁', 'Pied de page', 'Liens, réseaux sociaux, copyright', () => open('footer')),
+      card('footer', 'Pied de page', 'Liens, réseaux sociaux, copyright', () => open('footer')),
       el('p', { class: 'ep-group' }, 'Style du site'),
-      card('🎨', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
-      card('🔍', 'Référencement Google', 'Nom du site et description', () => open('seo')),
+      card('look', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
+      card('globe', 'Référencement Google', 'Nom du site et description', () => open('seo')),
     ];
   }
 
@@ -287,7 +292,7 @@
       el('div', { class: 'eadd-grid' }, Object.entries(data.sectionTypes).map(([type, name]) => el('button', { type: 'button', class: 'eadd-card', onclick: () => {
         const s = newSection(type);
         state.home_sections.push(s); changed(); open('home', s.id);
-      } }, el('span', { class: 'eadd-ic' }, SEC_ICONS[type]), el('b', {}, name), el('small', {}, SEC_HELP[type]))))];
+      } }, el('span', { class: 'eadd-ic' }, ic(SEC_ICONS[type])), el('b', {}, name), el('small', {}, SEC_HELP[type]))))];
   }
   function newSection(type) {
     const id = uid();
@@ -307,7 +312,7 @@
     const body = [];
     if (s.type === 'slideshow') {
       body.push(itemList(s.slides, {
-        title: (sl, i) => [el('span', { class: 'eitem-thumb' }, sl.image_key ? el('img', { src: media(sl.image_key), alt: '' }) : '▭'), `Diapositive ${i + 1}${sl.title ? ` · ${sl.title}` : ''}`],
+        title: (sl, i) => [el('span', { class: 'eitem-thumb' }, sl.image_key ? el('img', { src: media(sl.image_key), alt: '' }) : ic('image', 'ic-s')), `Diapositive ${i + 1}${sl.title ? ` · ${sl.title}` : ''}`],
         onOpen: (i) => { view.slide = i; highlight(false); },
         body: (sl) => [
           image('Image', () => sl.image_key, (v) => { sl.image_key = v; }, { dir: 'slides', max: 2400, wide: true, hint: 'Format paysage conseillé. Sans image, le texte s\'affiche sur la couleur de fond.' }),
@@ -349,11 +354,11 @@
     }
     return [head(t, SEC_HELP[s.type]), el('div', { class: 'ep-body' }, body,
       el('div', { class: 'ep-foot' },
-        toggle('Masquer cette section', () => s.hidden, (v) => { s.hidden = v; }),
+        toggle('Masquer', () => s.hidden, (v) => { s.hidden = v; }),
         el('button', { type: 'button', class: 'link danger', onclick: () => {
           if (!confirm('Supprimer cette section ?')) return;
           state.home_sections = state.home_sections.filter((x) => x !== s); changed(); view = { kind: 'list' }; render();
-        } }, 'Supprimer la section')))];
+        } }, ic('trash', 'ic-s'), 'Supprimer la section')))];
   }
 
   function bannerView() {
@@ -370,7 +375,7 @@
     const isDd = it.children.length > 0 || it.auto_categories;
     return [
       text('Nom affiché', () => it.label, (v) => { it.label = v; }, { max: 60 }),
-      isDd ? el('p', { class: 'ef-h' }, '▾ Cet élément ouvre un menu déroulant avec les liens ci-dessous.')
+      isDd ? el('p', { class: 'ep-note' }, 'Cet élément ouvre un menu déroulant avec les liens ci-dessous.')
         : linkPick('Mène vers', () => it.href, (v) => { it.href = v; if (!it.label) it.label = (destName(v)?.[1] || '').replace(/^.*· /, '').toUpperCase(); }, { allowNone: false, rerender: true }),
       el('div', { class: 'esub' },
         el('p', { class: 'ef-l' }, 'Menu déroulant'),
@@ -378,11 +383,11 @@
           el('input', { value: ch.label, placeholder: 'Nom', maxlength: 60, oninput: (e) => { ch.label = e.target.value; typed(); } }),
           linkPick('', () => ch.href, (v) => { ch.href = v; if (!ch.label) { ch.label = (destName(v)?.[1] || '').replace(/^.*· /, '').toUpperCase(); render(); } }, { allowNone: false }),
           el('div', { class: 'esub-btns' },
-            el('button', { type: 'button', disabled: j === 0, onclick: () => { [it.children[j - 1], it.children[j]] = [it.children[j], it.children[j - 1]]; changed(); render(); } }, '↑'),
-            el('button', { type: 'button', disabled: j === it.children.length - 1, onclick: () => { [it.children[j + 1], it.children[j]] = [it.children[j], it.children[j + 1]]; changed(); render(); } }, '↓'),
-            el('button', { type: 'button', class: 'del', onclick: () => { it.children.splice(j, 1); changed(); render(); } }, '🗑')))),
+            el('button', { type: 'button', class: 'iconbtn', title: 'Monter', disabled: j === 0, onclick: () => { [it.children[j - 1], it.children[j]] = [it.children[j], it.children[j - 1]]; changed(); render(); } }, ic('up')),
+            el('button', { type: 'button', class: 'iconbtn', title: 'Descendre', disabled: j === it.children.length - 1, onclick: () => { [it.children[j + 1], it.children[j]] = [it.children[j], it.children[j + 1]]; changed(); render(); } }, ic('down')),
+            el('button', { type: 'button', class: 'iconbtn del', title: 'Supprimer', onclick: () => { it.children.splice(j, 1); changed(); render(); } }, ic('trash'))))),
         toggle('Ajouter toutes les catégories automatiquement', () => it.auto_categories, (v) => { it.auto_categories = v; }, { rerender: true }),
-        el('button', { type: 'button', class: 'eadd', onclick: () => { it.children.push({ label: '', href: '' }); render(); } }, isDd ? '+ Ajouter un lien' : '+ Transformer en menu déroulant')),
+        el('button', { type: 'button', class: 'eadd', onclick: () => { it.children.push({ label: '', href: '' }); render(); } }, ic(isDd ? 'plus' : 'dropdown'), isDd ? 'Ajouter un lien' : 'Transformer en menu déroulant')),
     ];
   }
 
@@ -391,7 +396,7 @@
       image('Logo', () => state.logo_key, (v) => { state.logo_key = v; }, { max: 800, hint: 'GIF animé accepté. Fond transparent conseillé.' }),
       el('p', { class: 'ef-l' }, 'Menu'),
       itemList(state.menu_header, {
-        title: (it) => [el('b', {}, it.label || '(sans nom)'), el('small', {}, (it.children?.length || it.auto_categories) ? ' ▾ menu déroulant' : ` → ${destName(it.href)?.[1] || 'aucun lien'}`)],
+        title: (it) => [el('b', {}, it.label || '(sans nom)'), el('small', {}, (it.children?.length || it.auto_categories) ? 'Menu déroulant' : (destName(it.href)?.[1] || 'Aucun lien'))],
         body: menuItemBody,
         add: () => ({ label: '', href: '', children: [], auto_categories: false }), addLabel: '+ Ajouter un élément au menu',
       }),
@@ -402,11 +407,11 @@
     return [head('Pied de page', 'En bas de toutes les pages.'), el('div', { class: 'ep-body' },
       el('p', { class: 'ef-l' }, 'Colonnes de liens'),
       itemList(state.menu_footer, {
-        title: (col) => [el('b', {}, col.title || '(sans titre)'), el('small', {}, ` · ${col.links.length} lien${col.links.length > 1 ? 's' : ''}`)],
+        title: (col) => [el('b', {}, col.title || '(sans titre)'), el('small', {}, `${col.links.length} lien${col.links.length > 1 ? 's' : ''}`)],
         body: (col) => [
           text('Titre de la colonne', () => col.title, (v) => { col.title = v; }, { max: 60 }),
           itemList(col.links, {
-            title: (l) => [el('b', {}, l.label || '(sans nom)'), el('small', {}, ` → ${destName(l.href)?.[1] || 'aucun lien'}`)],
+            title: (l) => [el('b', {}, l.label || '(sans nom)'), el('small', {}, destName(l.href)?.[1] || 'Aucun lien')],
             body: (l) => [text('Nom affiché', () => l.label, (v) => { l.label = v; }, { max: 60 }),
               linkPick('Mène vers', () => l.href, (v) => { l.href = v; if (!l.label) l.label = (destName(v)?.[1] || '').replace(/^.*· /, ''); }, { allowNone: false, rerender: true })],
             add: () => ({ label: '', href: '' }), addLabel: '+ Ajouter un lien',
@@ -469,7 +474,7 @@
       text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
       el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, 'Texte'), el('div', { class: 'rte' },
         el('div', { class: 'rte-bar' }, cmd('bold', null, el('b', {}, 'G'), 'Gras'), cmd('italic', null, el('i', {}, 'I'), 'Italique'), cmd('formatBlock', '<h3>', 'Titre', 'Petit titre'),
-          cmd('formatBlock', '<p>', '¶', 'Texte normal'), cmd('insertUnorderedList', null, '• Liste', 'Liste'), cmd('createLink', null, 'Lien', 'Lien')),
+          cmd('formatBlock', '<p>', 'Texte', 'Texte normal'), cmd('insertUnorderedList', null, ic('list'), 'Liste à puces'), cmd('createLink', null, ic('link'), 'Lien')),
         body)))];
   }
 

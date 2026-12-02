@@ -4,7 +4,7 @@ import { media } from '../views/layout.js';
 import { COUNTRIES } from '../orders.js';
 import { cleanCode } from '../promos.js';
 import { createBackup, listBackups } from '../backup.js';
-import { eur } from './views.js';
+import { eur, icon } from './views.js';
 import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
 
 const TITLES = { look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison et stock', 'Prix de la livraison, pays livrés et alerte de stock bas.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
@@ -37,7 +37,7 @@ const imagePicker = (name, key, dir, { max = 1600, wide = false, hint = '' } = {
 
 // ---------- Apparence ----------
 const lookView = (s) => html`
-  ${head('look', '', html`<a class="btn" href="/" target="_blank" rel="noopener">Voir le site ↗</a>`)}
+  ${head('look', '', html`<a class="btn" href="/" target="_blank" rel="noopener">${icon('external')}Voir le site</a>`)}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="look">
     <div class="cols wide">
@@ -134,8 +134,8 @@ const slidesView = (slides) => html`
     </form>
     <div class="slide-actions">
       <button class="btn primary small" type="submit" form="slide-${sl.id}">Enregistrer</button>
-      <form method="post" action="/admin/shop/slides/${sl.id}/move"><input type="hidden" name="dir" value="up"><button class="btn small" ${i === 0 ? raw('disabled') : ''} aria-label="Monter">↑</button></form>
-      <form method="post" action="/admin/shop/slides/${sl.id}/move"><input type="hidden" name="dir" value="down"><button class="btn small" ${i === slides.length - 1 ? raw('disabled') : ''} aria-label="Descendre">↓</button></form>
+      <form method="post" action="/admin/shop/slides/${sl.id}/move"><input type="hidden" name="dir" value="up"><button class="iconbtn" ${i === 0 ? raw('disabled') : ''} aria-label="Monter" title="Monter">${icon('up')}</button></form>
+      <form method="post" action="/admin/shop/slides/${sl.id}/move"><input type="hidden" name="dir" value="down"><button class="iconbtn" ${i === slides.length - 1 ? raw('disabled') : ''} aria-label="Descendre" title="Descendre">${icon('down')}</button></form>
       <form method="post" action="/admin/shop/slides/${sl.id}/delete" data-confirm="Supprimer cette diapositive ?"><button class="link danger" type="submit">Supprimer</button></form>
     </div>
   </section>`) : html`<section class="card"><p class="empty">Aucune diapositive.</p></section>`}`;
@@ -145,7 +145,7 @@ const CORE_PAGES = { faq: 'FAQ (menu + pied de page)', 'terms-and-conditions': '
 const pageUrl = (slug) => (slug === 'cookie-policy' ? '/cookie-policy' : `/page/${slug}`);
 
 const pagesView = (pages) => html`
-  ${head('pages', 'Boutique', html`<a class="btn primary" href="/admin/shop/pages/new">+ Nouvelle page</a>`)}
+  ${head('pages', 'Boutique', html`<a class="btn primary" href="/admin/shop/pages/new">${icon('plus')}Nouvelle page</a>`)}
   <section class="card flush">
     <table class="tbl big">
       <thead><tr><th>Page</th><th>Adresse</th><th>Où elle apparaît</th><th>Modifiée le</th></tr></thead>
@@ -160,9 +160,9 @@ const pagesView = (pages) => html`
 const pageEditView = (p, error) => html`
   <form method="post" action="/admin/shop/pages/${p.slug || 'new'}" class="pform" data-rte-form>
     <header class="ph">
-      <div><a class="back" href="/admin/shop/pages">← Pages</a><h1>${p.slug ? p.title : 'Nouvelle page'}</h1></div>
+      <div><a class="back" href="/admin/shop/pages">${icon('back')}Pages</a><h1>${p.slug ? p.title : 'Nouvelle page'}</h1></div>
       <div class="ph-actions">
-        ${p.slug ? html`<a class="btn" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}
+        ${p.slug ? html`<a class="btn" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">${icon('external')}Voir sur le site</a>` : ''}
         <button class="btn primary" type="submit">Enregistrer</button>
       </div>
     </header>
@@ -175,10 +175,10 @@ const pageEditView = (p, error) => html`
             <button type="button" data-cmd="bold" title="Gras"><b>G</b></button>
             <button type="button" data-cmd="italic" title="Italique"><i>I</i></button>
             <button type="button" data-cmd="formatBlock" data-val="h3" title="Petit titre">Titre</button>
-            <button type="button" data-cmd="formatBlock" data-val="p" title="Texte normal">¶</button>
-            <button type="button" data-cmd="insertUnorderedList" title="Liste à puces">• Liste</button>
-            <button type="button" data-cmd="createLink" title="Lien">Lien</button>
-            <button type="button" data-cmd="removeFormat" title="Enlever la mise en forme">Effacer</button>
+            <button type="button" data-cmd="formatBlock" data-val="p" title="Texte normal">Texte</button>
+            <button type="button" data-cmd="insertUnorderedList" title="Liste à puces" aria-label="Liste à puces">${icon('list')}</button>
+            <button type="button" data-cmd="createLink" title="Lien" aria-label="Lien">${icon('link')}</button>
+            <button type="button" data-cmd="removeFormat" title="Enlever la mise en forme" aria-label="Enlever la mise en forme">${icon('clear')}</button>
           </div>
           <div class="rte-body tall" contenteditable="true" data-rte="body_html">${raw(p.body_html || '<p></p>')}</div>
         </div>

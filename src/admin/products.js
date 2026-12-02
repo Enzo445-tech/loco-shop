@@ -1,7 +1,7 @@
 // Admin : produits, photos, variantes (tailles / couleurs / stock) et catégories
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { eur } from './views.js';
+import { eur, icon } from './views.js';
 import { frDate, htmlToText, isFuture, parisInputToUtc, sanitizeHtml, slugify, utcToParisInput } from './sanitize.js';
 
 const euros = (cents) => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','));
@@ -19,7 +19,7 @@ const tabs = (active) => html`<nav class="tabs">
   <a href="/admin/categories" class="${active === 'categories' ? 'on' : ''}">Catégories</a></nav>`;
 
 const listView = ({ products, categories, q, cat, threshold }) => html`
-  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">+ Nouveau produit</a></header>
+  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">${icon('plus')}Ajouter un produit</a></header>
   ${tabs('products')}
   <form class="filters" method="get" action="/admin/products" data-autosubmit>
     <input type="search" name="q" value="${q}" placeholder="Rechercher un produit…" aria-label="Rechercher un produit">
@@ -32,7 +32,7 @@ const listView = ({ products, categories, q, cat, threshold }) => html`
       <thead><tr><th></th><th>Produit</th><th>Catégorie</th><th class="r">Prix</th><th class="r">Stock</th><th>Sur le site</th></tr></thead>
       <tbody>${products.map((p) => html`<tr data-href="/admin/products/${p.id}" class="${p.active ? '' : 'dim'}">
         <td class="thumb">${p.image_key ? html`<img src="${media(p.image_key)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="noimg"></span>`}</td>
-        <td><a href="/admin/products/${p.id}"><b>${p.name}</b></a>${p.featured ? html` <span class="badge b-yellow" title="Affiché sur l'accueil">★ accueil</span>` : ''}
+        <td><a href="/admin/products/${p.id}"><b>${p.name}</b></a>${p.featured ? html` <span class="badge b-yellow" title="Affiché sur l'accueil">${icon('star')}Accueil</span>` : ''}
           ${isFuture(p.publish_at) ? html` <span class="badge b-blue" title="Le produit apparaîtra tout seul à cette date">Visible le ${frDate(p.publish_at)}</span>` : ''}
           ${isFuture(p.sales_at) ? html` <span class="badge b-violet" title="Compte à rebours sur la page, boutons grisés">Ventes le ${frDate(p.sales_at)}</span>` : ''}
           <br><small class="muted">${p.variants} variante${p.variants > 1 ? 's' : ''}</small></td>
@@ -49,7 +49,7 @@ const variantRow = (v = {}) => html`<tr>
   <td><input name="v_sku" value="${v.sku || ''}" placeholder="ex. LOCO-TS-M" maxlength="60" aria-label="Référence"></td>
   <td><input name="v_price" value="${euros(v.price_cents)}" placeholder="prix normal" inputmode="decimal" aria-label="Prix spécial"></td>
   <td><input name="v_stock" value="${v.stock ?? 0}" type="number" min="0" max="99999" required aria-label="Stock" class="num"></td>
-  <td><button type="button" class="x" data-del-row title="Supprimer cette variante" aria-label="Supprimer cette variante">×</button></td>
+  <td><button type="button" class="x" data-del-row title="Supprimer cette variante" aria-label="Supprimer cette variante">${icon('trash')}</button></td>
 </tr>`;
 
 const editView = ({ p, categories, error }) => {
@@ -57,9 +57,9 @@ const editView = ({ p, categories, error }) => {
   return html`
   <form method="post" action="/admin/products/${isNew ? 'new' : p.id}" class="pform" data-product-form>
   <header class="ph">
-    <div><a class="back" href="/admin/products">← Produits</a><h1>${isNew ? 'Nouveau produit' : p.name}</h1></div>
+    <div><a class="back" href="/admin/products">${icon('back')}Produits</a><h1>${isNew ? 'Nouveau produit' : p.name}</h1></div>
     <div class="ph-actions">
-      ${!isNew && p.active && !isFuture(p.publish_at) ? html`<a class="btn" href="/product/${p.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}
+      ${!isNew && p.active && !isFuture(p.publish_at) ? html`<a class="btn" href="/product/${p.slug}" target="_blank" rel="noopener">${icon('external')}Voir sur le site</a>` : ''}
       <button class="btn primary" type="submit">Enregistrer</button>
     </div>
   </header>
@@ -74,10 +74,10 @@ const editView = ({ p, categories, error }) => {
               <button type="button" data-cmd="bold" title="Gras"><b>G</b></button>
               <button type="button" data-cmd="italic" title="Italique"><i>I</i></button>
               <button type="button" data-cmd="formatBlock" data-val="h3" title="Petit titre">Titre</button>
-              <button type="button" data-cmd="formatBlock" data-val="p" title="Texte normal">¶</button>
-              <button type="button" data-cmd="insertUnorderedList" title="Liste à puces">• Liste</button>
-              <button type="button" data-cmd="createLink" title="Lien">Lien</button>
-              <button type="button" data-cmd="removeFormat" title="Enlever la mise en forme">Effacer</button>
+              <button type="button" data-cmd="formatBlock" data-val="p" title="Texte normal">Texte</button>
+              <button type="button" data-cmd="insertUnorderedList" title="Liste à puces" aria-label="Liste à puces">${icon('list')}</button>
+              <button type="button" data-cmd="createLink" title="Lien" aria-label="Lien">${icon('link')}</button>
+              <button type="button" data-cmd="removeFormat" title="Enlever la mise en forme" aria-label="Enlever la mise en forme">${icon('clear')}</button>
             </div>
             <div class="rte-body rich" contenteditable="true" data-rte="description_html">${raw(p.description_html || '<p></p>')}</div>
           </div>
@@ -90,8 +90,8 @@ const editView = ({ p, categories, error }) => {
         <p class="hint">La première photo est la photo principale. Glisse les photos pour changer l'ordre. Elles sont réduites automatiquement avant l'envoi.</p>
         <input type="hidden" name="images" value="${JSON.stringify(p.images || [])}" data-images>
         <div class="photos" data-photos>
-          ${(p.images || []).map((k) => html`<figure draggable="true" data-key="${k}"><img src="${media(k)}" alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">×</button></figure>`)}
-          <label class="drop"><input type="file" accept="image/*" multiple data-upload="products"><span>+ Ajouter des photos<br><small>ou glisse-les ici</small></span></label>
+          ${(p.images || []).map((k) => html`<figure draggable="true" data-key="${k}"><img src="${media(k)}" alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">${icon('x')}</button></figure>`)}
+          <label class="drop"><input type="file" accept="image/*" multiple data-upload="products"><span>${icon('upload')}<br>Ajouter des photos<br><small>ou glisse-les ici</small></span></label>
         </div>
       </section>
 
@@ -103,7 +103,7 @@ const editView = ({ p, categories, error }) => {
           <tbody data-variants>${(p.variants?.length ? p.variants : [{}]).map((v) => variantRow(v))}</tbody>
         </table>
         <template data-variant-tpl>${variantRow()}</template>
-        <button type="button" class="btn small" data-add-row>+ Ajouter une variante</button>
+        <button type="button" class="btn small" data-add-row>${icon('plus')}Ajouter une variante</button>
       </section>
     </div>
 
@@ -147,7 +147,7 @@ const editView = ({ p, categories, error }) => {
 };
 
 const categoriesView = ({ categories }) => html`
-  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">+ Nouveau produit</a></header>
+  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">${icon('plus')}Ajouter un produit</a></header>
   ${tabs('categories')}
   <p class="hint">Les catégories apparaissent dans le menu SHOP du site, dans cet ordre.</p>
   <section class="card flush">
@@ -155,8 +155,8 @@ const categoriesView = ({ categories }) => html`
       <thead><tr><th>Ordre</th><th>Nom</th><th>Adresse</th><th class="r">Produits</th><th></th></tr></thead>
       <tbody>${categories.map((c, i) => html`<tr>
         <td class="order">
-          <form method="post" action="/admin/categories/${c.id}/move"><input type="hidden" name="dir" value="up"><button class="btn small" ${i === 0 ? raw('disabled') : ''} aria-label="Monter">↑</button></form>
-          <form method="post" action="/admin/categories/${c.id}/move"><input type="hidden" name="dir" value="down"><button class="btn small" ${i === categories.length - 1 ? raw('disabled') : ''} aria-label="Descendre">↓</button></form></td>
+          <form method="post" action="/admin/categories/${c.id}/move"><input type="hidden" name="dir" value="up"><button class="iconbtn" ${i === 0 ? raw('disabled') : ''} aria-label="Monter" title="Monter">${icon('up')}</button></form>
+          <form method="post" action="/admin/categories/${c.id}/move"><input type="hidden" name="dir" value="down"><button class="iconbtn" ${i === categories.length - 1 ? raw('disabled') : ''} aria-label="Descendre" title="Descendre">${icon('down')}</button></form></td>
         <td><form method="post" action="/admin/categories/${c.id}" class="row-form tight"><input name="name" value="${c.name}" required maxlength="60" aria-label="Nom"><button class="btn small" type="submit">Renommer</button></form></td>
         <td><a href="/category/${c.slug}" target="_blank" rel="noopener" class="muted">/category/${c.slug}</a></td>
         <td class="r"><a href="/admin/products?cat=${c.id}">${c.count}</a></td>

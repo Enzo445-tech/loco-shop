@@ -5,6 +5,7 @@ import { cleanFooter, cleanHeader, footerMenu, DEFAULT_HEADER, safeHref } from '
 import { cleanSections, cleanTheme, FONTS, fontFaces, getHomeSections, getTheme, SECTION_TYPES } from '../theme.js';
 import { getSlides } from '../db.js';
 import { sanitizeHtml } from './sanitize.js';
+import { icon, iconScript } from './views.js';
 
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -58,22 +59,28 @@ function editorState(settings, draft, legacySlides) {
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=7">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=8">
 <style>${raw(fontFaces(FONTS))}</style>
-<script src="/admin-assets/admin.js?v=7" defer></script>
-<script src="/admin-assets/editor.js?v=2" defer></script>
+${iconScript}
+<script src="/admin-assets/admin.js?v=8" defer></script>
+<script src="/admin-assets/editor.js?v=4" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">
-    <a class="ed-quit" href="/admin" data-quit>← Quitter</a>
-    <label class="ed-page"><span>Page</span><select data-page-pick aria-label="Page à modifier"></select></label>
-    <div class="ed-device" role="group" aria-label="Taille d'écran">
-      <button type="button" class="on" data-device="desktop" title="Ordinateur">🖥 Ordinateur</button>
-      <button type="button" data-device="mobile" title="Téléphone">📱 Téléphone</button>
+    <div class="ed-left">
+      <a class="ed-quit" href="/admin" data-quit title="Quitter l'éditeur">${icon('back')}</a>
+      <span class="ed-name">LOCO Clothings</span>
+      <span class="ed-status" data-status>${hasDraft ? 'Non publié' : 'Publié'}</span>
     </div>
-    <span class="ed-status" data-status>${hasDraft ? 'Modifications non publiées' : 'Tout est publié'}</span>
-    <button type="button" class="btn small" data-discard ${hasDraft ? '' : raw('disabled')}>Annuler les modifications</button>
-    <button type="button" class="btn primary" data-publish ${hasDraft ? '' : raw('disabled')}>Publier</button>
+    <label class="ed-page">${icon('pages')}<select data-page-pick aria-label="Page à modifier"></select></label>
+    <div class="ed-right">
+      <div class="ed-device" role="group" aria-label="Taille d'écran">
+        <button type="button" class="on" data-device="desktop" title="Aperçu ordinateur" aria-label="Aperçu ordinateur">${icon('desktop')}</button>
+        <button type="button" data-device="mobile" title="Aperçu téléphone" aria-label="Aperçu téléphone">${icon('mobile')}</button>
+      </div>
+      <button type="button" class="btn" data-discard ${hasDraft ? '' : raw('disabled')}>Annuler les modifications</button>
+      <button type="button" class="btn primary" data-publish ${hasDraft ? '' : raw('disabled')}>Publier</button>
+    </div>
   </header>
   <div class="ed-main">
     <aside class="ed-panel" data-panel aria-label="Réglages"></aside>
