@@ -7,17 +7,9 @@ import { createBackup, listBackups } from '../backup.js';
 import { eur } from './views.js';
 import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
 
-const TABS = [
-  ['/admin/shop', 'look', 'Apparence'],
-  ['/admin/shop/slides', 'slides', 'Diaporama'],
-  ['/admin/shop/pages', 'pages', 'Pages'],
-  ['/admin/shop/promos', 'promos', 'Codes promo'],
-  ['/admin/shop/shipping', 'shipping', 'Livraison et stock'],
-  ['/admin/shop/backups', 'backups', 'Sauvegardes'],
-];
-const head = (tab, title, actions = '') => html`
-  <header class="ph"><h1>${title}</h1>${actions}</header>
-  <nav class="tabs">${TABS.map(([href, k, label]) => html`<a href="${href}" class="${tab === k ? 'on' : ''}">${label}</a>`)}</nav>`;
+const TITLES = { look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison et stock', 'Prix de la livraison, pays livrés et alerte de stock bas.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
+const head = (tab, _t, actions = '') => html`
+  <header class="ph"><div><h1>${TITLES[tab][0]}</h1><p class="muted">${TITLES[tab][1]}</p></div>${actions}</header>`;
 
 const euros = (cents) => (cents === '' || cents == null ? '' : (Number(cents) / 100).toFixed(2).replace('.', ','));
 const toCents = (v) => {
@@ -45,7 +37,7 @@ const imagePicker = (name, key, dir, { max = 1600, wide = false, hint = '' } = {
 
 // ---------- Apparence ----------
 const lookView = (s) => html`
-  ${head('look', 'Boutique')}
+  ${head('look', '', html`<a class="btn" href="/" target="_blank" rel="noopener">Voir le site ↗</a>`)}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="look">
     <div class="cols wide">
@@ -70,7 +62,7 @@ const lookView = (s) => html`
             <label class="fld"><span>TikTok</span><input name="tiktok_url" value="${s.tiktok_url || ''}" placeholder="https://tiktok.com/@…" maxlength="300"></label>
           </div>
           <p class="hint">Laisse vide pour cacher l'icône.</p>
-          <label class="check"><input type="checkbox" name="holiday_link_visible" value="1" ${checked(s.holiday_link_visible !== '0')}> Afficher le lien « Holiday Returns » dans le pied de page</label>
+          <p class="hint">Les liens du pied de page se modifient dans <a href="/admin/menus">Menus</a>.</p>
         </section>
         <section class="card">
           <h2>Référencement Google</h2>
@@ -125,7 +117,7 @@ const shippingView = (s) => {
 // ---------- Diaporama ----------
 const slidesView = (slides) => html`
   ${head('slides', 'Boutique', html`<form method="post" action="/admin/shop/slides/new"><button class="btn primary" type="submit">+ Ajouter une diapositive</button></form>`)}
-  <p class="hint">Le grand bandeau défilant en haut de l'accueil. Sans image, le texte s'affiche sur fond noir.</p>
+  <p class="hint">Sans image, le texte s'affiche sur fond noir.</p>
   ${slides.length ? slides.map((sl, i) => html`
   <section class="card slide-card ${sl.active ? '' : 'dim'}">
     <form method="post" action="/admin/shop/slides/${sl.id}" class="slide-form" id="slide-${sl.id}">
@@ -269,8 +261,8 @@ const SECTIONS = {
 export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
-  admin.get('/shop', (c) => page(c, { title: 'Boutique', active: 'shop', body: lookView(settings(c)) }));
-  admin.get('/shop/shipping', (c) => page(c, { title: 'Livraison', active: 'shop', body: shippingView(settings(c)) }));
+  admin.get('/shop', (c) => page(c, { title: 'Apparence', active: 'look', body: lookView(settings(c)) }));
+  admin.get('/shop/shipping', (c) => page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c)) }));
 
   admin.post('/shop/settings', async (c) => {
     const f = await c.req.parseBody({ all: true });
@@ -280,7 +272,6 @@ export function shopRoutes(admin, page) {
     if (section === 'look') {
       for (const k of SECTIONS.look) out[k] = one(k).trim().slice(0, 300);
       out.banner_enabled = f.banner_enabled ? '1' : '0';
-      out.holiday_link_visible = f.holiday_link_visible ? '1' : '0';
       out.banner_link = validLink(one('banner_link'));
       out.instagram_url = /^https:\/\//i.test(one('instagram_url').trim()) ? one('instagram_url').trim().slice(0, 300) : '';
       out.tiktok_url = /^https:\/\//i.test(one('tiktok_url').trim()) ? one('tiktok_url').trim().slice(0, 300) : '';
@@ -304,7 +295,7 @@ export function shopRoutes(admin, page) {
 
   // Diaporama
   const slidesOf = (db) => db.prepare('SELECT * FROM slides ORDER BY position, id').all().then((r) => r.results);
-  admin.get('/shop/slides', async (c) => page(c, { title: 'Diaporama', active: 'shop', body: slidesView(await slidesOf(c.env.DB)) }));
+  admin.get('/shop/slides', async (c) => page(c, { title: 'Diaporama', active: 'slides', body: slidesView(await slidesOf(c.env.DB)) }));
   admin.post('/shop/slides/new', async (c) => {
     const max = await c.env.DB.prepare('SELECT coalesce(max(position), 0) m FROM slides').first();
     await c.env.DB.prepare("INSERT INTO slides (position, title, active) VALUES (?, '', 0)").bind((max?.m || 0) + 1).run();
@@ -337,13 +328,13 @@ export function shopRoutes(admin, page) {
   // Pages
   admin.get('/shop/pages', async (c) => {
     const { results } = await c.env.DB.prepare('SELECT slug, title, updated_at FROM pages ORDER BY title').all();
-    return page(c, { title: 'Pages', active: 'shop', body: pagesView(results) });
+    return page(c, { title: 'Pages', active: 'pages', body: pagesView(results) });
   });
-  admin.get('/shop/pages/new', (c) => page(c, { title: 'Nouvelle page', active: 'shop', body: pageEditView({}) }));
+  admin.get('/shop/pages/new', (c) => page(c, { title: 'Nouvelle page', active: 'pages', body: pageEditView({}) }));
   admin.get('/shop/pages/:slug{[a-z0-9-]+}', async (c) => {
     const p = await c.env.DB.prepare('SELECT * FROM pages WHERE slug = ?').bind(c.req.param('slug')).first();
     if (!p) return c.redirect('/admin/shop/pages', 303);
-    return page(c, { title: p.title, active: 'shop', body: pageEditView(p) });
+    return page(c, { title: p.title, active: 'pages', body: pageEditView(p) });
   });
   admin.post('/shop/pages/:slug{[a-z0-9-]+}', async (c) => {
     const db = c.env.DB;
@@ -351,7 +342,7 @@ export function shopRoutes(admin, page) {
     const title = String(f.title || '').trim().slice(0, 120);
     const body = sanitizeHtml(f.body_html);
     let slug = c.req.param('slug');
-    if (!title) return page(c, { title: 'Page', active: 'shop', status: 400, body: pageEditView({ slug: slug === 'new' ? '' : slug, title, body_html: body }, 'Le titre est obligatoire.') });
+    if (!title) return page(c, { title: 'Page', active: 'pages', status: 400, body: pageEditView({ slug: slug === 'new' ? '' : slug, title, body_html: body }, 'Le titre est obligatoire.') });
     if (slug === 'new') {
       const base = slugify(title);
       slug = base;
@@ -370,7 +361,7 @@ export function shopRoutes(admin, page) {
 
   // Codes promo
   const promosOf = (db) => db.prepare('SELECT * FROM promo_codes ORDER BY active DESC, id DESC').all().then((r) => r.results);
-  admin.get('/shop/promos', async (c) => page(c, { title: 'Codes promo', active: 'shop', body: promosView(await promosOf(c.env.DB)) }));
+  admin.get('/shop/promos', async (c) => page(c, { title: 'Codes promo', active: 'promos', body: promosView(await promosOf(c.env.DB)) }));
   admin.post('/shop/promos/new', async (c) => {
     const db = c.env.DB;
     const f = await c.req.parseBody();
@@ -387,7 +378,7 @@ export function shopRoutes(admin, page) {
     const ends = f.ends_at ? parisInputToUtc(f.ends_at) : null;
     if (starts && ends && ends <= starts) error = 'La date de fin doit être après la date de début.';
     if (!error && await db.prepare('SELECT 1 FROM promo_codes WHERE code = ?').bind(code).first()) error = `Le code ${code} existe déjà.`;
-    if (error) return page(c, { title: 'Codes promo', active: 'shop', status: 400, body: promosView(await promosOf(db), error) });
+    if (error) return page(c, { title: 'Codes promo', active: 'promos', status: 400, body: promosView(await promosOf(db), error) });
     const maxUses = parseInt(f.max_uses, 10) > 0 ? parseInt(f.max_uses, 10) : null;
     await db.prepare('INSERT INTO promo_codes (code, type, value, min_subtotal_cents, starts_at, ends_at, max_uses) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(code, type, value || 0, min || 0, starts, ends, maxUses).run();
@@ -403,7 +394,7 @@ export function shopRoutes(admin, page) {
   });
 
   // Sauvegardes
-  admin.get('/shop/backups', async (c) => page(c, { title: 'Sauvegardes', active: 'shop', body: backupsView(await listBackups(c.env)) }));
+  admin.get('/shop/backups', async (c) => page(c, { title: 'Sauvegardes', active: 'backups', body: backupsView(await listBackups(c.env)) }));
   admin.post('/shop/backups/new', async (c) => {
     await createBackup(c.env, 'manual');
     return c.redirect('/admin/shop/backups?ok=backup', 303);

@@ -240,3 +240,97 @@ document.querySelectorAll('[data-reveal]').forEach((cb) => {
   const sync = () => { box.hidden = !cb.checked; if (cb.checked) box.querySelector('input')?.focus(); };
   cb.addEventListener('change', sync);
 });
+
+// ---------- Éditeur de menus ----------
+const menusForm = document.querySelector('form[data-menus]');
+if (menusForm) {
+  const destinations = JSON.parse(menusForm.querySelector('[data-destinations]').textContent);
+  const known = new Set(destinations.flatMap((g) => g.items.map((i) => i[1])));
+  const hIn = menusForm.querySelector('[data-header-json]');
+  const fIn = menusForm.querySelector('[data-footer-json]');
+  let header = JSON.parse(hIn.value);
+  let footer = JSON.parse(fIn.value);
+  let dirty = false;
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+    }
+    kids.flat().forEach((k) => k != null && n.append(k));
+    return n;
+  };
+  const changed = () => { dirty = true; hIn.value = JSON.stringify(header); fIn.value = JSON.stringify(footer); preview(); };
+  const move = (list, i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; changed(); render(); };
+
+  // Une ligne « nom + destination »
+  function linkRow(obj, list, i, { labelKey = 'label', placeholder = 'Nom affiché', dropdown = false } = {}) {
+    const custom = el('input', { class: 'custom', placeholder: 'https://… ou /page/…', value: obj.href || '', 'aria-label': 'Adresse du lien',
+      oninput: (e) => { obj.href = e.target.value.trim(); changed(); } });
+    const sel = el('select', { 'aria-label': 'Destination', onchange: (e) => {
+      if (e.target.value === '__custom') { custom.hidden = false; custom.focus(); } else { custom.hidden = true; obj.href = e.target.value; custom.value = obj.href; }
+      // Nom proposé automatiquement s'il est vide
+      if (!obj[labelKey] && e.target.value !== '__custom') { obj[labelKey] = e.target.selectedOptions[0].textContent.toUpperCase(); row.querySelector('input.lbl').value = obj[labelKey]; }
+      changed();
+    } },
+    el('option', { value: '', disabled: true, selected: !obj.href }, 'Choisir où mène le lien…'),
+    destinations.filter((g) => g.items.length).map((g) => el('optgroup', { label: g.group }, g.items.map(([t, h]) => el('option', { value: h, selected: obj.href === h }, t)))),
+    el('option', { value: '__custom', selected: Boolean(obj.href) && !known.has(obj.href) }, 'Lien personnalisé (Instagram, autre site…)'));
+    custom.hidden = !obj.href || known.has(obj.href);
+    const row = el('div', { class: 'mrow' },
+      el('input', { class: 'lbl', value: obj[labelKey] || '', placeholder, maxlength: 60, 'aria-label': placeholder, oninput: (e) => { obj[labelKey] = e.target.value; changed(); } }),
+      dropdown ? el('div', { class: 'dest dd-note' }, '▾ Ouvre le menu déroulant ci-dessous') : el('div', { class: 'dest' }, sel, custom),
+      el('div', { class: 'mbtns' },
+        el('button', { type: 'button', class: 'btn small', title: 'Monter', disabled: i === 0, onclick: () => move(list, i, -1) }, '↑'),
+        el('button', { type: 'button', class: 'btn small', title: 'Descendre', disabled: i === list.length - 1, onclick: () => move(list, i, 1) }, '↓'),
+        el('button', { type: 'button', class: 'x', title: 'Supprimer', 'aria-label': 'Supprimer', onclick: () => { list.splice(i, 1); changed(); render(); } }, '×')));
+    return row;
+  }
+
+  function render() {
+    const hl = menusForm.querySelector('[data-header-list]');
+    hl.replaceChildren(...header.map((it, i) => {
+      it.children ||= [];
+      const isDd = it.children.length > 0 || it.auto_categories;
+      const sub = el('div', { class: 'msub' },
+        it.children.map((ch, j) => linkRow(ch, it.children, j)),
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: Boolean(it.auto_categories), onchange: (e) => { it.auto_categories = e.target.checked; changed(); render(); } }),
+          ' Ajouter automatiquement toutes les catégories (les nouvelles apparaissent toutes seules)'),
+        el('button', { type: 'button', class: 'link', onclick: () => { it.children.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un lien dans ce sous-menu'));
+      return el('div', { class: `mitem ${isDd ? 'is-dd' : ''}` },
+        linkRow(it, header, i, { dropdown: isDd }),
+        isDd ? sub : el('button', { type: 'button', class: 'link', onclick: () => { it.children.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un sous-menu (menu déroulant)'));
+    }));
+    const fl = menusForm.querySelector('[data-footer-list]');
+    fl.replaceChildren(...footer.map((col, i) => el('div', { class: 'fcol' },
+      el('div', { class: 'fcol-head' },
+        el('input', { class: 'ftitle', value: col.title || '', placeholder: 'Titre de la colonne', maxlength: 60, 'aria-label': 'Titre de la colonne', oninput: (e) => { col.title = e.target.value; changed(); } }),
+        el('button', { type: 'button', class: 'btn small', title: 'Vers la gauche', disabled: i === 0, onclick: () => move(footer, i, -1) }, '←'),
+        el('button', { type: 'button', class: 'btn small', title: 'Vers la droite', disabled: i === footer.length - 1, onclick: () => move(footer, i, 1) }, '→'),
+        el('button', { type: 'button', class: 'x', title: 'Supprimer la colonne', 'aria-label': 'Supprimer la colonne', onclick: () => { if (confirm('Supprimer cette colonne et ses liens ?')) { footer.splice(i, 1); changed(); render(); } } }, '×')),
+      col.links.map((l, j) => linkRow(l, col.links, j)),
+      el('button', { type: 'button', class: 'link', onclick: () => { col.links.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un lien'))));
+    preview();
+  }
+
+  // Aperçu du menu du haut, comme sur le site
+  function preview() {
+    const pv = menusForm.querySelector('[data-header-preview]');
+    pv.replaceChildren(el('span', { class: 'pv-logo' }, 'LOGO'), ...header.filter((it) => it.label).map((it) => {
+      const isDd = (it.children || []).length || it.auto_categories;
+      const subs = [...(it.children || []).map((c) => c.label).filter(Boolean), ...(it.auto_categories ? ['+ catégories'] : [])];
+      return el('span', { class: 'pv-item' }, it.label.toUpperCase(), isDd ? ' ▾' : '', isDd ? el('span', { class: 'pv-dd' }, subs.map((t) => el('span', {}, t.toUpperCase()))) : null);
+    }));
+  }
+
+  menusForm.querySelector('[data-add-item]').addEventListener('click', () => { header.push({ label: '', href: '', children: [] }); changed(); render(); menusForm.querySelector('[data-header-list] .mitem:last-child input').focus(); });
+  menusForm.querySelector('[data-add-col]').addEventListener('click', () => { footer.push({ title: '', links: [{ label: '', href: '' }] }); changed(); render(); });
+  menusForm.addEventListener('input', () => { dirty = true; });
+  menusForm.addEventListener('submit', (e) => {
+    if (e.submitter?.dataset.confirmClick && !confirm(e.submitter.dataset.confirmClick)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    const missing = [...header, ...header.flatMap((h) => h.children || []), ...footer.flatMap((c) => c.links)].find((l) => l.label && !l.href && !(l.children?.length || l.auto_categories));
+    if (missing && !e.submitter?.value) { e.preventDefault(); e.stopImmediatePropagation(); alert(`Choisis où mène le lien « ${missing.label} ».`); return; }
+    dirty = false;
+  }, true);
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  render();
+}

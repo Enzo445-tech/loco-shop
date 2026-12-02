@@ -22,6 +22,13 @@ const ICONS = {
   products: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
   shop: '<path d="M4 20h16M5 20V9M19 20V9M3 9l2-5h14l2 5zM9 20v-5h6v5"/>',
   messages: '<path d="M4 5h16v11H8l-4 4z"/>',
+  promos: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+  look: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  menus: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  slides: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/>',
+  pages: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  shipping: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  backups: '<path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3zM4 7v10c0 2 3.6 3 8 3s8-1 8-3V7M4 12c0 2 3.6 3 8 3s8-1 8-3"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   logout: '<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/>',
 };
@@ -37,8 +44,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=4">
-<script src="/admin-assets/admin.js?v=4" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=6">
+<script src="/admin-assets/admin.js?v=6" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -48,8 +55,16 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
       ${nav('/admin', 'home', 'Accueil')}
       ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
       ${nav('/admin/products', 'products', 'Produits')}
-      ${nav('/admin/shop', 'shop', 'Boutique')}
+      ${nav('/admin/shop/promos', 'promos', 'Codes promo')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
+      <p class="side-title">Site en ligne</p>
+      ${nav('/admin/shop', 'look', 'Apparence')}
+      ${nav('/admin/menus', 'menus', 'Menus')}
+      ${nav('/admin/shop/slides', 'slides', 'Diaporama')}
+      ${nav('/admin/shop/pages', 'pages', 'Pages')}
+      <p class="side-title">Réglages</p>
+      ${nav('/admin/shop/shipping', 'shipping', 'Livraison et stock')}
+      ${nav('/admin/shop/backups', 'backups', 'Sauvegardes')}
     </nav>
     <div class="side-foot">
       <a href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir le site</span></a>
@@ -68,7 +83,7 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=4"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=6"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO <small>Admin</small></h1>

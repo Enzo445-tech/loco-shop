@@ -40,26 +40,30 @@
     toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   };
   toggle?.addEventListener('click', () => setMenu(mnav.hidden));
-  $('[data-mnav-sub]')?.addEventListener('click', () => mnav.classList.add('is-sub'));
-  $('[data-mnav-back]')?.addEventListener('click', () => mnav.classList.remove('is-sub'));
+  // Sous-menus du téléphone : un panneau par menu déroulant
+  $$('[data-mnav-sub]').forEach((b) => b.addEventListener('click', () => {
+    $$('[data-sub]', mnav).forEach((p) => { p.hidden = p.dataset.sub !== b.dataset.mnavSub; });
+    mnav.classList.add('is-sub');
+  }));
+  $$('[data-mnav-back]').forEach((b) => b.addEventListener('click', () => mnav.classList.remove('is-sub')));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { setMenu(false); closeDd(); } });
   addEventListener('resize', () => { if (innerWidth >= 1024 && mnav && !mnav.hidden) setMenu(false); });
 
-  // ---------- Sous-menu SHOP (ordinateur) ----------
-  const dd = $('[data-dd]');
-  const ddBtn = $('[data-dd-btn]');
-  function closeDd() { dd?.classList.remove('is-open'); ddBtn?.setAttribute('aria-expanded', 'false'); }
-  ddBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const open = !dd.classList.contains('is-open');
-    dd.classList.toggle('is-open', open);
-    ddBtn.setAttribute('aria-expanded', String(open));
-  });
-  if (dd && matchMedia('(hover: hover)').matches) {
-    dd.addEventListener('mouseenter', () => { dd.classList.add('is-open'); ddBtn.setAttribute('aria-expanded', 'true'); });
-    dd.addEventListener('mouseleave', closeDd);
+  // ---------- Menus déroulants (ordinateur) ----------
+  const dds = $$('[data-dd]');
+  function closeDd(except) {
+    dds.forEach((d) => { if (d !== except) { d.classList.remove('is-open'); $('[data-dd-btn]', d).setAttribute('aria-expanded', 'false'); } });
   }
-  document.addEventListener('click', (e) => { if (dd && !dd.contains(e.target)) closeDd(); });
+  dds.forEach((dd) => {
+    const btn = $('[data-dd-btn]', dd);
+    const set = (open) => { closeDd(dd); dd.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', String(open)); };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); set(!dd.classList.contains('is-open')); });
+    if (matchMedia('(hover: hover)').matches) {
+      dd.addEventListener('mouseenter', () => set(true));
+      dd.addEventListener('mouseleave', () => set(false));
+    }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('[data-dd]')) closeDd(); });
 
   // ---------- Recherche ----------
   const search = $('[data-search]');

@@ -1,3 +1,4 @@
+import { footerMenu, headerMenu, isCurrent } from '../menus.js';
 import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
 
@@ -40,8 +41,11 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const favicon = media(s.favicon_key || s.logo_key);
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
   const banner = s.banner_enabled === '1' && s.banner_text;
-  const navLink = (href, label, key) =>
-    html`<a href="${href}" class="${active === key ? 'is-active' : ''}">${label}</a>`;
+  const menu = headerMenu(s, cats);
+  const footer = footerMenu(s);
+  const ext = (href) => (/^https?:/i.test(href) ? raw('target="_blank" rel="noopener"') : '');
+  // Un menu déroulant est « actif » si l'une de ses pages est affichée (ou une fiche produit pour le menu boutique)
+  const ddActive = (it) => it.children.some((ch) => isCurrent(ch.href, url.pathname)) || (active === 'shop' && (it.auto_categories || it.href === '/products'));
 
   return html`<!doctype html>
 <html lang="en">
@@ -59,9 +63,9 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=5">
+<link rel="stylesheet" href="/css/site.css?v=6">
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=6" defer></script>
+<script src="/js/site.js?v=7" defer></script>
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
@@ -73,15 +77,13 @@ ${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <
     </button>
     <a class="logo" href="/" aria-label="${siteTitle} – Home">${logo ? html`<img src="${logo}" alt="${siteTitle}">` : siteTitle}</a>
     <nav class="nav" aria-label="Main">
-      ${navLink('/', 'HOME', 'home')}
+      ${menu.map((it, n) => (it.children.length ? html`
       <div class="dd" data-dd>
-        <button type="button" class="dd-btn ${active === 'shop' ? 'is-active' : ''}" aria-expanded="false" data-dd-btn>SHOP ${icons.chevronDown()}</button>
+        <button type="button" class="dd-btn ${ddActive(it) ? 'is-active' : ''}" aria-expanded="false" data-dd-btn>${it.label} ${icons.chevronDown()}</button>
         <div class="dd-menu" data-dd-menu>
-          <a href="/products">ALL PRODUCTS</a>
-          ${cats.map((cat) => html`<a href="/category/${cat.slug}">${cat.name}</a>`)}
+          ${it.children.map((ch) => html`<a href="${ch.href}" ${ext(ch.href)} class="${isCurrent(ch.href, url.pathname) ? 'is-active' : ''}">${ch.label}</a>`)}
         </div>
-      </div>
-      ${navLink('/page/faq', 'FAQ', 'faq')}
+      </div>` : html`<a href="${it.href}" ${ext(it.href)} class="${isCurrent(it.href, url.pathname) ? 'is-active' : ''}">${it.label}</a>`))}
     </nav>
     <div class="hdr-icons">
       <button class="icon-btn" type="button" aria-label="Search" data-search-open>${icons.search()}</button>
@@ -99,15 +101,17 @@ ${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <
 <div class="mnav" id="mnav" data-mnav hidden>
   <div class="mnav-track" data-mnav-track>
     <nav class="mnav-panel" aria-label="Mobile">
-      ${navLink('/', 'HOME', 'home')}
-      <button type="button" class="mnav-next" data-mnav-sub>SHOP ${icons.chevronRight()}</button>
-      ${navLink('/page/faq', 'FAQ', 'faq')}
+      ${menu.map((it, n) => (it.children.length
+        ? html`<button type="button" class="mnav-next" data-mnav-sub="${n}">${it.label} ${icons.chevronRight()}</button>`
+        : html`<a href="${it.href}" ${ext(it.href)} class="${isCurrent(it.href, url.pathname) ? 'is-active' : ''}">${it.label}</a>`))}
     </nav>
-    <nav class="mnav-panel" aria-label="Shop">
-      <button type="button" class="mnav-back" data-mnav-back>${icons.chevronLeft()} SHOP</button>
-      <a href="/products">ALL PRODUCTS</a>
-      ${cats.map((cat) => html`<a href="/category/${cat.slug}">${cat.name}</a>`)}
-    </nav>
+    <div class="mnav-panel">
+      ${menu.map((it, n) => (it.children.length ? html`
+      <nav class="mnav-sub" data-sub="${n}" aria-label="${it.label}" hidden>
+        <button type="button" class="mnav-back" data-mnav-back>${icons.chevronLeft()} ${it.label}</button>
+        ${it.children.map((ch) => html`<a href="${ch.href}" ${ext(ch.href)}>${ch.label}</a>`)}
+      </nav>` : ''))}
+    </div>
   </div>
 </div>
 
@@ -116,23 +120,15 @@ ${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <
 <footer class="ftr">
   <div class="ftr-top">
     <div class="ftr-cols">
-      <div><h2>Legal</h2>
-        <a href="/page/terms-and-conditions">Terms and Conditions</a>
-        <a href="/page/privacy-policy">Privacy Policy</a>
-        <a href="/cookie-policy">Cookie Policy</a></div>
-      <div><h2>Customer Care</h2>
-        <a href="/contact">Contact</a>
-        <a href="/page/faq">FAQ</a>
-        ${s.holiday_link_visible === '0' ? '' : html`<a href="/page/holiday-season-2026">Holiday Returns</a>`}</div>
-      <div><h2>Transparency</h2>
-        <a href="/page/ai-disclosure">AI Disclosure</a></div>
+      ${footer.map((col) => html`<div>${col.title ? html`<h2>${col.title}</h2>` : ''}
+        ${col.links.map((l) => html`<a href="${l.href}" ${ext(l.href)}>${l.label}</a>`)}</div>`)}
     </div>
     <div class="ftr-social">
       ${s.instagram_url ? html`<a href="${s.instagram_url}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram()}</a>` : ''}
       ${s.tiktok_url ? html`<a href="${s.tiktok_url}" target="_blank" rel="noopener" aria-label="TikTok">${icons.tiktok()}</a>` : ''}
     </div>
   </div>
-  <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>LOCO Clothings</strong></div></div>
+  <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>${s.footer_copyright || 'LOCO Clothings'}</strong></div></div>
 </footer>
 </body>
 </html>`;
