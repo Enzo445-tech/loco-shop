@@ -37,6 +37,7 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const fullTitle = title ? `${title} | ${siteTitle}` : `Official Store - ${siteTitle}`;
   const desc = description || s.seo_description || '';
   const logo = media(s.logo_key);
+  const favicon = media(s.favicon_key || s.logo_key);
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
   const banner = s.banner_enabled === '1' && s.banner_text;
   const navLink = (href, label, key) =>
@@ -56,7 +57,7 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
 <meta property="og:description" content="${desc}">
 ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
-${logo ? html`<link rel="icon" href="${logo}">` : ''}
+${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css?v=1">
 <script src="/js/site.js?v=1" defer></script>
