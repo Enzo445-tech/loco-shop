@@ -44,8 +44,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=6">
-<script src="/admin-assets/admin.js?v=6" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=7">
+<script src="/admin-assets/admin.js?v=7" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -58,9 +58,7 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
       ${nav('/admin/shop/promos', 'promos', 'Codes promo')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
       <p class="side-title">Site en ligne</p>
-      ${nav('/admin/shop', 'look', 'Apparence')}
-      ${nav('/admin/menus', 'menus', 'Menus')}
-      ${nav('/admin/shop/slides', 'slides', 'Diaporama')}
+      <a class="side-cta" href="/admin/editor">${icon('look')}<span>Modifier le site</span></a>
       ${nav('/admin/shop/pages', 'pages', 'Pages')}
       <p class="side-title">Réglages</p>
       ${nav('/admin/shop/shipping', 'shipping', 'Livraison et stock')}
@@ -83,7 +81,7 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=6"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=7"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO <small>Admin</small></h1>

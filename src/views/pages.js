@@ -2,31 +2,63 @@ import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
 import { breadcrumb, media, money, productGrid } from './layout.js';
 import { SORTS } from '../db.js';
+import { SECTION_TYPES } from '../theme.js';
 
 // ---------- Accueil ----------
-export const homeView = ({ slides, featured, settings }) => html`
-  <section class="hero" data-slider>
+const paragraphs = (t) => String(t || '').split(/\n{2,}/).map((p) => html`<p>${p.split('\n').map((l, i) => (i ? html`<br>${l}` : l))}</p>`);
+const linkAttrs = (href) => (/^https?:/i.test(href) ? raw(' target="_blank" rel="noopener"') : '');
+
+const SECTIONS = {
+  slideshow: (sec, _d, first) => (sec.slides.length ? html`
+  <section class="hero" data-slider data-interval="${sec.interval}">
     <div class="hero-track">
-      ${slides.map((sl, i) => html`
+      ${sec.slides.map((sl, i) => html`
         <div class="slide${sl.image_key ? ' has-img' : ''}${i === 0 ? ' is-on' : ''}" data-slide>
-          ${sl.image_key ? html`<img class="slide-img" src="${media(sl.image_key)}" alt="" ${i === 0 ? '' : raw('loading="lazy"')}>` : ''}
+          ${sl.image_key ? html`<img class="slide-img" src="${media(sl.image_key)}" alt="" ${i === 0 && first ? '' : raw('loading="lazy"')}>` : ''}
           <div class="container slide-text">
-            ${sl.title ? (i === 0 ? html`<h1 class="hero-title">${sl.title}</h1>` : html`<h2 class="hero-title">${sl.title}</h2>`) : ''}
+            ${sl.title ? (i === 0 && first ? html`<h1 class="hero-title">${sl.title}</h1>` : html`<h2 class="hero-title">${sl.title}</h2>`) : ''}
             ${sl.subtitle ? html`<p class="hero-sub">${sl.subtitle}</p>` : ''}
-            ${sl.button_text && sl.button_link ? html`<a class="btn btn-light hero-btn" href="${sl.button_link}">${sl.button_text}</a>` : ''}
+            ${sl.button_text && sl.button_link ? html`<a class="btn btn-light hero-btn" href="${sl.button_link}"${linkAttrs(sl.button_link)}>${sl.button_text}</a>` : ''}
           </div>
         </div>`)}
     </div>
-    ${slides.length > 1 ? html`<div class="hero-dots">${slides.map((_, i) => html`<button type="button" aria-label="Slide ${i + 1}" data-dot="${i}" class="${i === 0 ? 'is-on' : ''}"></button>`)}</div>` : ''}
-  </section>
-
+    ${sec.slides.length > 1 ? html`<div class="hero-dots">${sec.slides.map((_, i) => html`<button type="button" aria-label="Slide ${i + 1}" data-dot="${i}" class="${i === 0 ? 'is-on' : ''}"></button>`)}</div>` : ''}
+  </section>` : html`<section class="hero"><div class="container slide-text"><p class="muted-note">Empty slideshow</p></div></section>`),
+  products: (sec, d) => html`
   <section class="section container">
-    ${productGrid(featured)}
-    <a class="explore" href="/products">Explore Products ${icons.arrowRight()}</a>
-  </section>
+    ${sec.title ? html`<h2 class="h2 sec-title">${sec.title}</h2>` : ''}
+    ${productGrid(d.products[sec.id] || [])}
+    ${sec.button_text && sec.button_link ? html`<a class="explore" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text} ${icons.arrowRight()}</a>` : ''}
+  </section>`,
+  quote: (sec) => (sec.text ? html`<section class="section container quote"><p>${sec.text}</p></section>` : ''),
+  image_text: (sec) => html`
+  <section class="section container imgtext ${sec.image_side === 'right' ? 'is-right' : ''}">
+    <div class="imgtext-img">${sec.image_key ? html`<img src="${media(sec.image_key)}" alt="" loading="lazy">` : html`<div class="img-ph"></div>`}</div>
+    <div class="imgtext-body">
+      ${sec.title ? html`<h2 class="h2">${sec.title}</h2>` : ''}
+      <div class="imgtext-text">${paragraphs(sec.text)}</div>
+      ${sec.button_text && sec.button_link ? html`<a class="btn btn-outline imgtext-btn" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text}</a>` : ''}
+    </div>
+  </section>`,
+  image: (sec) => {
+    const img = sec.image_key ? html`<img src="${media(sec.image_key)}" alt="${sec.title}" loading="lazy">` : html`<div class="img-ph wide"></div>`;
+    return html`<section class="bigimg">${sec.link ? html`<a href="${sec.link}"${linkAttrs(sec.link)}>${img}</a>` : img}${sec.title ? html`<p class="bigimg-title">${sec.title}</p>` : ''}</section>`;
+  },
+  text: (sec) => html`
+  <section class="section container textsec ${sec.align === 'left' ? '' : 'is-center'}">
+    ${sec.title ? html`<h2 class="h2">${sec.title}</h2>` : ''}
+    <div class="textsec-body">${paragraphs(sec.text)}</div>
+  </section>`,
+};
 
-  ${settings.quote ? html`<section class="section container quote"><p>${settings.quote}</p></section>` : ''}
-`;
+export const homeView = ({ sections, data }) => {
+  let first = true;
+  return html`${sections.filter((x) => !x.hidden).map((sec) => {
+    const out = html`<div class="hs" data-section="home" data-id="${sec.id}" data-label="${SECTION_TYPES[sec.type]}">${SECTIONS[sec.type](sec, data, first)}</div>`;
+    if (sec.type === 'slideshow') first = false;
+    return out;
+  })}`;
+};
 
 // ---------- Sélecteur de tri / catégorie ----------
 const select = (name, label, options, value) => html`
@@ -162,7 +194,7 @@ export function productView({ product: p, others, url }) {
 
 // ---------- Page de texte (FAQ, légal…) ----------
 export const textPageView = (page) => html`
-  <div class="container page text-page">
+  <div class="container page text-page" data-section="page" data-id="${page.slug}">
     <h1 class="h1">${page.title}</h1>
     <div class="rich">${raw(page.body_html)}</div>
   </div>`;

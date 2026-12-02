@@ -1,0 +1,497 @@
+// Éditeur visuel : panneau de réglages à gauche, aperçu du site à droite
+(() => {
+  const state = JSON.parse(document.querySelector('[data-state]').textContent);
+  const data = JSON.parse(document.querySelector('[data-data]').textContent);
+  const panel = document.querySelector('[data-panel]');
+  const frame = document.querySelector('[data-frame]');
+  const statusEl = document.querySelector('[data-status]');
+  const publishBtn = document.querySelector('[data-publish]');
+  const discardBtn = document.querySelector('[data-discard]');
+  const pagesDraft = {};
+  let path = '/';
+  let view = { kind: 'list' };
+  let openItem = null;
+  let scrollAfterReload = false; // élément de liste déplié (diapositive, lien de menu…)
+
+  // ---------- Petits outils ----------
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === false || v == null) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'style') n.style.cssText = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'value') n.value = v;
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    kids.flat(Infinity).forEach((k) => { if (k != null && k !== false) n.append(k); });
+    return n;
+  };
+  const media = (k) => (k ? '/media/' + k.split('/').map(encodeURIComponent).join('/') : '');
+  const toFrame = (msg) => frame.contentWindow?.postMessage({ source: 'loco-editor', ...msg }, location.origin);
+  const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // ---------- Enregistrement du brouillon ----------
+  let timer = null; let saving = Promise.resolve();
+  const setStatus = (t, cls = '') => { statusEl.textContent = t; statusEl.className = `ed-status ${cls}`; };
+  function save(delay = 0) {
+    clearTimeout(timer);
+    setStatus('Enregistrement…');
+    timer = setTimeout(() => {
+      timer = null;
+      saving = fetch('/admin/editor/draft', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ settings: state, pages: pagesDraft }),
+      }).then((r) => {
+        if (!r.ok) throw new Error();
+        setStatus('Modifications non publiées', 'warn');
+        publishBtn.disabled = false; discardBtn.disabled = false;
+        frame.contentWindow.location.reload();
+      }).catch(() => setStatus("Erreur d'enregistrement — vérifie ta connexion", 'err'));
+    }, delay);
+  }
+  const typed = () => save(700);  // texte : on attend la fin de la frappe
+  const changed = () => save(0);
+  const flush = async () => { if (timer) { clearTimeout(timer); timer = null; save(0); await new Promise((r) => setTimeout(r, 50)); } await saving; };
+
+  publishBtn.addEventListener('click', async () => {
+    await flush();
+    publishBtn.disabled = true;
+    const r = await fetch('/admin/editor/publish', { method: 'POST' });
+    if (r.ok) { setStatus('Publié ✓ — visible par tes clients', 'ok'); discardBtn.disabled = true; frame.contentWindow.location.reload(); } else { publishBtn.disabled = false; setStatus('La publication a échoué, réessaie.', 'err'); }
+  });
+  discardBtn.addEventListener('click', async () => {
+    if (!confirm('Annuler toutes les modifications non publiées ? Le site reviendra à la version publiée.')) return;
+    clearTimeout(timer);
+    await fetch('/admin/editor/discard', { method: 'POST' });
+    location.reload();
+  });
+  document.querySelector('[data-quit]').addEventListener('click', async (e) => {
+    if (timer) { e.preventDefault(); await flush(); location.href = '/admin'; }
+  });
+
+  // ---------- Aperçu : page affichée, taille d'écran ----------
+  const pick = document.querySelector('[data-page-pick]');
+  const opt = (label, href) => el('option', { value: href }, label);
+  pick.append(
+    el('optgroup', { label: 'Pages principales' }, opt('Accueil', '/'), opt('Tous les produits', '/products'), opt('Contact', '/contact'), opt('Panier', '/cart')),
+    data.categories.length ? el('optgroup', { label: 'Catégories' }, data.categories.map((c) => opt(c.name, `/category/${c.slug}`))) : null,
+    data.products.length ? el('optgroup', { label: 'Produits' }, data.products.map((p) => opt(p.name, `/product/${p.slug}`))) : null,
+    el('optgroup', { label: 'Pages' }, data.pages.map((p) => opt(p.title, p.href))),
+  );
+  pick.addEventListener('change', () => { frame.src = `${pick.value}?_preview=1`; view = { kind: 'list' }; render(); });
+  document.querySelectorAll('[data-device]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-device]').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelector('[data-frame-wrap]').classList.toggle('mobile', b.dataset.device === 'mobile');
+  }));
+
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data?.source !== 'loco-frame') return;
+    if (e.data.type === 'ready') {
+      path = e.data.path;
+      if (![...pick.options].some((o) => o.value === path)) pick.append(opt(path, path));
+      pick.value = path;
+      if (view.kind === 'list') render();
+      highlight(scrollAfterReload); scrollAfterReload = false;
+    }
+    if (e.data.type === 'select') { openItem = null; open(e.data.section, e.data.id); }
+  });
+  function highlight(scroll = true) {
+    if (view.kind === 'list') return toFrame({ type: 'highlight', section: '__none__' });
+    toFrame({ type: 'highlight', section: view.kind, id: view.id || '', scroll, slide: view.slide });
+  }
+
+  // ---------- Champs de formulaire ----------
+  const field = (label, input, hint) => el('label', { class: 'ef' }, el('span', { class: 'ef-l' }, label), input, hint ? el('small', { class: 'ef-h' }, hint) : null);
+  const text = (label, get, set, o = {}) => field(label, el(o.multi ? 'textarea' : 'input', {
+    value: get() ?? '', maxlength: o.max || 200, placeholder: o.ph || '', rows: o.multi ? (o.rows || 4) : null,
+    oninput: (e) => { set(e.target.value); typed(); if (o.live) o.live(); },
+  }), o.hint);
+  const toggle = (label, get, set, o = {}) => el('label', { class: 'et' },
+    el('input', { type: 'checkbox', checked: Boolean(get()), onchange: (e) => { set(e.target.checked); changed(); if (o.rerender) render(); } }),
+    el('span', { class: 'et-sw' }), el('span', {}, label));
+  const select = (label, options, get, set, o = {}) => field(label, el('select', {
+    onchange: (e) => { set(e.target.value); changed(); if (o.rerender) render(); },
+  }, options.map(([v, t]) => el('option', { value: v, selected: String(get()) === String(v) }, t))), o.hint);
+
+  function image(label, get, set, o = {}) {
+    const box = el('div', { class: 'ei' });
+    const draw = () => {
+      const k = get();
+      box.replaceChildren(
+        el('div', { class: `ei-prev ${o.wide ? 'wide' : ''}` }, k ? el('img', { src: media(k), alt: '' }) : el('span', {}, 'Aucune image')),
+        el('div', { class: 'ei-btns' },
+          el('label', { class: 'btn small' }, k ? 'Changer' : 'Choisir une image', el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: upload })),
+          k ? el('button', { type: 'button', class: 'link', onclick: () => { set(''); draw(); changed(); } }, 'Retirer') : null));
+    };
+    async function upload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      box.classList.add('loading');
+      try {
+        const blob = await shrink(file, o.max || 1600);
+        const r = await fetch(`/admin/upload?dir=${o.dir || 'site'}`, { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Envoi impossible');
+        set(d.key); draw(); changed();
+      } catch (err) { alert(`L'image n'a pas pu être envoyée : ${err.message || err}`); }
+      box.classList.remove('loading');
+    }
+    draw();
+    return el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label), box, o.hint ? el('small', { class: 'ef-h' }, o.hint) : null);
+  }
+
+  function color(label, get, set) {
+    const sw = el('input', { type: 'color', value: get(), oninput: (e) => { set(e.target.value); hex.value = e.target.value; typed(); } });
+    const hex = el('input', { class: 'hex', value: get(), maxlength: 7, oninput: (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) { set(e.target.value.toLowerCase()); sw.value = e.target.value; typed(); } } });
+    return el('div', { class: 'ec' }, sw, el('span', {}, label), hex);
+  }
+
+  function font(label, get, set) {
+    return el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label), el('div', { class: 'efonts' },
+      data.fonts.map((f) => el('button', { type: 'button', class: `efont ${get() === f.id ? 'on' : ''}`, style: `font-family:${f.family}`,
+        onclick: () => { set(f.id); changed(); render(); } }, el('b', {}, 'LOCO Aa'), el('small', {}, f.name)))));
+  }
+
+  // Choix d'une destination de lien, avec recherche
+  function destName(href) {
+    if (!href) return null;
+    const main = { '/': 'Accueil', '/products': 'Tous les produits', '/contact': 'Contact', '/cart': 'Panier', '/search': 'Recherche' };
+    if (main[href]) return ['🏠', main[href]];
+    let m = href.match(/^\/category\/(.+)$/); if (m) { const c = data.categories.find((x) => x.slug === m[1]); return ['🗂', `Catégorie · ${c ? c.name : m[1]}`]; }
+    m = href.match(/^\/product\/(.+)$/); if (m) { const p = data.products.find((x) => x.slug === m[1]); return ['👕', `Produit · ${p ? p.name : m[1]}`]; }
+    const pg = data.pages.find((x) => x.href === href); if (pg) return ['📄', `Page · ${pg.title}`];
+    return ['🔗', href.replace(/^https?:\/\/(www\.)?/, '')];
+  }
+  function linkPick(label, get, set, o = {}) {
+    const wrap = el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label));
+    const draw = (opened = false) => {
+      const cur = destName(get());
+      const btn = el('button', { type: 'button', class: `elink ${cur ? '' : 'empty'}`, onclick: () => draw(!opened) },
+        cur ? [el('span', { class: 'elink-ic' }, cur[0]), el('span', { class: 'elink-t' }, cur[1])] : el('span', { class: 'elink-t' }, o.none || 'Choisir où mène le lien…'),
+        el('span', { class: 'elink-chev' }, opened ? '▴' : '▾'));
+      const kids = [btn];
+      if (opened) {
+        const list = el('div', { class: 'epick-list' });
+        const search = el('input', { class: 'epick-search', placeholder: 'Rechercher…', oninput: () => fill(search.value) });
+        const choose = (href) => { set(href); changed(); draw(false); if (o.rerender) render(); };
+        const item = (ic, t, href, img) => el('button', { type: 'button', class: `epick-i ${get() === href ? 'on' : ''}`, onclick: () => choose(href) },
+          img ? el('img', { src: img, alt: '' }) : el('span', { class: 'epick-ic' }, ic), el('span', {}, t));
+        const fill = (q = '') => {
+          const ok = (t) => t.toLowerCase().includes(q.toLowerCase());
+          const groups = [
+            ['Pages principales', [['🏠', 'Accueil', '/'], ['🛍', 'Tous les produits', '/products'], ['✉️', 'Contact', '/contact']]],
+            ['Catégories', data.categories.map((c) => ['🗂', c.name, `/category/${c.slug}`])],
+            ['Produits', data.products.map((p) => ['👕', p.name, `/product/${p.slug}`, p.img])],
+            ['Pages', data.pages.map((p) => ['📄', p.title, p.href])],
+          ];
+          list.replaceChildren(...groups.map(([g, items]) => {
+            const f = items.filter((i) => ok(i[1]));
+            return f.length ? el('div', { class: 'epick-g' }, el('p', {}, g), f.map((i) => item(...i))) : null;
+          }).filter(Boolean),
+          el('div', { class: 'epick-g' }, el('p', {}, 'Autre site (Instagram, TikTok…)'),
+            el('div', { class: 'epick-url' }, el('input', { placeholder: 'https://…', value: /^https?:/.test(get() || '') ? get() : '' }),
+              el('button', { type: 'button', class: 'btn small', onclick: (e) => { const v = e.target.previousSibling.value.trim(); if (/^https?:\/\/.+/.test(v)) choose(v); else alert('Colle une adresse qui commence par https://'); } }, 'OK'))),
+          o.allowNone !== false ? el('button', { type: 'button', class: 'link epick-none', onclick: () => choose('') }, 'Pas de lien') : null);
+        };
+        fill();
+        kids.push(el('div', { class: 'epick' }, search, list));
+        setTimeout(() => search.focus(), 0);
+      }
+      wrap.replaceChildren(el('span', { class: 'ef-l' }, label), ...kids);
+    };
+    draw();
+    return wrap;
+  }
+
+  // Liste d'éléments repliables (diapositives, liens…) avec ordre et suppression
+  function itemList(items, { title, body, add, addLabel, onOpen, min = 0 }) {
+    return el('div', { class: 'elist' },
+      items.map((it, i) => {
+        const isOpen = openItem === it;
+        return el('div', { class: `eitem ${isOpen ? 'open' : ''}` },
+          el('div', { class: 'eitem-h', onclick: () => { openItem = isOpen ? null : it; if (!isOpen && onOpen) onOpen(i); render(); } },
+            el('span', { class: 'eitem-t' }, title(it, i)),
+            el('span', { class: 'eitem-btns', onclick: (e) => e.stopPropagation() },
+              el('button', { type: 'button', title: 'Monter', disabled: i === 0, onclick: () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; changed(); render(); } }, '↑'),
+              el('button', { type: 'button', title: 'Descendre', disabled: i === items.length - 1, onclick: () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; changed(); render(); } }, '↓'),
+              el('button', { type: 'button', class: 'del', title: 'Supprimer', disabled: items.length <= min, onclick: () => { if (confirm('Supprimer cet élément ?')) { items.splice(i, 1); changed(); render(); } } }, '🗑'))),
+          isOpen ? el('div', { class: 'eitem-b' }, body(it, i)) : null);
+      }),
+      add ? el('button', { type: 'button', class: 'eadd', onclick: () => { const n = add(); items.push(n); openItem = n; changed(); render(); } }, addLabel) : null);
+  }
+
+  // ---------- Contenu du panneau ----------
+  const SEC_ICONS = { slideshow: '🖼', products: '🛍', quote: '❝', image_text: '◧', image: '🏞', text: '¶' };
+  const SEC_HELP = {
+    slideshow: 'Grandes images défilantes avec titre et bouton.',
+    products: 'Une grille de produits (mis en avant, récents ou d\'une catégorie).',
+    quote: 'Une phrase mise en valeur.',
+    image_text: 'Une image à côté d\'un texte, pour raconter la marque.',
+    image: 'Une grande photo sur toute la largeur, avec un lien.',
+    text: 'Un titre et un paragraphe.',
+  };
+  const secSummary = (s) => {
+    if (s.type === 'slideshow') return `${s.slides.length} diapositive${s.slides.length > 1 ? 's' : ''}`;
+    if (s.type === 'products') return s.title || { featured: 'Produits mis en avant', newest: 'Les plus récents', category: 'Catégorie', all: 'Tous les produits' }[s.source];
+    return (s.title || s.text || '').slice(0, 40);
+  };
+  const head = (title, sub) => el('div', { class: 'ep-head' },
+    el('button', { type: 'button', class: 'ep-back', onclick: () => { view = { kind: 'list' }; openItem = null; render(); } }, '←'),
+    el('div', {}, el('h2', {}, title), sub ? el('p', {}, sub) : null));
+  const card = (ic, title, sub, onclick, extra) => el('div', { class: 'ecard', onclick }, el('span', { class: 'ecard-ic' }, ic),
+    el('span', { class: 'ecard-t' }, el('b', {}, title), sub ? el('small', {}, sub) : null), extra || el('span', { class: 'ecard-go' }, '›'));
+
+  function open(kind, id) {
+    view = { kind, id };
+    if (timer) scrollAfterReload = true; // section pas encore dans l'aperçu : on y va après le rechargement
+    if (kind === 'page' && !pagesDraft[id]) {
+      fetch(`/admin/editor/page/${id}`).then((r) => r.json()).then((p) => { pagesDraft[id] = { title: p.title, body_html: p.body_html, _loaded: true }; render(); });
+    }
+    render();
+    highlight(true);
+  }
+
+  function listView() {
+    const isHome = path === '/';
+    const pageSlug = path === '/cookie-policy' ? 'cookie-policy' : (path.match(/^\/page\/([a-z0-9-]+)$/) || [])[1];
+    const secs = state.home_sections;
+    return [
+      el('div', { class: 'ep-intro' }, el('h2', {}, 'Modifier le site'), el('p', {}, "Clique directement sur une zone de l'aperçu, ou choisis-la ci-dessous. Rien n'est visible par tes clients avant « Publier ».")),
+      el('p', { class: 'ep-group' }, 'En haut de toutes les pages'),
+      card('📣', "Bandeau d'annonce", state.banner_enabled ? state.banner_text : 'Masqué', () => open('banner')),
+      card('☰', 'En-tête', 'Logo et menu', () => open('header')),
+      isHome ? [
+        el('p', { class: 'ep-group' }, "Sections de l'accueil"),
+        secs.map((s, i) => card(SEC_ICONS[s.type], data.sectionTypes[s.type], secSummary(s), () => open('home', s.id),
+          el('span', { class: 'ecard-btns', onclick: (e) => e.stopPropagation() },
+            el('button', { type: 'button', title: s.hidden ? 'Afficher' : 'Masquer', class: s.hidden ? 'off' : '', onclick: () => { s.hidden = !s.hidden; changed(); render(); } }, s.hidden ? '🙈' : '👁'),
+            el('button', { type: 'button', title: 'Monter', disabled: i === 0, onclick: () => { [secs[i - 1], secs[i]] = [secs[i], secs[i - 1]]; changed(); render(); } }, '↑'),
+            el('button', { type: 'button', title: 'Descendre', disabled: i === secs.length - 1, onclick: () => { [secs[i + 1], secs[i]] = [secs[i], secs[i + 1]]; changed(); render(); } }, '↓')))),
+        el('button', { type: 'button', class: 'eadd big', onclick: () => { view = { kind: 'add' }; render(); } }, '+ Ajouter une section'),
+      ] : null,
+      pageSlug ? [el('p', { class: 'ep-group' }, 'Cette page'), card('📄', 'Contenu de la page', 'Titre et texte', () => open('page', pageSlug))] : null,
+      !isHome && !pageSlug ? el('p', { class: 'ep-note' }, path.startsWith('/product') || path.startsWith('/categ') || path === '/products'
+        ? ['Le contenu de cette page vient de tes produits. ', el('a', { href: '/admin/products', target: '_blank' }, 'Modifier les produits ↗')]
+        : 'Cette page a un contenu fixe. Le bandeau, l\'en-tête, le pied de page et les couleurs se modifient ici.') : null,
+      el('p', { class: 'ep-group' }, 'En bas de toutes les pages'),
+      card('▁', 'Pied de page', 'Liens, réseaux sociaux, copyright', () => open('footer')),
+      el('p', { class: 'ep-group' }, 'Style du site'),
+      card('🎨', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
+      card('🔍', 'Référencement Google', 'Nom du site et description', () => open('seo')),
+    ];
+  }
+
+  function addView() {
+    return [head('Ajouter une section', "Elle sera ajoutée en bas de l'accueil. Tu pourras la déplacer ensuite."),
+      el('div', { class: 'eadd-grid' }, Object.entries(data.sectionTypes).map(([type, name]) => el('button', { type: 'button', class: 'eadd-card', onclick: () => {
+        const s = newSection(type);
+        state.home_sections.push(s); changed(); open('home', s.id);
+      } }, el('span', { class: 'eadd-ic' }, SEC_ICONS[type]), el('b', {}, name), el('small', {}, SEC_HELP[type]))))];
+  }
+  function newSection(type) {
+    const id = uid();
+    const base = {
+      slideshow: { slides: [{ image_key: '', title: 'NEW COLLECTION', subtitle: '', button_text: 'SHOP NOW', button_link: '/products' }], interval: 6 },
+      products: { title: 'NEW IN', source: 'newest', category: '', limit: 4, button_text: 'Explore Products', button_link: '/products' },
+      quote: { text: '"Your quote here."' },
+      image_text: { image_key: '', title: 'OUR STORY', text: 'Tell your story here.', button_text: '', button_link: '', image_side: 'left' },
+      image: { image_key: '', link: '', title: '' },
+      text: { title: 'TITLE', text: 'Your text here.', align: 'center' },
+    }[type];
+    return { id, type, hidden: false, ...base };
+  }
+
+  function sectionView(s) {
+    const t = data.sectionTypes[s.type];
+    const body = [];
+    if (s.type === 'slideshow') {
+      body.push(itemList(s.slides, {
+        title: (sl, i) => [el('span', { class: 'eitem-thumb' }, sl.image_key ? el('img', { src: media(sl.image_key), alt: '' }) : '▭'), `Diapositive ${i + 1}${sl.title ? ` · ${sl.title}` : ''}`],
+        onOpen: (i) => { view.slide = i; highlight(false); },
+        body: (sl) => [
+          image('Image', () => sl.image_key, (v) => { sl.image_key = v; }, { dir: 'slides', max: 2400, wide: true, hint: 'Format paysage conseillé. Sans image, le texte s\'affiche sur la couleur de fond.' }),
+          text('Titre', () => sl.title, (v) => { sl.title = v; }, { max: 120 }),
+          text('Sous-titre', () => sl.subtitle, (v) => { sl.subtitle = v; }, { max: 160 }),
+          text('Texte du bouton', () => sl.button_text, (v) => { sl.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }),
+          linkPick('Le bouton mène vers', () => sl.button_link, (v) => { sl.button_link = v; }),
+        ],
+        add: () => ({ image_key: '', title: '', subtitle: '', button_text: '', button_link: '' }), addLabel: '+ Ajouter une diapositive', min: 1,
+      }));
+      body.push(select('Changement de diapositive', [[4, 'Toutes les 4 secondes'], [6, 'Toutes les 6 secondes'], [8, 'Toutes les 8 secondes'], [12, 'Toutes les 12 secondes']], () => s.interval, (v) => { s.interval = +v; }));
+    }
+    if (s.type === 'products') {
+      body.push(text('Titre (facultatif)', () => s.title, (v) => { s.title = v; }, { max: 120, ph: 'ex. NEW IN' }));
+      body.push(select('Produits affichés', [['featured', 'Produits « mis en avant »'], ['newest', 'Les plus récents'], ['category', "Ceux d'une catégorie"], ['all', 'Tous les produits']], () => s.source, (v) => { s.source = v; }, { rerender: true, hint: s.source === 'featured' ? 'Coche « Mis en avant sur l\'accueil » dans la fiche d\'un produit pour l\'afficher ici.' : null }));
+      if (s.source === 'category') body.push(select('Catégorie', [['', '— Choisir —'], ...data.categories.map((c) => [c.slug, c.name])], () => s.category, (v) => { s.category = v; }));
+      body.push(select('Nombre maximum', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12'], [16, '16'], [24, '24']], () => s.limit, (v) => { s.limit = +v; }));
+      body.push(text('Texte du lien en dessous', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de lien' }));
+      body.push(linkPick('Le lien mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+    }
+    if (s.type === 'quote') body.push(text('Citation', () => s.text, (v) => { s.text = v; }, { multi: true, max: 400 }));
+    if (s.type === 'image_text') {
+      body.push(image('Image', () => s.image_key, (v) => { s.image_key = v; }, { dir: 'slides', max: 1800 }));
+      body.push(select("Position de l'image", [['left', 'À gauche du texte'], ['right', 'À droite du texte']], () => s.image_side, (v) => { s.image_side = v; }));
+      body.push(text('Titre', () => s.title, (v) => { s.title = v; }, { max: 120 }));
+      body.push(text('Texte', () => s.text, (v) => { s.text = v; }, { multi: true, rows: 6, max: 1500, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
+      body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+    }
+    if (s.type === 'image') {
+      body.push(image('Image', () => s.image_key, (v) => { s.image_key = v; }, { dir: 'slides', max: 2400, wide: true }));
+      body.push(text("Texte sur l'image (facultatif)", () => s.title, (v) => { s.title = v; }, { max: 120 }));
+      body.push(linkPick("Un clic sur l'image mène vers", () => s.link, (v) => { s.link = v; }, { none: 'Pas de lien' }));
+    }
+    if (s.type === 'text') {
+      body.push(text('Titre', () => s.title, (v) => { s.title = v; }, { max: 120 }));
+      body.push(text('Texte', () => s.text, (v) => { s.text = v; }, { multi: true, rows: 8, max: 3000, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }));
+      body.push(select('Alignement', [['center', 'Centré'], ['left', 'À gauche']], () => s.align, (v) => { s.align = v; }));
+    }
+    return [head(t, SEC_HELP[s.type]), el('div', { class: 'ep-body' }, body,
+      el('div', { class: 'ep-foot' },
+        toggle('Masquer cette section', () => s.hidden, (v) => { s.hidden = v; }),
+        el('button', { type: 'button', class: 'link danger', onclick: () => {
+          if (!confirm('Supprimer cette section ?')) return;
+          state.home_sections = state.home_sections.filter((x) => x !== s); changed(); view = { kind: 'list' }; render();
+        } }, 'Supprimer la section')))];
+  }
+
+  function bannerView() {
+    return [head("Bandeau d'annonce", 'La petite bande tout en haut du site.'), el('div', { class: 'ep-body' },
+      toggle('Afficher le bandeau', () => state.banner_enabled, (v) => { state.banner_enabled = v; }),
+      text('Message', () => state.banner_text, (v) => { state.banner_text = v; }, { max: 200, ph: 'ex. Free shipping in the EU' }),
+      text('Texte du lien', () => state.banner_link_text, (v) => { state.banner_link_text = v; }, { max: 40, ph: 'ex. Learn more' }),
+      linkPick('Le lien mène vers', () => state.banner_link, (v) => { state.banner_link = v; }, { none: 'Pas de lien' }),
+      el('p', { class: 'ef-h' }, 'Les couleurs du bandeau se règlent dans « Couleurs et polices ».'))];
+  }
+
+  function menuItemBody(it) {
+    it.children ||= [];
+    const isDd = it.children.length > 0 || it.auto_categories;
+    return [
+      text('Nom affiché', () => it.label, (v) => { it.label = v; }, { max: 60 }),
+      isDd ? el('p', { class: 'ef-h' }, '▾ Cet élément ouvre un menu déroulant avec les liens ci-dessous.')
+        : linkPick('Mène vers', () => it.href, (v) => { it.href = v; if (!it.label) it.label = (destName(v)?.[1] || '').replace(/^.*· /, '').toUpperCase(); }, { allowNone: false, rerender: true }),
+      el('div', { class: 'esub' },
+        el('p', { class: 'ef-l' }, 'Menu déroulant'),
+        it.children.map((ch, j) => el('div', { class: 'esub-i' },
+          el('input', { value: ch.label, placeholder: 'Nom', maxlength: 60, oninput: (e) => { ch.label = e.target.value; typed(); } }),
+          linkPick('', () => ch.href, (v) => { ch.href = v; if (!ch.label) { ch.label = (destName(v)?.[1] || '').replace(/^.*· /, '').toUpperCase(); render(); } }, { allowNone: false }),
+          el('div', { class: 'esub-btns' },
+            el('button', { type: 'button', disabled: j === 0, onclick: () => { [it.children[j - 1], it.children[j]] = [it.children[j], it.children[j - 1]]; changed(); render(); } }, '↑'),
+            el('button', { type: 'button', disabled: j === it.children.length - 1, onclick: () => { [it.children[j + 1], it.children[j]] = [it.children[j], it.children[j + 1]]; changed(); render(); } }, '↓'),
+            el('button', { type: 'button', class: 'del', onclick: () => { it.children.splice(j, 1); changed(); render(); } }, '🗑')))),
+        toggle('Ajouter toutes les catégories automatiquement', () => it.auto_categories, (v) => { it.auto_categories = v; }, { rerender: true }),
+        el('button', { type: 'button', class: 'eadd', onclick: () => { it.children.push({ label: '', href: '' }); render(); } }, isDd ? '+ Ajouter un lien' : '+ Transformer en menu déroulant')),
+    ];
+  }
+
+  function headerView() {
+    return [head('En-tête', 'Logo et menu, en haut de toutes les pages.'), el('div', { class: 'ep-body' },
+      image('Logo', () => state.logo_key, (v) => { state.logo_key = v; }, { max: 800, hint: 'GIF animé accepté. Fond transparent conseillé.' }),
+      el('p', { class: 'ef-l' }, 'Menu'),
+      itemList(state.menu_header, {
+        title: (it) => [el('b', {}, it.label || '(sans nom)'), el('small', {}, (it.children?.length || it.auto_categories) ? ' ▾ menu déroulant' : ` → ${destName(it.href)?.[1] || 'aucun lien'}`)],
+        body: menuItemBody,
+        add: () => ({ label: '', href: '', children: [], auto_categories: false }), addLabel: '+ Ajouter un élément au menu',
+      }),
+      image("Icône d'onglet (favicon)", () => state.favicon_key, (v) => { state.favicon_key = v; }, { max: 256, hint: 'Petite image carrée affichée dans l\'onglet du navigateur.' }))];
+  }
+
+  function footerView() {
+    return [head('Pied de page', 'En bas de toutes les pages.'), el('div', { class: 'ep-body' },
+      el('p', { class: 'ef-l' }, 'Colonnes de liens'),
+      itemList(state.menu_footer, {
+        title: (col) => [el('b', {}, col.title || '(sans titre)'), el('small', {}, ` · ${col.links.length} lien${col.links.length > 1 ? 's' : ''}`)],
+        body: (col) => [
+          text('Titre de la colonne', () => col.title, (v) => { col.title = v; }, { max: 60 }),
+          itemList(col.links, {
+            title: (l) => [el('b', {}, l.label || '(sans nom)'), el('small', {}, ` → ${destName(l.href)?.[1] || 'aucun lien'}`)],
+            body: (l) => [text('Nom affiché', () => l.label, (v) => { l.label = v; }, { max: 60 }),
+              linkPick('Mène vers', () => l.href, (v) => { l.href = v; if (!l.label) l.label = (destName(v)?.[1] || '').replace(/^.*· /, ''); }, { allowNone: false, rerender: true })],
+            add: () => ({ label: '', href: '' }), addLabel: '+ Ajouter un lien',
+          }),
+        ],
+        add: () => ({ title: 'New column', links: [] }), addLabel: '+ Ajouter une colonne',
+      }),
+      el('p', { class: 'ef-l' }, 'Réseaux sociaux'),
+      text('Lien Instagram', () => state.instagram_url, (v) => { state.instagram_url = v; }, { max: 300, ph: 'https://instagram.com/…', hint: 'Vide = icône cachée' }),
+      text('Lien TikTok', () => state.tiktok_url, (v) => { state.tiktok_url = v; }, { max: 300, ph: 'https://tiktok.com/@…' }),
+      text(`Copyright (après « © ${new Date().getFullYear()} »)`, () => state.footer_copyright, (v) => { state.footer_copyright = v; }, { max: 80 }))];
+  }
+
+  const PRESETS = {
+    'Noir (actuel)': { bg: '#000000', fg: '#ffffff', muted: '#8a8a8a', line: '#333333', footer: '#0e0e0e', banner_bg: '#ffffff', banner_fg: '#000000', btn_bg: '#ffffff', btn_fg: '#000000' },
+    Blanc: { bg: '#ffffff', fg: '#000000', muted: '#6b6b6b', line: '#dddddd', footer: '#f4f4f4', banner_bg: '#000000', banner_fg: '#ffffff', btn_bg: '#000000', btn_fg: '#ffffff' },
+    Crème: { bg: '#f3efe6', fg: '#1c1b19', muted: '#7a756b', line: '#d9d2c3', footer: '#e9e3d6', banner_bg: '#1c1b19', banner_fg: '#f3efe6', btn_bg: '#1c1b19', btn_fg: '#f3efe6' },
+    Béton: { bg: '#1d1f21', fg: '#e8e8e6', muted: '#8f9295', line: '#3a3d40', footer: '#161819', banner_bg: '#e8e8e6', banner_fg: '#1d1f21', btn_bg: '#e8e8e6', btn_fg: '#1d1f21' },
+  };
+  function themeView() {
+    const t = state.theme;
+    const sw = (name, p) => el('button', { type: 'button', class: 'epreset', onclick: () => { Object.assign(t, p); changed(); render(); } },
+      el('span', { class: 'epreset-c', style: `background:${p.bg};color:${p.fg};border-color:${p.line}` }, 'Aa', el('i', { style: `background:${p.btn_bg}` })), el('small', {}, name));
+    return [head('Couleurs et polices', "S'applique à tout le site."), el('div', { class: 'ep-body' },
+      el('p', { class: 'ef-l' }, 'Ambiances toutes prêtes'), el('div', { class: 'epresets' }, Object.entries(PRESETS).map(([n, p]) => sw(n, p))),
+      el('p', { class: 'ef-l' }, 'Couleurs'),
+      color('Fond du site', () => t.bg, (v) => { t.bg = v; }),
+      color('Texte', () => t.fg, (v) => { t.fg = v; }),
+      color('Texte secondaire', () => t.muted, (v) => { t.muted = v; }),
+      color('Lignes et bordures', () => t.line, (v) => { t.line = v; }),
+      color('Boutons (fond)', () => t.btn_bg, (v) => { t.btn_bg = v; }),
+      color('Boutons (texte)', () => t.btn_fg, (v) => { t.btn_fg = v; }),
+      color('Bandeau (fond)', () => t.banner_bg, (v) => { t.banner_bg = v; }),
+      color('Bandeau (texte)', () => t.banner_fg, (v) => { t.banner_fg = v; }),
+      color('Fond du pied de page', () => t.footer, (v) => { t.footer = v; }),
+      font('Police principale (titres, menu, prix)', () => t.font_main, (v) => { t.font_main = v; }),
+      font('Police secondaire (petits textes, descriptions)', () => t.font_alt, (v) => { t.font_alt = v; }),
+      toggle('Titres en MAJUSCULES', () => t.uppercase_titles, (v) => { t.uppercase_titles = v; }))];
+  }
+
+  function seoView() {
+    return [head('Référencement Google', 'Ce que Google affiche dans ses résultats.'), el('div', { class: 'ep-body' },
+      text('Nom du site', () => state.site_title, (v) => { state.site_title = v; }, { max: 80, hint: 'Affiché dans l\'onglet du navigateur et sur Google.' }),
+      text('Description du site', () => state.seo_description, (v) => { state.seo_description = v; }, { multi: true, max: 300, hint: 'Une ou deux phrases. Idéalement moins de 160 caractères.' }),
+      el('div', { class: 'eserp' }, el('b', {}, state.site_title || 'LOCO Clothings'), el('small', {}, location.host), el('p', {}, state.seo_description)))];
+  }
+
+  function pageView(slug) {
+    const p = pagesDraft[slug];
+    if (!p) return [head('Contenu de la page'), el('p', { class: 'ep-note' }, 'Chargement…')];
+    const body = el('div', { class: 'rte-body rich ed-rte', contenteditable: 'true', oninput: () => { p.body_html = body.innerHTML; typed(); } });
+    body.innerHTML = p.body_html || '<p></p>';
+    body.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+    const cmd = (c, v, label, title) => el('button', { type: 'button', title, onmousedown: (e) => {
+      e.preventDefault();
+      if (c === 'createLink') { const u = prompt('Adresse du lien (https://… ou /page/…)'); if (u) document.execCommand(c, false, u); } else document.execCommand(c, false, v);
+      p.body_html = body.innerHTML; typed();
+    } }, label);
+    return [head('Contenu de la page', 'Titre et texte de cette page.'), el('div', { class: 'ep-body' },
+      text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
+      el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, 'Texte'), el('div', { class: 'rte' },
+        el('div', { class: 'rte-bar' }, cmd('bold', null, el('b', {}, 'G'), 'Gras'), cmd('italic', null, el('i', {}, 'I'), 'Italique'), cmd('formatBlock', '<h3>', 'Titre', 'Petit titre'),
+          cmd('formatBlock', '<p>', '¶', 'Texte normal'), cmd('insertUnorderedList', null, '• Liste', 'Liste'), cmd('createLink', null, 'Lien', 'Lien')),
+        body)))];
+  }
+
+  function render() {
+    const scroll = panel.scrollTop;
+    const keep = view.kind === 'list' ? 0 : scroll;
+    let content;
+    if (view.kind === 'list') content = listView();
+    else if (view.kind === 'add') content = addView();
+    else if (view.kind === 'home') { const s = state.home_sections.find((x) => x.id === view.id); content = s ? sectionView(s) : listView(); }
+    else if (view.kind === 'banner') content = bannerView();
+    else if (view.kind === 'header') content = headerView();
+    else if (view.kind === 'footer') content = footerView();
+    else if (view.kind === 'theme') content = themeView();
+    else if (view.kind === 'seo') content = seoView();
+    else if (view.kind === 'page') content = pageView(view.id);
+    else content = listView();
+    panel.replaceChildren(...[content].flat(Infinity).filter(Boolean));
+    panel.scrollTop = keep;
+  }
+
+  addEventListener('beforeunload', (e) => { if (timer) { e.preventDefault(); e.returnValue = ''; } });
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* ancien navigateur */ }
+  render();
+})();

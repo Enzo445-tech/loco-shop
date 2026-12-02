@@ -8,6 +8,7 @@ import { COUNTRIES } from '../orders.js';
 import { productRoutes } from './products.js';
 import { shopRoutes } from './shop.js';
 import { menuRoutes } from './menus.js';
+import { editorRoutes } from './editor.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 
@@ -313,6 +314,7 @@ admin.post('/messages/:id{[0-9]+}/:action{read|unread|delete}', async (c) => {
 productRoutes(admin, page);
 shopRoutes(admin, page);
 menuRoutes(admin, page);
+editorRoutes(admin);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

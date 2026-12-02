@@ -3,6 +3,8 @@ import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, ge
 import { layout } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
+import { isLoggedIn } from './admin/auth.js';
+import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
@@ -20,7 +22,15 @@ app.use('*', async (c, next) => {
   const file = serveStatic(p);
   if (file) return file;
   if (p.startsWith('/media/') || p.startsWith('/api/')) return next();
-  const [settings, categories] = await Promise.all([getSettings(c.env.DB), getCategories(c.env.DB)]);
+  let [settings, categories] = await Promise.all([getSettings(c.env.DB), getCategories(c.env.DB)]);
+  // Aperçu de l'éditeur visuel : les modifications non publiées s'affichent (seulement pour l'admin connecté)
+  if (c.req.query('_preview') === '1' && !p.startsWith('/admin') && await isLoggedIn(c)) {
+    let draft = {};
+    try { draft = JSON.parse(settings.draft || '{}'); } catch { /* vide */ }
+    settings = { ...settings, ...(draft.settings || {}) };
+    c.set('preview', draft);
+    c.header('cache-control', 'no-store');
+  }
   c.set('settings', settings);
   c.set('categories', categories);
   await next();
@@ -51,8 +61,20 @@ function guessType(key) {
 // ---------- Pages publiques ----------
 app.get('/', async (c) => {
   const db = c.env.DB;
-  const [slides, featured] = await Promise.all([getSlides(db), listProducts(db, { featured: true, sort: 'newest' })]);
-  return c.html(layout(c, { active: 'home', body: homeView({ slides, featured, settings: c.get('settings') }) }));
+  const settings = c.get('settings');
+  const sections = getHomeSections(settings, settings.home_sections ? [] : await getSlides(db));
+  // Produits de chaque section « Produits »
+  const products = {};
+  await Promise.all(sections.filter((x) => x.type === 'products' && !x.hidden).map(async (x) => {
+    const cat = x.source === 'category' ? c.get('categories').find((k) => k.slug === x.category) : null;
+    products[x.id] = await listProducts(db, {
+      featured: x.source === 'featured',
+      categoryId: x.source === 'category' ? (cat?.id || -1) : undefined,
+      sort: x.source === 'all' ? 'name-asc' : 'newest',
+      limit: x.limit,
+    });
+  }));
+  return c.html(layout(c, { active: 'home', body: homeView({ sections, data: { products } }) }));
 });
 
 app.get('/products', async (c) => {
@@ -95,7 +117,9 @@ app.get('/search', async (c) => {
 });
 
 const textPage = (slug, active) => async (c) => {
-  const page = await getPage(c.env.DB, slug || c.req.param('slug'));
+  let page = await getPage(c.env.DB, slug || c.req.param('slug'));
+  const draftPage = c.get('preview')?.pages?.[slug || c.req.param('slug')];
+  if (page && draftPage) page = { ...page, ...draftPage };
   if (!page) return c.notFound();
   return c.html(layout(c, { title: page.title, active: active && page.slug === 'faq' ? 'faq' : '', body: textPageView(page) }));
 };

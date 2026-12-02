@@ -81,19 +81,20 @@
     } else form.submit();
   }));
 
-  // ---------- Diaporama de l'accueil ----------
-  const slider = $('[data-slider]');
-  if (slider) {
+  // ---------- Diaporamas ----------
+  $$('[data-slider]').forEach((slider) => {
     const slides = $$('[data-slide]', slider);
     const dots = $$('[data-dot]', slider);
+    const every = (Number(slider.dataset.interval) || 6) * 1000;
     let cur = 0, timer;
     const show = (i) => {
       cur = (i + slides.length) % slides.length;
       slides.forEach((s, k) => s.classList.toggle('is-on', k === cur));
       dots.forEach((d, k) => d.classList.toggle('is-on', k === cur));
     };
-    const play = () => { clearInterval(timer); if (slides.length > 1) timer = setInterval(() => show(cur + 1), 6000); };
+    const play = () => { clearInterval(timer); if (slides.length > 1) timer = setInterval(() => show(cur + 1), every); };
     dots.forEach((d) => d.addEventListener('click', () => { show(+d.dataset.dot); play(); }));
+    slider.goTo = (i) => { show(i); play(); };
     let x0 = null;
     slider.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
     slider.addEventListener('touchend', (e) => {
@@ -103,7 +104,7 @@
       x0 = null;
     });
     play();
-  }
+  });
 
   // ---------- Galerie produit ----------
   const gal = $('[data-gallery]');

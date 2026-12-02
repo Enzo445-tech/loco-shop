@@ -1,4 +1,5 @@
 import { footerMenu, headerMenu, isCurrent } from '../menus.js';
+import { themeCss } from '../theme.js';
 import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
 
@@ -63,14 +64,16 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=6">
+<link rel="stylesheet" href="/css/site.css?v=7">
+<style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=7" defer></script>
+<script src="/js/site.js?v=8" defer></script>
+${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=2" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
-${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <a href="${s.banner_link}">${s.banner_link_text || 'Learn more'} →</a>` : ''}</p></div>` : ''}
-<header class="hdr" id="hdr">
+${banner ? html`<div class="banner" data-section="banner"><p>${s.banner_text}${s.banner_link ? html` <a href="${s.banner_link}">${s.banner_link_text || 'Learn more'} →</a>` : ''}</p></div>` : ''}
+<header class="hdr" id="hdr" data-section="header">
   <div class="container hdr-in">
     <button class="icon-btn burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav" data-menu-toggle>
       <span class="when-closed">${icons.menu()}</span><span class="when-open">${icons.close()}</span>
@@ -117,7 +120,7 @@ ${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <
 
 <main id="main">${body}</main>
 
-<footer class="ftr">
+<footer class="ftr" data-section="footer">
   <div class="ftr-top">
     <div class="ftr-cols">
       ${footer.map((col) => html`<div>${col.title ? html`<h2>${col.title}</h2>` : ''}
