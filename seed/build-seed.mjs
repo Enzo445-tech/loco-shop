@@ -11,11 +11,12 @@ const settings = {
   banner_link_text: 'Learn more',
   banner_link: '/page/holiday-season-2026',
   logo_key: 'logo-360.gif',
-  favicon_key: 'logo.png',
+  favicon_key: 'favicon.png',
   quote: '"What you wear doesn\'t define you. You define what you wear."',
   site_title: 'LOCO Clothings®',
   seo_description: 'LOCO Clothings is a streetwear brand. Discover our latest creations, available exclusively online.',
   instagram_url: 'https://instagram.com/clothings_loco',
+  tiktok_url: '', // à remplir avec le lien TikTok
 };
 for (const [k, v] of Object.entries(settings)) sql.push(`INSERT OR REPLACE INTO settings (key, value) VALUES (${q(k)}, ${q(v)});`);
 
@@ -29,7 +30,7 @@ const desc = content._product_desc.replace(/<h3><br\/><\/h3>\s*$/, '');
 sql.push('DELETE FROM products;');
 sql.push(`INSERT INTO products (id, slug, name, description_html, seo_description, price_cents, category_id, active, featured, weight_g, position, created_at)
 VALUES (1, 'silver-basic-necklace', 'SILVER BASIC NECKLACE', ${q(desc)}, ${q('A stainless steel Cuban link necklace, finished in silver. Designed to be worn every day.')}, 1400, 1, 1, 1, 0, 0, '2026-11-30 06:00:00');`);
-['necklace-1.png', 'necklace-2.png', 'necklace-3.png'].forEach((k, i) =>
+['necklace-1.webp', 'necklace-2.webp', 'necklace-3.webp'].forEach((k, i) =>
   sql.push(`INSERT INTO product_images (product_id, image_key, position) VALUES (1, ${q('products/' + k)}, ${i});`));
 sql.push(`INSERT INTO variants (product_id, size, color, sku, stock, position) VALUES (1, '', '', 'LOCO-NCK-SLV', 10, 0);`);
 

@@ -269,7 +269,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .ftr h2 { margin: 0 0 12px; font-weight: 400; font-size: 16px; }
 .ftr-cols a { display: block; font-size: 14px; line-height: 1.4; margin-bottom: 6px; }
 .ftr-cols a:hover { text-decoration: underline; }
-.ftr-social { display: inline-flex; margin-top: 32px; }
+.ftr-social { display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 32px; }
+.ftr-social:empty { display: none; }
 .ftr-bottom { background: #000; font: 17px var(--sans); padding: 26px 0; }
 @media (min-width: 1024px) {
   .ftr-top { padding: 52px 0 36px; }

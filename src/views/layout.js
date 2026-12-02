@@ -126,7 +126,10 @@ ${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <
       <div><h2>Transparency</h2>
         <a href="/page/ai-disclosure">AI Disclosure</a></div>
     </div>
-    ${s.instagram_url ? html`<a class="ftr-social" href="${s.instagram_url}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram()}</a>` : ''}
+    <div class="ftr-social">
+      ${s.instagram_url ? html`<a href="${s.instagram_url}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram()}</a>` : ''}
+      ${s.tiktok_url ? html`<a href="${s.tiktok_url}" target="_blank" rel="noopener" aria-label="TikTok">${icons.tiktok()}</a>` : ''}
+    </div>
   </div>
   <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>LOCO Clothings</strong></div></div>
 </footer>
