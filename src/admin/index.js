@@ -1,0 +1,298 @@
+// Espace d'administration (/admin) — un seul utilisateur, protégé par mot de passe
+import { Hono } from 'hono';
+import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './auth.js';
+import {
+  adminLayout, comingSoonView, dashboardView, loginView, messagesView, orderDetailView, ordersView, ORDER_TABS, STATUS,
+} from './views.js';
+import { COUNTRIES } from '../orders.js';
+import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
+
+const admin = new Hono();
+
+// Jamais indexé, jamais mis en cache
+admin.use('*', async (c, next) => {
+  await next();
+  c.header('x-robots-tag', 'noindex, nofollow');
+  c.header('cache-control', 'no-store');
+  c.header('x-frame-options', 'DENY');
+});
+
+// ---------- Connexion ----------
+admin.get('/login', async (c) => {
+  if (await isLoggedIn(c)) return c.redirect('/admin', 303);
+  return c.html(loginView({ noPassword: !hasPassword(c.env) }));
+});
+
+admin.post('/login', async (c) => {
+  if (!sameOrigin(c)) return c.text('Forbidden', 403);
+  if (!hasPassword(c.env)) return c.html(loginView({ noPassword: true }), 503);
+  if (await tooManyAttempts(c)) return c.html(loginView({ locked: true }), 429);
+  const f = await c.req.parseBody();
+  if (!(await checkPassword(c, String(f.password || '')))) return c.html(loginView({ error: true }), 401);
+  await startSession(c);
+  return c.redirect('/admin', 303);
+});
+
+admin.post('/logout', (c) => {
+  endSession(c);
+  return c.redirect('/admin/login', 303);
+});
+
+// Tout le reste demande d'être connecté
+admin.use('*', async (c, next) => {
+  if (!(await isLoggedIn(c))) return c.redirect('/admin/login', 303);
+  if (c.req.method !== 'GET' && !sameOrigin(c)) return c.text('Forbidden', 403);
+  await next();
+});
+
+// ---------- Outils ----------
+const FLASH = {
+  status: 'Statut mis à jour.',
+  shipped: 'Commande marquée expédiée.',
+  refunded: 'Remboursement envoyé à SumUp.',
+  note: 'Note ajoutée.',
+  cancelled: 'Commande annulée, stock remis.',
+  deleted: 'Message supprimé.',
+};
+
+async function page(c, { title, active, body, status = 200 }) {
+  const db = c.env.DB;
+  const [todo, unread] = await Promise.all([
+    db.prepare("SELECT count(*) n FROM orders WHERE status IN ('paid','preparing')").first(),
+    db.prepare('SELECT count(*) n FROM messages WHERE read = 0').first(),
+  ]);
+  const ok = FLASH[c.req.query('ok')];
+  const err = c.req.query('err');
+  const flash = ok ? { type: 'ok', text: ok } : err ? { type: 'err', text: err.slice(0, 300) } : null;
+  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n }, flash }), status);
+}
+
+// Décalage horaire de Paris (en minutes) pour compter les ventes « du jour » à l'heure française
+function parisOffset(d = new Date()) {
+  const s = d.toLocaleString('en-US', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' });
+  const m = s.match(/GMT([+-]\d+)(?::(\d+))?/);
+  return m ? Number(m[1]) * 60 + Math.sign(Number(m[1])) * Number(m[2] || 0) : 60;
+}
+const parisDate = (d = new Date()) => new Date(d.getTime() + parisOffset(d) * 60000).toISOString().slice(0, 10);
+
+const SOLD = "status IN ('paid','preparing','shipped','delivered')";
+const MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+async function addEvent(db, orderId, type, detail) {
+  await db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)').bind(orderId, type, detail).run();
+}
+
+async function restock(db, orderId) {
+  const { results } = await db.prepare('SELECT variant_id, quantity FROM order_items WHERE order_id = ? AND variant_id IS NOT NULL').bind(orderId).all();
+  if (results.length) await db.batch(results.map((i) => db.prepare('UPDATE variants SET stock = stock + ? WHERE id = ?').bind(i.quantity, i.variant_id)));
+}
+
+const back = (c, id, q) => c.redirect(`/admin/orders/${id}?${q}`, 303);
+
+// ---------- Accueil ----------
+admin.get('/', async (c) => {
+  const db = c.env.DB;
+  const settings = c.get('settings') || {};
+  const threshold = parseInt(settings.low_stock_threshold || '3', 10) || 0;
+  const mod = `${parisOffset() >= 0 ? '+' : ''}${parisOffset()} minutes`;
+  const [days, todo, low, best, unread] = await Promise.all([
+    db.prepare(`SELECT date(paid_at, ?) d, count(*) n, sum(total_cents - refunded_cents) s FROM orders
+                WHERE ${SOLD} AND paid_at >= datetime('now', '-70 days') GROUP BY d`).bind(mod).all(),
+    db.prepare("SELECT * FROM orders WHERE status IN ('paid','preparing') ORDER BY paid_at LIMIT 20").all(),
+    db.prepare(`SELECT v.product_id, v.stock, p.name, trim(coalesce(v.size,'') || ' ' || coalesce(v.color,'')) label
+                FROM variants v JOIN products p ON p.id = v.product_id WHERE p.active = 1 AND v.stock <= ? ORDER BY v.stock, p.name LIMIT 20`).bind(threshold).all(),
+    db.prepare(`SELECT i.name, sum(i.quantity) qty, sum(i.quantity * i.unit_price_cents) cents FROM order_items i JOIN orders o ON o.id = i.order_id
+                WHERE o.${SOLD} AND o.paid_at >= datetime('now', '-30 days') GROUP BY i.name ORDER BY qty DESC LIMIT 5`).all(),
+    db.prepare('SELECT count(*) n FROM messages WHERE read = 0').first(),
+  ]);
+  const byDay = new Map(days.results.map((r) => [r.d, r]));
+  const today = parisDate();
+  const month = today.slice(0, 7);
+  const lm = new Date(`${month}-15T12:00:00Z`); lm.setUTCMonth(lm.getUTCMonth() - 1);
+  const lastMonth = lm.toISOString().slice(0, 7);
+  const sum = (pred) => days.results.filter((r) => pred(r.d)).reduce((a, r) => ({ s: a.s + (r.s || 0), n: a.n + r.n }), { s: 0, n: 0 });
+  const t = sum((d) => d === today); const m = sum((d) => d.startsWith(month)); const l = sum((d) => d.startsWith(lastMonth));
+  const chart = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = parisDate(new Date(Date.now() - i * 864e5));
+    chart.push({ label: `${d.slice(8, 10)}/${d.slice(5, 7)}`, cents: byDay.get(d)?.s || 0 });
+  }
+  return page(c, {
+    title: 'Accueil', active: 'home',
+    body: dashboardView({
+      stats: { today: t.s, todayCount: t.n, month: m.s, monthCount: m.n, lastMonth: l.s, lastMonthCount: l.n },
+      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart,
+    }),
+  });
+});
+
+// ---------- Commandes ----------
+function monthsList() {
+  const out = [];
+  const d = new Date(`${parisDate().slice(0, 7)}-15T12:00:00Z`);
+  for (let i = 0; i < 12; i++) {
+    const v = d.toISOString().slice(0, 7);
+    out.push({ value: v, label: `${MONTHS_FR[d.getUTCMonth()]} ${d.getUTCFullYear()}` });
+    d.setUTCMonth(d.getUTCMonth() - 1);
+  }
+  return out;
+}
+
+admin.get('/orders', async (c) => {
+  const db = c.env.DB;
+  const tab = ORDER_TABS[c.req.query('tab')] ? c.req.query('tab') : 'todo';
+  const q = (c.req.query('q') || '').trim().slice(0, 100);
+  const where = [ORDER_TABS[tab][1]];
+  const binds = [];
+  if (q) {
+    where.push("(number LIKE ? OR email LIKE ? OR (first_name || ' ' || last_name) LIKE ? OR tracking_number LIKE ?)");
+    binds.push(...Array(4).fill(`%${q}%`));
+  }
+  const [list, ...counts] = await Promise.all([
+    db.prepare(`SELECT o.*, (SELECT coalesce(sum(quantity),0) FROM order_items WHERE order_id = o.id) qty FROM orders o
+                WHERE ${where.join(' AND ')} ORDER BY coalesce(paid_at, created_at) DESC LIMIT 200`).bind(...binds).all(),
+    ...['todo', 'pending'].map((k) => db.prepare(`SELECT count(*) n FROM orders WHERE ${ORDER_TABS[k][1]}`).first()),
+  ]);
+  return page(c, {
+    title: 'Commandes', active: 'orders',
+    body: ordersView({ orders: list.results, tab, q, counts: { todo: counts[0]?.n, pending: counts[1]?.n }, months: monthsList() }),
+  });
+});
+
+// Export pour la compta (s'ouvre directement dans Excel / Numbers)
+admin.get('/orders/export.csv', async (c) => {
+  const month = /^\d{4}-\d{2}$/.test(c.req.query('month') || '') ? c.req.query('month') : parisDate().slice(0, 7);
+  const mod = `${parisOffset() >= 0 ? '+' : ''}${parisOffset()} minutes`;
+  const { results } = await c.env.DB.prepare(
+    `SELECT * FROM orders WHERE paid_at IS NOT NULL AND status != 'pending' AND strftime('%Y-%m', paid_at, ?) = ? ORDER BY paid_at`,
+  ).bind(mod, month).all();
+  const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
+  const cell = (v) => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Transaction SumUp', 'Test']];
+  for (const o of results) {
+    const d = new Date(o.paid_at.replace(' ', 'T') + 'Z');
+    rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
+      n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
+      n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status, o.sumup_transaction_code || '', o.test_mode ? 'oui' : '']);
+  }
+  const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+  return c.body(csv, 200, {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="loco-commandes-${month}.csv"`,
+  });
+});
+
+async function loadOrder(db, id) {
+  const order = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(Number(id) || 0).first();
+  if (!order) return null;
+  const { results } = await db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').bind(order.id).all();
+  order.items = results;
+  return order;
+}
+
+admin.get('/orders/:id{[0-9]+}', async (c) => {
+  const order = await loadOrder(c.env.DB, c.req.param('id'));
+  if (!order) return page(c, { title: 'Introuvable', active: 'orders', body: comingSoonView('Commande introuvable', "Cette commande n'existe pas."), status: 404 });
+  const { results: events } = await c.env.DB.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC').bind(order.id).all();
+  return page(c, {
+    title: order.number, active: 'orders',
+    body: orderDetailView({ order, events, countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) }),
+  });
+});
+
+const ALLOWED = { paid: ['preparing', 'cancelled'], preparing: ['paid', 'cancelled'], shipped: ['delivered'] };
+
+admin.post('/orders/:id{[0-9]+}/status', async (c) => {
+  const db = c.env.DB;
+  const order = await loadOrder(db, c.req.param('id'));
+  if (!order) return c.notFound();
+  const to = String((await c.req.parseBody()).status || '');
+  if (!(ALLOWED[order.status] || []).includes(to)) return back(c, order.id, 'err=' + encodeURIComponent('Ce changement de statut n\'est pas possible.'));
+  const upd = await db.prepare(`UPDATE orders SET status = ?, updated_at = datetime('now')${to === 'delivered' ? ", delivered_at = datetime('now')" : ''} WHERE id = ? AND status = ?`)
+    .bind(to, order.id, order.status).run();
+  if (upd.meta.changes !== 1) return back(c, order.id, 'err=' + encodeURIComponent('La commande a changé entre-temps, recharge la page.'));
+  if (to === 'cancelled') await restock(db, order.id);
+  await addEvent(db, order.id, 'status', `Statut : ${STATUS[order.status][0]} → ${STATUS[to][0]}${to === 'cancelled' ? ' (stock remis)' : ''}`);
+  return back(c, order.id, `ok=${to === 'cancelled' ? 'cancelled' : 'status'}`);
+});
+
+export function trackingUrl(carrier, number) {
+  if (!number) return null;
+  if (carrier === 'laposte' || carrier === 'colissimo') return `https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(number)}`;
+  return null;
+}
+
+admin.post('/orders/:id{[0-9]+}/ship', async (c) => {
+  const db = c.env.DB;
+  const order = await loadOrder(db, c.req.param('id'));
+  if (!order) return c.notFound();
+  const f = await c.req.parseBody();
+  const carrier = ['laposte', 'colissimo', 'other'].includes(f.carrier) ? f.carrier : 'other';
+  const tracking = String(f.tracking_number || '').replace(/\s+/g, '').toUpperCase().slice(0, 40);
+  if (!['paid', 'preparing'].includes(order.status)) return back(c, order.id, 'err=' + encodeURIComponent('Cette commande ne peut pas être expédiée.'));
+  await db.prepare(`UPDATE orders SET status = 'shipped', shipped_at = datetime('now'), updated_at = datetime('now'),
+                    carrier = ?, tracking_number = ?, tracking_url = ? WHERE id = ?`)
+    .bind(carrier, tracking || null, trackingUrl(carrier, tracking), order.id).run();
+  await addEvent(db, order.id, 'shipped', `Expédiée${tracking ? ` — suivi ${tracking}` : ' (sans numéro de suivi)'}`);
+  return back(c, order.id, 'ok=shipped');
+});
+
+admin.post('/orders/:id{[0-9]+}/note', async (c) => {
+  const order = await loadOrder(c.env.DB, c.req.param('id'));
+  if (!order) return c.notFound();
+  const note = String((await c.req.parseBody()).note || '').trim().slice(0, 500);
+  if (note) await addEvent(c.env.DB, order.id, 'note', `Note : ${note}`);
+  return back(c, order.id, 'ok=note');
+});
+
+admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
+  const db = c.env.DB;
+  const order = await loadOrder(db, c.req.param('id'));
+  if (!order) return c.notFound();
+  const f = await c.req.parseBody();
+  const refundable = order.total_cents - (order.refunded_cents || 0);
+  const amount = Math.round(parseFloat(String(f.amount || '').replace(/\s|€/g, '').replace(',', '.')) * 100);
+  const fail = (msg) => back(c, order.id, 'err=' + encodeURIComponent(msg));
+  if (!order.sumup_transaction_id || ['pending', 'refunded'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
+  if (!Number.isFinite(amount) || amount <= 0) return fail('Montant invalide.');
+  if (amount > refundable) return fail(`Le montant dépasse ce qui reste remboursable (${(refundable / 100).toFixed(2).replace('.', ',')} €).`);
+  const full = amount === refundable;
+  try {
+    // Remboursement total sans montant : SumUp rembourse tout ce qui reste
+    await refundTransaction(c.env, order.sumup_transaction_id, full && !order.refunded_cents ? undefined : amount);
+  } catch (e) {
+    console.error('refund', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
+    return fail(`SumUp a refusé le remboursement : ${e.message.replace(/^SumUp: /, '')}`);
+  }
+  const done = order.refunded_cents + amount >= order.total_cents;
+  await db.prepare(`UPDATE orders SET refunded_cents = refunded_cents + ?, updated_at = datetime('now')${done ? ", status = 'refunded'" : ''} WHERE id = ?`)
+    .bind(amount, order.id).run();
+  const restocked = done && f.restock && ['paid', 'preparing'].includes(order.status);
+  if (restocked) await restock(db, order.id);
+  await addEvent(db, order.id, 'refund', `Remboursement de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${restocked ? ', stock remis' : ''}`);
+  return back(c, order.id, 'ok=refunded');
+});
+
+// ---------- Messages ----------
+admin.get('/messages', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT * FROM messages ORDER BY read, id DESC LIMIT 200').all();
+  return page(c, { title: 'Messages', active: 'messages', body: messagesView({ messages: results }) });
+});
+
+admin.post('/messages/:id{[0-9]+}/:action{read|unread|delete}', async (c) => {
+  const id = Number(c.req.param('id'));
+  const action = c.req.param('action');
+  const db = c.env.DB;
+  if (action === 'delete') await db.prepare('DELETE FROM messages WHERE id = ?').bind(id).run();
+  else await db.prepare('UPDATE messages SET read = ? WHERE id = ?').bind(action === 'read' ? 1 : 0, id).run();
+  return c.redirect(`/admin/messages${action === 'delete' ? '?ok=deleted' : ''}`, 303);
+});
+
+// ---------- Bientôt ----------
+admin.get('/products/*', (c) => page(c, { title: 'Produits', active: 'products', body: comingSoonView('Produits', 'La gestion des produits, photos, tailles et stock arrive dans la partie 2.') }));
+admin.get('/products', (c) => page(c, { title: 'Produits', active: 'products', body: comingSoonView('Produits', 'La gestion des produits, photos, tailles et stock arrive dans la partie 2.') }));
+admin.get('/shop', (c) => page(c, { title: 'Boutique', active: 'shop', body: comingSoonView('Boutique', 'Bandeau, diaporama, logo, pages, liens Instagram / TikTok, codes promo et livraison : partie 3.') }));
+
+admin.notFound((c) => c.redirect('/admin', 303));
+
+export default admin;

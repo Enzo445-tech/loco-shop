@@ -69,3 +69,10 @@ export async function createCheckout(env, { reference, amountCents, currency, de
 }
 
 export const getCheckout = (env, id) => call(env, 'GET', `/v0.1/checkouts/${encodeURIComponent(id)}`);
+
+// Remboursement total (amountCents absent) ou partiel
+export async function refundTransaction(env, transactionId, amountCents) {
+  const merchant = await getMerchantCode(env);
+  return call(env, 'POST', `/v1.0/merchants/${encodeURIComponent(merchant)}/payments/${encodeURIComponent(transactionId)}/refunds`,
+    amountCents ? { amount: Math.round(amountCents) } : undefined);
+}

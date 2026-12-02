@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
 import { layout } from './views/layout.js';
 import { serveStatic } from './static.js';
+import admin from './admin/index.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import {
@@ -189,6 +190,9 @@ app.post('/api/sumup/webhook', async (c) => {
   }
   return c.body(null, 204);
 });
+
+// ---------- Admin ----------
+app.route('/admin', admin);
 
 // ---------- SEO ----------
 app.get('/robots.txt', (c) => {
