@@ -37,8 +37,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=1">
-<script src="/admin-assets/admin.js?v=1" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=2">
+<script src="/admin-assets/admin.js?v=2" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -68,7 +68,7 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=1"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=2"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO <small>Admin</small></h1>
@@ -194,7 +194,7 @@ export const orderDetailView = ({ order: o, events, countryName, canRefund }) =>
         <h2>Articles</h2>
         <table class="tbl"><tbody>${o.items.map((i) => html`<tr>
           <td class="thumb">${i.image_key ? html`<img src="${media(i.image_key)}" alt="" width="48" height="48">` : ''}</td>
-          <td><b>${i.name}</b>${i.variant_label ? html`<br><small class="muted">${i.variant_label}</small>` : ''}${i.sku ? html`<br><small class="muted">Réf. ${i.sku}</small>` : ''}</td>
+          <td><b>${i.name}</b>${i.variant_label ? html`<br><small class="muted">${i.variant_label}</small>` : ''}${i.sku ? html`<br><small class="muted">Réf. ${i.sku}</small>` : ''}${i.refunded_qty ? html`<br><span class="badge b-red">${i.refunded_qty} remboursé${i.refunded_qty > 1 ? 's' : ''}</span>` : ''}</td>
           <td class="r">${i.quantity} × ${eur(i.unit_price_cents)}</td><td class="r"><b>${eur(i.unit_price_cents * i.quantity)}</b></td></tr>`)}</tbody></table>
         <dl class="totals">
           <dt>Sous-total</dt><dd>${eur(o.subtotal_cents)}</dd>
@@ -252,14 +252,10 @@ export const orderDetailView = ({ order: o, events, countryName, canRefund }) =>
       ${canRefund && refundable > 0 && o.sumup_transaction_id ? html`
       <section class="card">
         <h2>Remboursement</h2>
-        <form method="post" action="/admin/orders/${o.id}/refund" data-confirm="Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client.">
-          <label class="fld"><span>Montant à rembourser (€)</span>
-            <input name="amount" inputmode="decimal" value="${(refundable / 100).toFixed(2).replace('.', ',')}" required></label>
-          <label class="check"><input type="checkbox" name="restock" checked> Remettre les articles en stock</label>
-          <button class="btn danger" type="submit">Rembourser via SumUp</button>
-          <p class="hint">Maximum : ${eur(refundable)}. Un remboursement partiel garde la commande ouverte.</p>
-        </form>
-      </section>` : ''}
+        <p class="hint">Tu choisis les articles à rembourser dans la fenêtre qui s'ouvre. Reste remboursable : <b>${eur(refundable)}</b>.</p>
+        <button type="button" class="btn danger" data-open="refund-dlg">Rembourser…</button>
+      </section>
+      ${refundDialog(o, refundable)}` : ''}
 
       ${o.status === 'paid' || o.status === 'preparing' ? html`
       <form method="post" action="/admin/orders/${o.id}/status" data-confirm="Annuler cette commande sans la rembourser ?">
@@ -267,6 +263,40 @@ export const orderDetailView = ({ order: o, events, countryName, canRefund }) =>
     </div>
   </div>`;
 };
+
+// Fenêtre « Rembourser » : choix des articles, montant calculé (modifiable)
+function refundDialog(o, refundable) {
+  const shipped = ['shipped', 'delivered'].includes(o.status);
+  const lines = o.items.map((i) => ({ ...i, left: i.quantity - (i.refunded_qty || 0) }));
+  // Une remise éventuelle est répartie sur les articles au prorata
+  const ratio = o.subtotal_cents ? (o.subtotal_cents - (o.discount_cents || 0)) / o.subtotal_cents : 1;
+  return html`
+  <dialog id="refund-dlg" class="dlg">
+    <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}"
+      data-confirm="Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client.">
+      <header><h2>Rembourser ${o.number}</h2><button type="button" class="x" data-close aria-label="Fermer">×</button></header>
+      <table class="tbl">
+        <thead><tr><th></th><th>Article</th><th class="r">Prix</th><th class="r">Quantité à rembourser</th></tr></thead>
+        <tbody>${lines.map((i) => html`<tr class="${i.left ? '' : 'off'}">
+          <td class="thumb">${i.image_key ? html`<img src="${media(i.image_key)}" alt="" width="44" height="44">` : ''}</td>
+          <td><b>${i.name}</b>${i.variant_label ? html`<br><small class="muted">${i.variant_label}</small>` : ''}
+            ${i.refunded_qty ? html`<br><small class="neg">déjà remboursé : ${i.refunded_qty}</small>` : ''}</td>
+          <td class="r">${eur(i.unit_price_cents)}</td>
+          <td class="r">${i.left ? html`<select name="qty_${i.id}" data-price="${i.unit_price_cents}" aria-label="Quantité à rembourser">
+              ${Array.from({ length: i.left + 1 }, (_, n) => html`<option value="${n}">${n} / ${i.left}</option>`)}</select>` : html`<span class="muted">—</span>`}</td>
+        </tr>`)}</tbody>
+      </table>
+      ${o.shipping_cents && !o.shipping_refunded ? html`<label class="check"><input type="checkbox" name="shipping" value="1" data-price="${o.shipping_cents}"> Rembourser aussi la livraison (${eur(o.shipping_cents)})</label>` : ''}
+      <label class="check"><input type="checkbox" name="restock" value="1" ${shipped ? '' : raw('checked')}> Remettre ces articles en stock ${shipped ? html`<span class="muted">(coche seulement si le client te les a renvoyés)</span>` : ''}</label>
+      <div class="refund-total">
+        <label class="fld"><span>Montant remboursé (€) — calculé automatiquement, modifiable</span>
+          <input name="amount" inputmode="decimal" value="0,00" required data-amount></label>
+        <p class="hint">Maximum : ${eur(refundable)}</p>
+      </div>
+      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>Rembourser via SumUp</button></footer>
+    </form>
+  </dialog>`;
+}
 
 // ---------- Messages ----------
 export const messagesView = ({ messages }) => html`

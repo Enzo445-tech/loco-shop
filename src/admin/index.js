@@ -5,6 +5,7 @@ import {
   adminLayout, comingSoonView, dashboardView, loginView, messagesView, orderDetailView, ordersView, ORDER_TABS, STATUS,
 } from './views.js';
 import { COUNTRIES } from '../orders.js';
+import { productRoutes } from './products.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 
 const admin = new Hono();
@@ -53,6 +54,10 @@ const FLASH = {
   note: 'Note ajoutée.',
   cancelled: 'Commande annulée, stock remis.',
   deleted: 'Message supprimé.',
+  saved: 'Produit enregistré.',
+  product_deleted: 'Produit supprimé.',
+  cat: 'Catégories mises à jour.',
+  cat_deleted: 'Catégorie supprimée.',
 };
 
 async function page(c, { title, active, body, status = 200 }) {
@@ -254,6 +259,15 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   const amount = Math.round(parseFloat(String(f.amount || '').replace(/\s|€/g, '').replace(',', '.')) * 100);
   const fail = (msg) => back(c, order.id, 'err=' + encodeURIComponent(msg));
   if (!order.sumup_transaction_id || ['pending', 'refunded'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
+  // Articles choisis (jamais plus que ce qui reste à rembourser)
+  const picked = [];
+  for (const i of order.items) {
+    const q = Math.floor(Number(f[`qty_${i.id}`] || 0));
+    if (q < 0 || q > i.quantity - (i.refunded_qty || 0)) return fail('Quantité invalide.');
+    if (q > 0) picked.push({ ...i, q });
+  }
+  const shipping = Boolean(f.shipping) && order.shipping_cents > 0 && !order.shipping_refunded;
+  if (!picked.length && !shipping && !Number.isFinite(amount)) return fail('Choisis au moins un article.');
   if (!Number.isFinite(amount) || amount <= 0) return fail('Montant invalide.');
   if (amount > refundable) return fail(`Le montant dépasse ce qui reste remboursable (${(refundable / 100).toFixed(2).replace('.', ',')} €).`);
   const full = amount === refundable;
@@ -265,11 +279,15 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
     return fail(`SumUp a refusé le remboursement : ${e.message.replace(/^SumUp: /, '')}`);
   }
   const done = order.refunded_cents + amount >= order.total_cents;
-  await db.prepare(`UPDATE orders SET refunded_cents = refunded_cents + ?, updated_at = datetime('now')${done ? ", status = 'refunded'" : ''} WHERE id = ?`)
-    .bind(amount, order.id).run();
-  const restocked = done && f.restock && ['paid', 'preparing'].includes(order.status);
-  if (restocked) await restock(db, order.id);
-  await addEvent(db, order.id, 'refund', `Remboursement de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${restocked ? ', stock remis' : ''}`);
+  const restock = Boolean(f.restock);
+  await db.batch([
+    db.prepare(`UPDATE orders SET refunded_cents = refunded_cents + ?, shipping_refunded = shipping_refunded OR ?, updated_at = datetime('now')${done ? ", status = 'refunded'" : ''} WHERE id = ?`)
+      .bind(amount, shipping ? 1 : 0, order.id),
+    ...picked.map((i) => db.prepare('UPDATE order_items SET refunded_qty = refunded_qty + ? WHERE id = ?').bind(i.q, i.id)),
+    ...(restock ? picked.filter((i) => i.variant_id).map((i) => db.prepare('UPDATE variants SET stock = stock + ? WHERE id = ?').bind(i.q, i.variant_id)) : []),
+  ]);
+  const what = [...picked.map((i) => `${i.q} × ${i.name}${i.variant_label ? ` (${i.variant_label})` : ''}`), ...(shipping ? ['livraison'] : [])].join(', ');
+  await addEvent(db, order.id, 'refund', `Remboursement de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
   return back(c, order.id, 'ok=refunded');
 });
 
@@ -289,8 +307,7 @@ admin.post('/messages/:id{[0-9]+}/:action{read|unread|delete}', async (c) => {
 });
 
 // ---------- Bientôt ----------
-admin.get('/products/*', (c) => page(c, { title: 'Produits', active: 'products', body: comingSoonView('Produits', 'La gestion des produits, photos, tailles et stock arrive dans la partie 2.') }));
-admin.get('/products', (c) => page(c, { title: 'Produits', active: 'products', body: comingSoonView('Produits', 'La gestion des produits, photos, tailles et stock arrive dans la partie 2.') }));
+productRoutes(admin, page);
 admin.get('/shop', (c) => page(c, { title: 'Boutique', active: 'shop', body: comingSoonView('Boutique', 'Bandeau, diaporama, logo, pages, liens Instagram / TikTok, codes promo et livraison : partie 3.') }));
 
 admin.notFound((c) => c.redirect('/admin', 303));

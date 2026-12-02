@@ -1,0 +1,369 @@
+// Admin : produits, photos, variantes (tailles / couleurs / stock) et catégories
+import { html, raw } from 'hono/html';
+import { media } from '../views/layout.js';
+import { eur } from './views.js';
+import { htmlToText, sanitizeHtml, slugify } from './sanitize.js';
+
+const euros = (cents) => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','));
+const toCents = (v) => {
+  const s = String(v ?? '').replace(/\s|€/g, '').replace(',', '.');
+  if (s === '') return null;
+  const n = Math.round(parseFloat(s) * 100);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+};
+const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+// ---------- Vues ----------
+const tabs = (active) => html`<nav class="tabs">
+  <a href="/admin/products" class="${active === 'products' ? 'on' : ''}">Produits</a>
+  <a href="/admin/categories" class="${active === 'categories' ? 'on' : ''}">Catégories</a></nav>`;
+
+const listView = ({ products, categories, q, cat, threshold }) => html`
+  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">+ Nouveau produit</a></header>
+  ${tabs('products')}
+  <form class="filters" method="get" action="/admin/products" data-autosubmit>
+    <input type="search" name="q" value="${q}" placeholder="Rechercher un produit…" aria-label="Rechercher un produit">
+    <select name="cat" aria-label="Catégorie"><option value="">Toutes les catégories</option>
+      ${categories.map((c) => html`<option value="${c.id}" ${String(c.id) === cat ? raw('selected') : ''}>${c.name}</option>`)}
+      <option value="none" ${cat === 'none' ? raw('selected') : ''}>Sans catégorie</option></select>
+  </form>
+  <section class="card flush">
+    ${products.length ? html`<table class="tbl big">
+      <thead><tr><th></th><th>Produit</th><th>Catégorie</th><th class="r">Prix</th><th class="r">Stock</th><th>Sur le site</th></tr></thead>
+      <tbody>${products.map((p) => html`<tr data-href="/admin/products/${p.id}" class="${p.active ? '' : 'dim'}">
+        <td class="thumb">${p.image_key ? html`<img src="${media(p.image_key)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="noimg"></span>`}</td>
+        <td><a href="/admin/products/${p.id}"><b>${p.name}</b></a>${p.featured ? html` <span class="badge b-yellow" title="Affiché sur l'accueil">★ accueil</span>` : ''}
+          <br><small class="muted">${p.variants} variante${p.variants > 1 ? 's' : ''}</small></td>
+        <td>${p.category_name || html`<span class="muted">—</span>`}</td>
+        <td class="r">${eur(p.price_cents)}</td>
+        <td class="r">${p.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : p.stock <= threshold ? html`<span class="badge b-orange">${p.stock}</span>` : p.stock}</td>
+        <td><form method="post" action="/admin/products/${p.id}/toggle"><button type="submit" class="switch ${p.active ? 'on' : ''}" title="${p.active ? 'En ligne — cliquer pour masquer' : 'Masqué — cliquer pour mettre en ligne'}"><i></i><span>${p.active ? 'En ligne' : 'Masqué'}</span></button></form></td>
+      </tr>`)}</tbody></table>` : html`<p class="empty pad">Aucun produit. <a href="/admin/products/new">Créer le premier</a></p>`}
+  </section>`;
+
+const variantRow = (v = {}) => html`<tr>
+  <td><input type="hidden" name="v_id" value="${v.id || ''}"><input name="v_size" value="${v.size || ''}" placeholder="ex. M" maxlength="40" aria-label="Taille"></td>
+  <td><input name="v_color" value="${v.color || ''}" placeholder="ex. Noir" maxlength="40" aria-label="Couleur"></td>
+  <td><input name="v_sku" value="${v.sku || ''}" placeholder="ex. LOCO-TS-M" maxlength="60" aria-label="Référence"></td>
+  <td><input name="v_price" value="${euros(v.price_cents)}" placeholder="prix normal" inputmode="decimal" aria-label="Prix spécial"></td>
+  <td><input name="v_stock" value="${v.stock ?? 0}" type="number" min="0" max="99999" required aria-label="Stock" class="num"></td>
+  <td><button type="button" class="x" data-del-row title="Supprimer cette variante" aria-label="Supprimer cette variante">×</button></td>
+</tr>`;
+
+const editView = ({ p, categories, error }) => {
+  const isNew = !p.id;
+  return html`
+  <form method="post" action="/admin/products/${isNew ? 'new' : p.id}" class="pform" data-product-form>
+  <header class="ph">
+    <div><a class="back" href="/admin/products">← Produits</a><h1>${isNew ? 'Nouveau produit' : p.name}</h1></div>
+    <div class="ph-actions">
+      ${!isNew && p.active ? html`<a class="btn" href="/product/${p.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}
+      <button class="btn primary" type="submit">Enregistrer</button>
+    </div>
+  </header>
+  ${error ? html`<div class="flash err">${error}</div>` : ''}
+  <div class="cols wide">
+    <div>
+      <section class="card">
+        <label class="fld"><span>Nom du produit</span><input name="name" value="${p.name || ''}" required maxlength="120" ${isNew ? raw('autofocus') : ''}></label>
+        <div class="fld"><span>Description</span>
+          <div class="rte">
+            <div class="rte-bar" role="toolbar" aria-label="Mise en forme">
+              <button type="button" data-cmd="bold" title="Gras"><b>G</b></button>
+              <button type="button" data-cmd="italic" title="Italique"><i>I</i></button>
+              <button type="button" data-cmd="formatBlock" data-val="h3" title="Petit titre">Titre</button>
+              <button type="button" data-cmd="formatBlock" data-val="p" title="Texte normal">¶</button>
+              <button type="button" data-cmd="insertUnorderedList" title="Liste à puces">• Liste</button>
+              <button type="button" data-cmd="createLink" title="Lien">Lien</button>
+              <button type="button" data-cmd="removeFormat" title="Enlever la mise en forme">Effacer</button>
+            </div>
+            <div class="rte-body rich" contenteditable="true" data-rte="description_html">${raw(p.description_html || '<p></p>')}</div>
+          </div>
+          <input type="hidden" name="description_html" value="">
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Photos</h2>
+        <p class="hint">La première photo est la photo principale. Glisse les photos pour changer l'ordre. Elles sont réduites automatiquement avant l'envoi.</p>
+        <input type="hidden" name="images" value="${JSON.stringify(p.images || [])}" data-images>
+        <div class="photos" data-photos>
+          ${(p.images || []).map((k) => html`<figure draggable="true" data-key="${k}"><img src="${media(k)}" alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">×</button></figure>`)}
+          <label class="drop"><input type="file" accept="image/*" multiple data-upload="products"><span>+ Ajouter des photos<br><small>ou glisse-les ici</small></span></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Variantes et stock</h2>
+        <p class="hint">Une ligne par taille et/ou couleur. Sans taille ni couleur, garde une seule ligne vide avec juste le stock. Le « prix spécial » est facultatif (sinon c'est le prix du produit).</p>
+        <table class="tbl vtbl">
+          <thead><tr><th>Taille</th><th>Couleur</th><th>Référence</th><th>Prix spécial (€)</th><th>Stock</th><th></th></tr></thead>
+          <tbody data-variants>${(p.variants?.length ? p.variants : [{}]).map((v) => variantRow(v))}</tbody>
+        </table>
+        <template data-variant-tpl>${variantRow()}</template>
+        <button type="button" class="btn small" data-add-row>+ Ajouter une variante</button>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Visibilité</h2>
+        <label class="check"><input type="checkbox" name="active" value="1" ${p.active ?? 1 ? raw('checked') : ''}> En ligne (visible sur le site)</label>
+        <label class="check"><input type="checkbox" name="featured" value="1" ${p.featured ? raw('checked') : ''}> Mis en avant sur l'accueil</label>
+      </section>
+      <section class="card">
+        <h2>Prix et rangement</h2>
+        <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
+        <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
+          ${categories.map((c) => html`<option value="${c.id}" ${c.id === p.category_id ? raw('selected') : ''}>${c.name}</option>`)}</select></label>
+        <label class="fld"><span>Poids emballé (grammes) — pour le choix du timbre</span><input name="weight_g" type="number" min="0" max="30000" value="${p.weight_g || 0}" class="num"></label>
+      </section>
+      <section class="card">
+        <h2>Référencement Google</h2>
+        <label class="fld"><span>Adresse de la page</span><div class="prefix"><em>/product/</em><input name="slug" value="${p.slug || ''}" placeholder="automatique" maxlength="80"></div></label>
+        <label class="fld"><span>Description pour Google (facultatif)</span><textarea name="seo_description" rows="3" maxlength="300" placeholder="Sinon, le début de la description est utilisé.">${p.seo_description || ''}</textarea></label>
+      </section>
+      ${!isNew ? html`<button class="link danger" type="submit" form="del-product">Supprimer ce produit</button>` : ''}
+    </div>
+  </div>
+  </form>
+  ${!isNew ? html`<form id="del-product" method="post" action="/admin/products/${p.id}/delete" data-confirm="Supprimer définitivement « ${p.name} » ? (Pour le cacher seulement, décoche plutôt « En ligne ».)"></form>` : ''}`;
+};
+
+const categoriesView = ({ categories }) => html`
+  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">+ Nouveau produit</a></header>
+  ${tabs('categories')}
+  <p class="hint">Les catégories apparaissent dans le menu SHOP du site, dans cet ordre.</p>
+  <section class="card flush">
+    <table class="tbl big">
+      <thead><tr><th>Ordre</th><th>Nom</th><th>Adresse</th><th class="r">Produits</th><th></th></tr></thead>
+      <tbody>${categories.map((c, i) => html`<tr>
+        <td class="order">
+          <form method="post" action="/admin/categories/${c.id}/move"><input type="hidden" name="dir" value="up"><button class="btn small" ${i === 0 ? raw('disabled') : ''} aria-label="Monter">↑</button></form>
+          <form method="post" action="/admin/categories/${c.id}/move"><input type="hidden" name="dir" value="down"><button class="btn small" ${i === categories.length - 1 ? raw('disabled') : ''} aria-label="Descendre">↓</button></form></td>
+        <td><form method="post" action="/admin/categories/${c.id}" class="row-form tight"><input name="name" value="${c.name}" required maxlength="60" aria-label="Nom"><button class="btn small" type="submit">Renommer</button></form></td>
+        <td><a href="/category/${c.slug}" target="_blank" rel="noopener" class="muted">/category/${c.slug}</a></td>
+        <td class="r"><a href="/admin/products?cat=${c.id}">${c.count}</a></td>
+        <td class="r"><form method="post" action="/admin/categories/${c.id}/delete" data-confirm="Supprimer la catégorie « ${c.name} » ? Ses produits restent, mais sans catégorie."><button class="link danger" type="submit">Supprimer</button></form></td>
+      </tr>`)}</tbody>
+    </table>
+    <form method="post" action="/admin/categories/new" class="row-form pad"><input name="name" required maxlength="60" placeholder="Nouvelle catégorie (ex. RINGS)" aria-label="Nouvelle catégorie"><button class="btn primary" type="submit">Ajouter</button></form>
+  </section>`;
+
+// ---------- Données ----------
+async function uniqueSlug(db, table, base, exceptId = 0) {
+  let slug = base;
+  for (let n = 2; await db.prepare(`SELECT 1 FROM ${table} WHERE slug = ? AND id != ?`).bind(slug, exceptId).first(); n++) slug = `${base}-${n}`;
+  return slug;
+}
+
+async function loadProduct(db, id) {
+  const p = await db.prepare('SELECT * FROM products WHERE id = ?').bind(Number(id) || 0).first();
+  if (!p) return null;
+  const [imgs, vars] = await db.batch([
+    db.prepare('SELECT image_key FROM product_images WHERE product_id = ? ORDER BY position, id').bind(p.id),
+    db.prepare('SELECT * FROM variants WHERE product_id = ? ORDER BY position, id').bind(p.id),
+  ]);
+  p.images = imgs.results.map((r) => r.image_key);
+  p.variants = vars.results;
+  return p;
+}
+
+// Supprime du stockage les photos qui ne servent plus nulle part (les commandes passées gardent les leurs)
+async function cleanupMedia(env, keys) {
+  for (const k of keys) {
+    if (!k.startsWith('products/')) continue;
+    const used = await env.DB.prepare(`SELECT (SELECT count(*) FROM product_images WHERE image_key = ?1) + (SELECT count(*) FROM order_items WHERE image_key = ?1) n`).bind(k).first();
+    if (!used?.n) await env.MEDIA.delete(k);
+  }
+}
+
+function readForm(f) {
+  const v = {
+    name: String(f.name || '').trim().slice(0, 120),
+    description_html: sanitizeHtml(f.description_html),
+    seo_description: String(f.seo_description || '').trim().slice(0, 300),
+    price_cents: toCents(f.price),
+    category_id: Number(f.category_id) || null,
+    weight_g: Math.max(0, Math.min(30000, parseInt(f.weight_g, 10) || 0)),
+    active: f.active ? 1 : 0,
+    featured: f.featured ? 1 : 0,
+    slug: slugify(f.slug || f.name),
+  };
+  let images = [];
+  try { images = JSON.parse(f.images || '[]'); } catch { /* vide */ }
+  v.images = (Array.isArray(images) ? images : []).filter((k) => typeof k === 'string' && /^products\/[\w.-]+$/.test(k)).slice(0, 20);
+  const ids = arr(f.v_id); const sizes = arr(f.v_size); const colors = arr(f.v_color); const skus = arr(f.v_sku); const prices = arr(f.v_price); const stocks = arr(f.v_stock);
+  v.variants = sizes.map((_, i) => ({
+    id: Number(ids[i]) || null,
+    size: String(sizes[i] || '').trim().slice(0, 40),
+    color: String(colors[i] || '').trim().slice(0, 40),
+    sku: String(skus[i] || '').trim().slice(0, 60),
+    price_cents: toCents(prices[i]),
+    stock: Math.max(0, Math.min(99999, parseInt(stocks[i], 10) || 0)),
+  })).slice(0, 100);
+  return v;
+}
+
+function validate(v) {
+  if (!v.name) return 'Le nom est obligatoire.';
+  if (v.price_cents == null || Number.isNaN(v.price_cents)) return 'Le prix est invalide (ex. 14,00).';
+  if (v.variants.some((x) => Number.isNaN(x.price_cents))) return 'Un prix spécial de variante est invalide.';
+  if (!v.variants.length) return 'Il faut au moins une variante (une ligne avec le stock).';
+  const seen = new Set();
+  for (const x of v.variants) {
+    const k = `${x.size.toLowerCase()}|${x.color.toLowerCase()}`;
+    if (seen.has(k)) return `La variante « ${[x.size, x.color].filter(Boolean).join(' / ') || 'sans taille'} » est en double.`;
+    seen.add(k);
+  }
+  return null;
+}
+
+// ---------- Routes ----------
+export function productRoutes(admin, page) {
+  admin.get('/products', async (c) => {
+    const db = c.env.DB;
+    const q = (c.req.query('q') || '').trim().slice(0, 100);
+    const cat = c.req.query('cat') || '';
+    const where = ['1=1']; const binds = [];
+    if (q) { where.push('(p.name LIKE ? OR EXISTS (SELECT 1 FROM variants v WHERE v.product_id = p.id AND v.sku LIKE ?))'); binds.push(`%${q}%`, `%${q}%`); }
+    if (cat === 'none') where.push('p.category_id IS NULL');
+    else if (cat) { where.push('p.category_id = ?'); binds.push(Number(cat) || 0); }
+    const [{ results: products }, categories] = await Promise.all([
+      db.prepare(`SELECT p.*, c.name category_name,
+          (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) image_key,
+          (SELECT coalesce(sum(stock), 0) FROM variants v WHERE v.product_id = p.id) stock,
+          (SELECT count(*) FROM variants v WHERE v.product_id = p.id) variants
+        FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE ${where.join(' AND ')}
+        ORDER BY p.active DESC, p.created_at DESC, p.id DESC`).bind(...binds).all(),
+      db.prepare('SELECT * FROM categories ORDER BY position, id').all().then((r) => r.results),
+    ]);
+    const threshold = parseInt((c.get('settings') || {}).low_stock_threshold || '3', 10) || 0;
+    return page(c, { title: 'Produits', active: 'products', body: listView({ products, categories, q, cat, threshold }) });
+  });
+
+  const categoriesOf = (db) => db.prepare('SELECT * FROM categories ORDER BY position, id').all().then((r) => r.results);
+
+  admin.get('/products/new', async (c) => page(c, {
+    title: 'Nouveau produit', active: 'products',
+    body: editView({ p: { active: 1, images: [], variants: [] }, categories: await categoriesOf(c.env.DB) }),
+  }));
+
+  admin.get('/products/:id{[0-9]+}', async (c) => {
+    const p = await loadProduct(c.env.DB, c.req.param('id'));
+    if (!p) return c.redirect('/admin/products', 303);
+    return page(c, { title: p.name, active: 'products', body: editView({ p, categories: await categoriesOf(c.env.DB) }) });
+  });
+
+  admin.post('/products/:id{[0-9]+|new}', async (c) => {
+    const db = c.env.DB;
+    const isNew = c.req.param('id') === 'new';
+    const old = isNew ? null : await loadProduct(db, c.req.param('id'));
+    if (!isNew && !old) return c.redirect('/admin/products', 303);
+    const v = readForm(await c.req.parseBody({ all: true }));
+    const error = validate(v);
+    if (error) {
+      return page(c, { title: v.name || 'Produit', active: 'products', status: 400,
+        body: editView({ p: { ...old, ...v, id: old?.id, slug: old?.slug || v.slug }, categories: await categoriesOf(db), error }) });
+    }
+    if (!v.seo_description) v.seo_description = htmlToText(v.description_html).slice(0, 160);
+    v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);
+
+    let id = old?.id;
+    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.category_id, v.active, v.featured, v.weight_g];
+    if (isNew) {
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, category_id, active, featured, weight_g)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      id = r.meta.last_row_id;
+    }
+    const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
+    await db.batch([
+      ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, category_id = ?,
+                                    active = ?, featured = ?, weight_g = ? WHERE id = ?`).bind(...fields, id)]),
+      db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
+      ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
+      ...(old?.variants || []).filter((o) => !keepIds.has(o.id)).map((o) => db.prepare('DELETE FROM variants WHERE id = ?').bind(o.id)),
+      ...v.variants.map((x, i) => (keepIds.has(x.id)
+        ? db.prepare('UPDATE variants SET size = ?, color = ?, sku = ?, price_cents = ?, stock = ?, position = ? WHERE id = ? AND product_id = ?')
+          .bind(x.size, x.color, x.sku, x.price_cents, x.stock, i, x.id, id)
+        : db.prepare('INSERT INTO variants (product_id, size, color, sku, price_cents, stock, position) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, x.size, x.color, x.sku, x.price_cents, x.stock, i))),
+    ]);
+    if (old) await cleanupMedia(c.env, old.images.filter((k) => !v.images.includes(k)));
+    return c.redirect(`/admin/products/${id}?ok=saved`, 303);
+  });
+
+  admin.post('/products/:id{[0-9]+}/toggle', async (c) => {
+    await c.env.DB.prepare('UPDATE products SET active = 1 - active WHERE id = ?').bind(Number(c.req.param('id'))).run();
+    return c.redirect(c.req.header('referer')?.includes('/admin/products') ? new URL(c.req.header('referer')).pathname + new URL(c.req.header('referer')).search : '/admin/products', 303);
+  });
+
+  admin.post('/products/:id{[0-9]+}/delete', async (c) => {
+    const p = await loadProduct(c.env.DB, c.req.param('id'));
+    if (p) {
+      await c.env.DB.prepare('DELETE FROM products WHERE id = ?').bind(p.id).run();
+      await cleanupMedia(c.env, p.images);
+    }
+    return c.redirect('/admin/products?ok=product_deleted', 303);
+  });
+
+  // Envoi d'une photo (déjà réduite par le navigateur)
+  admin.post('/upload', async (c) => {
+    const type = (c.req.header('content-type') || '').split(';')[0];
+    const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }[type];
+    if (!ext) return c.json({ error: 'Format non pris en charge.' }, 415);
+    const dir = ['products', 'slides', 'site'].includes(c.req.query('dir')) ? c.req.query('dir') : 'products';
+    const body = await c.req.arrayBuffer();
+    if (!body.byteLength || body.byteLength > 10 * 1024 * 1024) return c.json({ error: 'Image trop lourde (10 Mo max).' }, 413);
+    const rnd = crypto.getRandomValues(new Uint8Array(6)).reduce((s, b) => s + b.toString(16).padStart(2, '0'), '');
+    const key = `${dir}/${Date.now().toString(36)}-${rnd}.${ext}`;
+    await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: type } });
+    return c.json({ key, url: media(key) });
+  });
+
+  // ---------- Catégories ----------
+  admin.get('/categories', async (c) => {
+    const { results } = await c.env.DB.prepare(`SELECT c.*, (SELECT count(*) FROM products p WHERE p.category_id = c.id) count
+                                                FROM categories c ORDER BY position, id`).all();
+    return page(c, { title: 'Catégories', active: 'products', body: categoriesView({ categories: results }) });
+  });
+
+  admin.post('/categories/new', async (c) => {
+    const db = c.env.DB;
+    const name = String((await c.req.parseBody()).name || '').trim().slice(0, 60);
+    if (name) {
+      const slug = await uniqueSlug(db, 'categories', slugify(name));
+      const max = await db.prepare('SELECT coalesce(max(position), 0) m FROM categories').first();
+      await db.prepare('INSERT INTO categories (slug, name, position) VALUES (?, ?, ?)').bind(slug, name, (max?.m || 0) + 1).run();
+    }
+    return c.redirect('/admin/categories?ok=cat', 303);
+  });
+
+  admin.post('/categories/:id{[0-9]+}', async (c) => {
+    const name = String((await c.req.parseBody()).name || '').trim().slice(0, 60);
+    if (name) await c.env.DB.prepare('UPDATE categories SET name = ? WHERE id = ?').bind(name, Number(c.req.param('id'))).run();
+    return c.redirect('/admin/categories?ok=cat', 303);
+  });
+
+  admin.post('/categories/:id{[0-9]+}/move', async (c) => {
+    const db = c.env.DB;
+    const dir = (await c.req.parseBody()).dir === 'up' ? -1 : 1;
+    const list = (await categoriesOf(db)).map((x) => x.id);
+    const i = list.indexOf(Number(c.req.param('id')));
+    const j = i + dir;
+    if (i >= 0 && j >= 0 && j < list.length) {
+      [list[i], list[j]] = [list[j], list[i]];
+      await db.batch(list.map((id, n) => db.prepare('UPDATE categories SET position = ? WHERE id = ?').bind(n, id)));
+    }
+    return c.redirect('/admin/categories', 303);
+  });
+
+  admin.post('/categories/:id{[0-9]+}/delete', async (c) => {
+    const id = Number(c.req.param('id'));
+    await c.env.DB.batch([
+      c.env.DB.prepare('UPDATE products SET category_id = NULL WHERE category_id = ?').bind(id),
+      c.env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id),
+    ]);
+    return c.redirect('/admin/categories?ok=cat_deleted', 303);
+  });
+}
