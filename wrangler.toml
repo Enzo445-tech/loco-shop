@@ -1,4 +1,5 @@
 name = "loco-shop"
+account_id = "9a0cfd0fbfd07454a5dd11a8ef7b1f97"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
@@ -11,7 +12,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "loco-shop"
-database_id = "00000000-0000-0000-0000-000000000000" # remplacé à la mise en ligne
+database_id = "92d4aa34-db88-44fa-961d-837fc99fc3cb"
 migrations_dir = "migrations"
 
 # Stockage des images (photos produits, logo, diaporama)
