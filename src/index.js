@@ -1,0 +1,155 @@
+import { Hono } from 'hono';
+import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
+import { layout } from './views/layout.js';
+import {
+  cartView, categoryView, checkoutSoonView, contactView, homeView, notFoundView,
+  productsView, productView, searchView, textPageView,
+} from './views/pages.js';
+
+const app = new Hono();
+
+// Réglages + catégories chargés pour chaque page (menu, bandeau, logo)
+app.use('*', async (c, next) => {
+  const p = c.req.path;
+  if (p.startsWith('/media/') || p.startsWith('/api/')) return next();
+  const [settings, categories] = await Promise.all([getSettings(c.env.DB), getCategories(c.env.DB)]);
+  c.set('settings', settings);
+  c.set('categories', categories);
+  await next();
+});
+
+const sortParam = (c) => (SORTS[c.req.query('sort')] ? c.req.query('sort') : 'name-asc');
+
+// ---------- Images (stockage R2) ----------
+app.get('/media/*', async (c) => {
+  const key = decodeURIComponent(c.req.path.slice('/media/'.length));
+  const obj = await c.env.MEDIA.get(key);
+  if (!obj) return c.notFound();
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  if (!headers.get('content-type')) headers.set('content-type', guessType(key));
+  headers.set('cache-control', 'public, max-age=31536000, immutable');
+  headers.set('etag', obj.httpEtag);
+  return new Response(obj.body, { headers });
+});
+
+function guessType(key) {
+  const ext = key.split('.').pop().toLowerCase();
+  return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' }[ext] || 'application/octet-stream';
+}
+
+// ---------- Pages publiques ----------
+app.get('/', async (c) => {
+  const db = c.env.DB;
+  const [slides, featured] = await Promise.all([getSlides(db), listProducts(db, { featured: true, sort: 'newest' })]);
+  return c.html(layout(c, { active: 'home', body: homeView({ slides, featured, settings: c.get('settings') }) }));
+});
+
+app.get('/products', async (c) => {
+  const slug = c.req.query('category');
+  if (slug) {
+    const sort = c.req.query('sort');
+    return c.redirect(`/category/${encodeURIComponent(slug)}${sort ? `?sort=${encodeURIComponent(sort)}` : ''}`);
+  }
+  const sort = sortParam(c);
+  const products = await listProducts(c.env.DB, { sort });
+  return c.html(layout(c, { title: 'Products', active: 'shop', body: productsView({ products, categories: c.get('categories'), sort }) }));
+});
+
+app.get('/category/:slug', async (c) => {
+  const category = c.get('categories').find((x) => x.slug === c.req.param('slug'));
+  if (!category) return c.notFound();
+  const sort = sortParam(c);
+  const products = await listProducts(c.env.DB, { categoryId: category.id, sort });
+  return c.html(layout(c, { title: category.name, active: 'shop', body: categoryView({ category, products, sort }) }));
+});
+
+app.get('/product/:slug', async (c) => {
+  const product = await getProductBySlug(c.env.DB, c.req.param('slug'));
+  if (!product) return c.notFound();
+  const others = await listProducts(c.env.DB, { excludeId: product.id, sort: 'newest', limit: 4 });
+  const url = new URL(c.req.url);
+  return c.html(layout(c, {
+    title: product.name,
+    description: product.seo_description,
+    image: product.images[0],
+    active: 'shop',
+    body: productView({ product, others, url: url.origin + url.pathname }),
+  }));
+});
+
+app.get('/search', async (c) => {
+  const q = (c.req.query('q') || '').trim().slice(0, 100);
+  const products = q ? await listProducts(c.env.DB, { q, sort: 'name-asc' }) : [];
+  return c.html(layout(c, { title: 'Search', body: searchView({ q, products }) }));
+});
+
+const textPage = (slug, active) => async (c) => {
+  const page = await getPage(c.env.DB, slug || c.req.param('slug'));
+  if (!page) return c.notFound();
+  return c.html(layout(c, { title: page.title, active: active && page.slug === 'faq' ? 'faq' : '', body: textPageView(page) }));
+};
+app.get('/page/:slug', textPage(null, true));
+app.get('/cookie-policy', textPage('cookie-policy'));
+
+app.get('/cart', (c) => c.html(layout(c, { title: 'Shopping Cart', body: cartView() })));
+app.get('/checkout', (c) => c.html(layout(c, { title: 'Checkout', body: checkoutSoonView() })));
+
+app.get('/contact', (c) => c.html(layout(c, { title: 'Contact', body: contactView({ sent: c.req.query('sent') === '1' }) })));
+app.post('/contact', async (c) => {
+  const f = await c.req.parseBody();
+  const v = {
+    name: String(f.name || '').trim().slice(0, 100),
+    email: String(f.email || '').trim().slice(0, 200),
+    subject: String(f.subject || '').trim().slice(0, 200),
+    message: String(f.message || '').trim().slice(0, 5000),
+  };
+  if (f.website) return c.redirect('/contact?sent=1', 303); // robot (champ piège rempli)
+  if (!v.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || !v.message || !f.consent) {
+    return c.html(layout(c, { title: 'Contact', body: contactView({ error: 'Please fill in all required fields and accept the terms.', values: v }) }), 400);
+  }
+  await c.env.DB.prepare('INSERT INTO messages (name, email, subject, body) VALUES (?, ?, ?, ?)')
+    .bind(v.name, v.email, v.subject, v.message).run();
+  return c.redirect('/contact?sent=1', 303);
+});
+
+// ---------- API panier : prix et stock à jour ----------
+app.post('/api/cart', async (c) => {
+  let items = [];
+  try { items = (await c.req.json()).items || []; } catch { /* panier vide */ }
+  if (!Array.isArray(items)) items = [];
+  const lines = await getCartLines(c.env.DB, items);
+  return c.json({ lines });
+});
+
+// ---------- SEO ----------
+app.get('/robots.txt', (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.text(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nSitemap: ${origin}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', async (c) => {
+  const origin = new URL(c.req.url).origin;
+  const db = c.env.DB;
+  const [products, pages] = await Promise.all([
+    listProducts(db),
+    db.prepare('SELECT slug FROM pages').all().then((r) => r.results),
+  ]);
+  const urls = ['/', '/products', '/contact',
+    ...c.get('categories').map((x) => `/category/${x.slug}`),
+    ...products.map((p) => `/product/${p.slug}`),
+    ...pages.map((p) => (p.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${p.slug}`))];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${origin}${u}</loc></url>`).join('\n')}\n</urlset>`;
+  return c.body(xml, 200, { 'content-type': 'application/xml' });
+});
+
+app.notFound((c) => {
+  if (!c.get('settings')) return c.text('Not found', 404);
+  return c.html(layout(c, { title: 'Page not found', body: notFoundView() }), 404);
+});
+
+app.onError((err, c) => {
+  console.error(err);
+  return c.text('Something went wrong. Please try again.', 500);
+});
+
+export default app;

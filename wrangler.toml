@@ -1,0 +1,20 @@
+name = "loco-shop"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Fichiers fixes (polices, CSS, JS) servis directement par Cloudflare
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Base de données (produits, catégories, pages, commandes…)
+[[d1_databases]]
+binding = "DB"
+database_name = "loco-shop"
+database_id = "00000000-0000-0000-0000-000000000000" # remplacé à la mise en ligne
+migrations_dir = "migrations"
+
+# Stockage des images (photos produits, logo, diaporama)
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "loco-shop-media"
