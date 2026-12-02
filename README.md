@@ -6,8 +6,8 @@ Le site de **lococlothings.com** : un code qui t'appartient, hébergé gratuitem
 
 | Étape | Contenu | État |
 |---|---|---|
-| 1 | Site public : accueil, boutique, catégories, fiche produit, panier, FAQ, contact, pages légales | ✅ à valider |
-| 2 | Paiement SumUp + enregistrement des commandes | à faire |
+| 1 | Site public : accueil, boutique, catégories, fiche produit, panier, FAQ, contact, pages légales | ✅ validé |
+| 2 | Paiement SumUp + enregistrement des commandes | ✅ à valider (mode test) |
 | 3 | Espace admin (produits, bandeau, diaporama, pages, logo, commandes, codes promo, stats…) | à faire |
 | 4 | Branchement de l'appli Postmark + mails clients | à faire |
 | 5 | Mise en ligne + bascule du domaine | à faire |

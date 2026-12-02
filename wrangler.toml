@@ -2,6 +2,8 @@ name = "loco-shop"
 account_id = "9a0cfd0fbfd07454a5dd11a8ef7b1f97"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+# Garde les variables ajoutées depuis le tableau de bord Cloudflare
+keep_vars = true
 
 # Fichiers fixes (polices, CSS, JS) intégrés directement dans le code du site
 [[rules]]

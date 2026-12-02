@@ -71,8 +71,8 @@ export async function getCartLines(db, items) {
   const ids = [...new Set(items.map((i) => Number(i.v)).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
   if (!ids.length) return [];
   const { results } = await db
-    .prepare(`SELECT v.id, v.size, v.color, v.stock, COALESCE(v.price_cents, p.price_cents) AS price_cents,
-                     p.name, p.slug,
+    .prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, COALESCE(v.price_cents, p.price_cents) AS price_cents,
+                     p.name, p.slug, p.weight_g,
                      (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image_key
               FROM variants v JOIN products p ON p.id = v.product_id
               WHERE p.active = 1 AND v.id IN (${ids.map(() => '?').join(',')})`)

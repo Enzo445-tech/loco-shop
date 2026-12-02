@@ -192,6 +192,137 @@
     } catch { /* partage annulé */ }
   }));
 
+  // ---------- Commande confirmée : vider le panier ----------
+  if ($('[data-clear-cart]')) writeCart([]);
+
+  // ---------- Page de paiement ----------
+  const co = $('[data-checkout]');
+  if (co) initCheckout(co);
+
+  async function fetchLines(items) {
+    if (!items.length) return [];
+    try {
+      const r = await fetch('/api/cart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) });
+      return (await r.json()).lines || [];
+    } catch { return []; }
+  }
+
+  async function initCheckout(root) {
+    const items = readCart();
+    const lines = await fetchLines(items);
+    const byId = new Map(lines.map((l) => [l.id, l]));
+    const kept = items.filter((i) => byId.has(i.v));
+    const grid = $('.co-grid', root);
+    if (!kept.length) { grid.hidden = true; $('[data-co-empty]', root).hidden = false; return; }
+
+    let subtotal = 0;
+    $('[data-sum-lines]', root).innerHTML = kept.map((i) => {
+      const l = byId.get(i.v);
+      subtotal += l.price_cents * i.q;
+      const opts = [l.size, l.color].filter(Boolean).join(' / ');
+      const img = l.image_key ? `<img src="/media/${l.image_key.split('/').map(encodeURIComponent).join('/')}" alt="" width="64" height="64">` : '<span></span>';
+      return `<li>${img}<div><p class="n">${esc(l.name)}</p>${opts ? `<p class="o">${esc(opts)}</p>` : ''}<p class="o">Qty ${i.q}</p></div><span>${money(l.price_cents * i.q)}</span></li>`;
+    }).join('');
+    const ship = parseInt(root.dataset.ship || '0', 10) || 0;
+    const free = parseInt(root.dataset.free || '', 10);
+    const shipping = Number.isFinite(free) && free > 0 && subtotal >= free ? 0 : ship;
+    $('[data-sum-subtotal]', root).textContent = money(subtotal);
+    $('[data-sum-shipping]', root).textContent = shipping ? money(shipping) : 'Free';
+    $('[data-sum-total]', root).textContent = money(subtotal + shipping);
+
+    const form = $('[data-co-form]', root);
+    const err = $('[data-co-error]', root);
+    const btn = $('[data-co-submit]', root);
+    const pay = $('[data-co-pay]', root);
+    const payErr = $('[data-pay-error]', root);
+    let card = null;
+    let current = null;
+
+    // garder les coordonnées si la page est rechargée
+    const SAVE = 'loco_checkout';
+    try { const saved = JSON.parse(sessionStorage.getItem(SAVE) || '{}'); for (const [k, v] of Object.entries(saved)) if (form.elements[k] && k !== 'terms') form.elements[k].value = v; } catch { /* ignoré */ }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      if (!form.reportValidity()) return;
+      const f = form.elements;
+      const customer = {};
+      for (const k of ['email', 'first_name', 'last_name', 'phone', 'address1', 'address2', 'postal_code', 'city', 'country']) customer[k] = f[k].value;
+      try { sessionStorage.setItem(SAVE, JSON.stringify(customer)); } catch { /* ignoré */ }
+      btn.disabled = true;
+      btn.textContent = 'Please wait…';
+      try {
+        const r = await fetch('/api/checkout', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Something went wrong.');
+        current = data;
+        form.hidden = true;
+        pay.hidden = false;
+        $('[data-co-ship-to]', root).textContent = `${customer.first_name} ${customer.last_name}, ${customer.address1}, ${customer.postal_code} ${customer.city} · ${customer.email}`;
+        mountCard(data);
+        pay.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Continue to payment';
+      }
+    });
+
+    $('[data-co-edit]', root).addEventListener('click', () => {
+      try { card?.unmount(); } catch { /* ignoré */ }
+      card = null;
+      pay.hidden = true;
+      payErr.hidden = true;
+      form.hidden = false;
+    });
+
+    function mountCard(data) {
+      if (!window.SumUpCard) { payErr.textContent = 'The payment form could not be loaded. Please check your connection and reload the page.'; payErr.hidden = false; return; }
+      payErr.hidden = true;
+      card = window.SumUpCard.mount({
+        id: 'sumup-card',
+        checkoutId: data.checkoutId,
+        email: data.email,
+        amount: (data.totalCents / 100).toFixed(2),
+        currency: 'EUR',
+        locale: 'en-GB',
+        showFooter: false,
+        onResponse: async (type, body) => {
+          if (type === 'success') {
+            payErr.hidden = true;
+            await confirmPaid(data.token);
+          } else if (type === 'error' || type === 'fail') {
+            const msg = body && (body.message || body.error_message);
+            payErr.textContent = 'The payment did not go through' + (msg ? `: ${msg}` : '.') + ' Please check your card details or try another card.';
+            payErr.hidden = false;
+          }
+        },
+      });
+    }
+
+    async function confirmPaid(token) {
+      for (let i = 0; i < 6; i++) {
+        try {
+          const r = await fetch(`/api/orders/${encodeURIComponent(token)}/verify`, { method: 'POST' });
+          const d = await r.json();
+          if (d.status === 'paid') break;
+          if (d.status === 'failed') { payErr.textContent = 'The payment was declined. Please try again.'; payErr.hidden = false; return; }
+        } catch { /* nouvel essai */ }
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+      writeCart([]);
+      try { sessionStorage.removeItem(SAVE); } catch { /* ignoré */ }
+      location.href = `/order/${encodeURIComponent(token)}`;
+    }
+  }
+
   // ---------- Page panier ----------
   const cartPage = $('[data-cart-page]');
   if (cartPage) renderCart();

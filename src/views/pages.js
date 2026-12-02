@@ -177,12 +177,98 @@ export const cartView = () => html`
     <noscript><p>Please enable JavaScript to use the cart.</p></noscript>
   </div>`;
 
-export const checkoutSoonView = () => html`
-  <div class="container page text-page">
+// ---------- Paiement ----------
+const field = (name, label, attrs = '', value = '') => html`
+  <label class="field"><span class="label">${label}</span><input name="${name}" value="${value}" ${raw(attrs)}></label>`;
+
+export const checkoutView = ({ countries, settings, configured, test }) => html`
+  <div class="container page checkout" data-checkout
+       data-ship="${settings.shipping_price_cents || '0'}" data-free="${settings.free_shipping_threshold_cents || ''}">
     <h1 class="h1-sm">Checkout</h1>
-    <p>Online payment with SumUp is being set up (step 2). Your cart is saved.</p>
-    <p><a class="btn btn-outline" href="/cart">Back to cart</a></p>
+    ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use a SumUp test card.</p>` : ''}
+    ${configured ? '' : html`<p class="notice err" role="alert">Online payment is not available right now. Please try again later.</p>`}
+    <div class="co-grid">
+      <div class="co-main">
+        <form class="form co-form" data-co-form novalidate>
+          <fieldset><legend class="co-legend">Contact</legend>
+            ${field('email', 'Email', 'type="email" required autocomplete="email" maxlength="200" inputmode="email"')}
+          </fieldset>
+          <fieldset><legend class="co-legend">Delivery</legend>
+            <label class="field"><span class="label">Country</span>
+              <span class="select"><select name="country" required autocomplete="country">
+                ${countries.map(([code, name]) => html`<option value="${code}" ${code === 'FR' ? raw('selected') : ''}>${name}</option>`)}
+              </select>${icons.chevronDown()}</span></label>
+            <div class="two">
+              ${field('first_name', 'First name', 'required autocomplete="given-name" maxlength="80"')}
+              ${field('last_name', 'Last name', 'required autocomplete="family-name" maxlength="80"')}
+            </div>
+            ${field('address1', 'Address', 'required autocomplete="address-line1" maxlength="150"')}
+            ${field('address2', 'Apartment, suite, etc. (optional)', 'autocomplete="address-line2" maxlength="150"')}
+            <div class="two">
+              ${field('postal_code', 'Postal code', 'required autocomplete="postal-code" maxlength="20"')}
+              ${field('city', 'City', 'required autocomplete="address-level2" maxlength="100"')}
+            </div>
+            ${field('phone', 'Phone (optional, for delivery)', 'type="tel" autocomplete="tel" maxlength="40"')}
+          </fieldset>
+          <label class="consent"><input type="checkbox" name="terms" required>
+            <span>I have read and accept the <a href="/page/terms-and-conditions" target="_blank">Terms and Conditions</a> and the <a href="/page/privacy-policy" target="_blank">Privacy Policy</a>.</span></label>
+          <p class="notice err" data-co-error role="alert" hidden></p>
+          <button class="btn btn-light" type="submit" data-co-submit ${configured ? '' : raw('disabled')}>Continue to payment</button>
+        </form>
+
+        <section class="co-pay" data-co-pay hidden>
+          <div class="co-pay-head"><h2 class="co-legend">Payment</h2><button type="button" class="link" data-co-edit>Edit details</button></div>
+          <p class="co-ship-to" data-co-ship-to></p>
+          <div id="sumup-card" class="sumup-box"></div>
+          <p class="notice err" data-pay-error role="alert" hidden></p>
+          <p class="muted secure">Secure payment by SumUp. Card details never pass through our website.</p>
+        </section>
+      </div>
+
+      <aside class="co-summary">
+        <h2 class="co-legend">Order summary</h2>
+        <ul class="sum-lines" data-sum-lines></ul>
+        <div class="row"><span>Subtotal</span><span data-sum-subtotal>€0.00</span></div>
+        <div class="row"><span>Shipping</span><span data-sum-shipping>—</span></div>
+        <div class="row total"><span>Total</span><strong data-sum-total>€0.00</strong></div>
+      </aside>
+    </div>
+    <div class="cart-empty" data-co-empty hidden>
+      <p>Your cart is empty</p>
+      <a class="btn btn-outline" href="/products">Explore Products</a>
+    </div>
   </div>`;
+
+// ---------- Confirmation de commande ----------
+export const orderView = ({ order, countryName }) => {
+  const paid = order.status !== 'pending' && order.status !== 'cancelled';
+  return html`
+  <div class="container page order-page" ${paid ? raw('data-clear-cart') : ''}>
+    ${order.test_mode ? html`<p class="notice test"><strong>TEST MODE</strong> — this order was paid with a test card.</p>` : ''}
+    ${paid
+      ? html`<h1 class="h1">Thank you!</h1>
+             <p class="lead">Your order <strong>${order.number}</strong> is confirmed. A confirmation will be sent to <strong>${order.email}</strong>.</p>`
+      : html`<h1 class="h1">Payment not completed</h1>
+             <p class="lead">We haven't received the payment for order <strong>${order.number}</strong> yet. If you were charged, it will be confirmed in a few minutes. Otherwise you can <a href="/checkout">try again</a>.</p>`}
+    <div class="order-grid">
+      <ul class="sum-lines">
+        ${order.items.map((i) => html`<li>
+          ${i.image_key ? html`<img src="${media(i.image_key)}" alt="" width="64" height="64">` : html`<span></span>`}
+          <div><p class="n">${i.name}</p>${i.variant_label ? html`<p class="o">${i.variant_label}</p>` : ''}<p class="o">Qty ${i.quantity}</p></div>
+          <span>${money(i.unit_price_cents * i.quantity)}</span></li>`)}
+      </ul>
+      <div class="order-side">
+        <div class="row"><span>Subtotal</span><span>${money(order.subtotal_cents)}</span></div>
+        <div class="row"><span>Shipping</span><span>${order.shipping_cents ? money(order.shipping_cents) : 'Free'}</span></div>
+        <div class="row total"><span>Total</span><strong>${money(order.total_cents)}</strong></div>
+        <h2 class="co-legend">Shipping to</h2>
+        <p class="addr">${order.first_name} ${order.last_name}<br>${order.address1}${order.address2 ? html`<br>${order.address2}` : ''}<br>${order.postal_code} ${order.city}<br>${countryName}</p>
+        ${order.tracking_url ? html`<p><a class="btn btn-outline" href="${order.tracking_url}" target="_blank" rel="noopener">Track my package</a></p>` : ''}
+      </div>
+    </div>
+    <p><a class="explore" href="/products">Continue shopping ${icons.arrowRight()}</a></p>
+  </div>`;
+};
 
 // ---------- Contact ----------
 export const contactView = ({ sent, error, values = {} }) => html`

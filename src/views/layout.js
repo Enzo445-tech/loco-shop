@@ -29,7 +29,7 @@ export const breadcrumb = (items) => html`
         : html`<span aria-current="page">${it.label}</span>`)}
   </nav>`;
 
-export function layout(c, { title, description, body, active = '', image, bodyClass = '' }) {
+export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [] }) {
   const s = c.get('settings');
   const cats = c.get('categories');
   const url = new URL(c.req.url);
@@ -59,8 +59,9 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=2">
-<script src="/js/site.js?v=2" defer></script>
+<link rel="stylesheet" href="/css/site.css?v=3">
+${scripts.map((src) => html`<script src="${src}" defer></script>`)}
+<script src="/js/site.js?v=3" defer></script>
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>

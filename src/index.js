@@ -2,8 +2,10 @@ import { Hono } from 'hono';
 import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
 import { layout } from './views/layout.js';
 import { serveStatic } from './static.js';
+import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
+import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import {
-  cartView, categoryView, checkoutSoonView, contactView, homeView, notFoundView,
+  cartView, categoryView, checkoutView, contactView, orderView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
 } from './views/pages.js';
 
@@ -96,7 +98,30 @@ app.get('/page/:slug', textPage(null, true));
 app.get('/cookie-policy', textPage('cookie-policy'));
 
 app.get('/cart', (c) => c.html(layout(c, { title: 'Shopping Cart', body: cartView() })));
-app.get('/checkout', (c) => c.html(layout(c, { title: 'Checkout', body: checkoutSoonView() })));
+app.get('/checkout', (c) => {
+  const settings = c.get('settings');
+  const countries = shippingCountries(settings).map((code) => [code, COUNTRIES[code]]).sort((a, b) => a[1].localeCompare(b[1]));
+  return c.html(layout(c, {
+    title: 'Checkout',
+    bodyClass: 'is-checkout',
+    scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js'],
+    body: checkoutView({ countries, settings, configured: isConfigured(c.env), test: isTestMode(settings) }),
+  }));
+});
+
+// Page de confirmation (lien privé du client)
+app.get('/order/:token', async (c) => {
+  let order = await getOrderByToken(c.env.DB, c.req.param('token'));
+  if (!order) return c.notFound();
+  if (order.status === 'pending' && isConfigured(c.env)) {
+    try {
+      if ((await verifyOrderPayment(c.env, order)) === 'paid') order = await getOrderByToken(c.env.DB, order.token);
+    } catch (e) { console.error('verify on order page', e); }
+  }
+  c.header('cache-control', 'no-store');
+  c.header('x-robots-tag', 'noindex');
+  return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, countryName: COUNTRIES[order.country] || order.country }) }));
+});
 
 app.get('/contact', (c) => c.html(layout(c, { title: 'Contact', body: contactView({ sent: c.req.query('sent') === '1' }) })));
 app.post('/contact', async (c) => {
@@ -125,10 +150,50 @@ app.post('/api/cart', async (c) => {
   return c.json({ lines });
 });
 
+// ---------- API paiement ----------
+app.post('/api/checkout', async (c) => {
+  let body;
+  try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid request.' }, 400); }
+  try {
+    const settings = await getSettings(c.env.DB);
+    const result = await startCheckout(c.env, settings, new URL(c.req.url).origin, body);
+    return c.json(result);
+  } catch (e) {
+    if (e instanceof CheckoutError) return c.json({ error: e.message }, 400);
+    console.error('checkout', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
+    return c.json({ error: 'Payment could not be started. Please try again in a moment.' }, 502);
+  }
+});
+
+app.post('/api/orders/:token/verify', async (c) => {
+  const order = await getOrderByToken(c.env.DB, c.req.param('token'));
+  if (!order) return c.json({ error: 'Order not found' }, 404);
+  try {
+    return c.json({ status: await verifyOrderPayment(c.env, order) });
+  } catch (e) {
+    console.error('verify', e);
+    return c.json({ status: 'pending' });
+  }
+});
+
+// Notification de SumUp quand le statut d'un paiement change
+app.post('/api/sumup/webhook', async (c) => {
+  let body = {};
+  try { body = await c.req.json(); } catch { /* ignoré */ }
+  if (body?.event_type === 'CHECKOUT_STATUS_CHANGED' && typeof body.id === 'string') {
+    const row = await c.env.DB.prepare('SELECT token FROM orders WHERE sumup_checkout_id = ?').bind(body.id).first();
+    if (row) {
+      const order = await getOrderByToken(c.env.DB, row.token);
+      try { await verifyOrderPayment(c.env, order); } catch (e) { console.error('webhook verify', e); return c.body(null, 500); }
+    }
+  }
+  return c.body(null, 204);
+});
+
 // ---------- SEO ----------
 app.get('/robots.txt', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.text(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nSitemap: ${origin}/sitemap.xml\n`);
+  return c.text(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nSitemap: ${origin}/sitemap.xml\n`);
 });
 app.get('/sitemap.xml', async (c) => {
   const origin = new URL(c.req.url).origin;
