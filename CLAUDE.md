@@ -1,0 +1,81 @@
+# LOCO Clothings — notes de reprise (à lire en premier)
+
+## Le projet en deux mots
+Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un code qui appartient à la propriétaire du projet, pour remplacer le site actuel **lococlothings.com sur SumUp eShop**. Le site SumUp reste en ligne jusqu'à la bascule finale.
+
+## Comment travailler avec la propriétaire (règles importantes)
+- Elle **n'est pas développeuse**. Tout expliquer **simplement, en français, étape par étape**. Elle valide chaque étape avant la suivante.
+- **Textes du site en anglais** ; admin et explications en français.
+- **Jamais les mots « coming soon » ni « soon »** sur le site (pas dans l'ADN de la marque). Utiliser « Available… » ou équivalent.
+- **Aucun serveur payant.** Seuls coûts acceptés : frais SumUp, étiquettes d'envoi, nom de domaine.
+- Site public : **parfait sur mobile**. Admin : **pensé pour l'ordinateur (Mac)** d'abord.
+- Admin : **une seule personne**, protégée par mot de passe.
+- Elle préfère le **visuel** au textuel (le vieil éditeur de menus en texte lui a donné « une migraine »).
+- **Sécurité** : ne jamais lui demander de coller une clé, un mot de passe ou un jeton dans la conversation. Les secrets se saisissent dans le tableau de bord Cloudflare (type « Secret ») ou via l'outil `request_credential`. Ne jamais afficher la valeur d'un secret. Filtrer la sortie du déploiement : `npx wrangler deploy 2>&1 | grep -E "Deployed|✘"`.
+- Les sauvegardes contiennent des données clients : jamais servies publiquement (`/media/backups/` est bloqué).
+- Ne rien supprimer ou écraser sans vérifier d'abord.
+
+## Où sont les choses
+- **Code** : https://github.com/Enzo445-tech/loco-shop — branche de travail **`etape-1-site-public`** (pas encore fusionnée dans `main`).
+- **Site de test en ligne** : https://loco-shop.lococlothings.workers.dev
+- **Admin** : https://loco-shop.lococlothings.workers.dev/admin
+- **Éditeur visuel** : https://loco-shop.lococlothings.workers.dev/admin/editor (bouton noir « Modifier le site » dans l'admin)
+- Hébergement : **Cloudflare Workers** (offre gratuite), compte « lococlothings ».
+  - Base de données D1 `loco-shop` (id 92d4aa34-db88-44fa-961d-837fc99fc3cb)
+  - Stockage d'images R2 `loco-shop-media`, servi sur `/media/*`
+  - Tâche de nuit (cron `17 2 * * *`) : sauvegarde automatique (30 gardées)
+
+## Technique (pour Claude)
+- Hono 4.13.18 (`hono/html`), wrangler 4.162.0. Pas de framework front : JS vanilla dans `public/js/`, CSS dans `public/css/`, intégrés au worker via `src/static.js` (penser à y déclarer tout nouveau fichier et à **incrémenter le `?v=`** des liens quand on modifie un CSS/JS).
+- Commandes (dans l'environnement cloud, préfixer par `CLOUDFLARE_API_TOKEN=proxy-injected WRANGLER_SEND_METRICS=false CI=1`) :
+  - local : `npx wrangler dev --port 8787` (fichier `.dev.vars` non versionné : `ADMIN_PASSWORD`, `SESSION_SECRET`, clé SumUp factice… à recréer avec des valeurs de test si absent)
+  - première installation locale : `npm install && npm run setup:local`
+  - migrations : `npx wrangler d1 migrations apply DB --local` puis `--remote`
+  - déploiement : `npx wrangler deploy 2>&1 | grep -E "Deployed|✘"` (la prod met parfois quelques secondes à se mettre à jour)
+  - polices / images de départ vers R2 : `node seed/upload-media.mjs --local` ou `--remote`
+- Tests : Playwright est préinstallé (`require('playwright')`). Mettre scripts et captures dans le dossier scratchpad, pas dans le dépôt.
+- Fichiers clés :
+  - `src/index.js` — routes du site public, middleware d'aperçu (`?_preview=1` + admin connecté = brouillon visible)
+  - `src/views/layout.js`, `src/views/pages.js` — gabarits du site (zones cliquables `data-section`)
+  - `src/theme.js` — couleurs, polices (`FONTS`), sections de l'accueil (`SECTION_TYPES`, `cleanSections`, `getHomeSections`)
+  - `src/menus.js` — menus en-tête / pied de page
+  - `src/admin/index.js` — admin (tableau de bord, commandes, remboursements par article, messages) ; `auth.js` connexion
+  - `src/admin/editor.js` + `public/js/editor.js` + `public/js/editor-frame.js` — **éditeur visuel** (brouillon dans le réglage `draft`, « Publier » le copie dans les réglages)
+  - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
+  - `src/admin/shop.js` — livraison, pages, codes promo, sauvegardes (+ anciennes pages Apparence/Diaporama, plus dans le menu)
+  - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
+  - `migrations/0001…0007` — toutes appliquées en local et en ligne
+- Mode test SumUp actif (`payment_test_mode = 1`) : les paiements passent par le compte sandbox.
+
+## Déjà fait
+1. Site public complet (accueil, catégories, fiches produit, panier, paiement SumUp, pages, contact), parfait sur mobile.
+2. Admin : tableau de bord, commandes (statuts, expédition + suivi La Poste, notes, export CSV), **remboursement article par article**, messages.
+3. Produits : éditeur, photos glisser-déposer, variantes, **programmation de mise en ligne / ouverture des ventes avec compte à rebours** (« Available in… »).
+4. Codes promo, livraison et stock, pages, sauvegardes automatiques.
+5. **Éditeur visuel** (dernière étape, validée : « pour une première version, c'est incroyable ») : aperçu cliquable ordinateur/téléphone, bandeau, en-tête et menus, sections de l'accueil, pied de page, couleurs et polices, texte des pages, référencement Google, brouillon puis Publier.
+
+## Feuille de route (la suite, dans l'ordre)
+**A. « Mini Shopify » — déjà validé par elle, à faire :**
+1. **Clients** : liste tirée des commandes, recherche, fiche client (commandes, total dépensé).
+2. **Prix barré** (`compare_at_price` affiché barré sur le site), **dupliquer un produit**, **stock rapide** (tableau de toutes les variantes, modifiable d'un coup).
+3. **Statistiques** : visites (compteur sans cookie), ventes par mois / produit / pays, taux de conversion.
+4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.
+5. Retours éventuels sur l'éditeur visuel après ses essais.
+
+**B. Étape 4 — e-mails :**
+- Connexion à son appli **Postmark** (PWA : https://github.com/Enzo445-tech/postmark — il faudra un accès en écriture).
+- E-mails clients via **Brevo** (confirmation, expédition…), e-mail à la propriétaire à chaque commande, alerte stock bas.
+
+**C. Étape 5 — mise en ligne réelle :**
+1. Clé SumUp **live** (saisie par elle en Secret dans Cloudflare)
+2. Vider `sumup_merchant_code` de test
+3. `payment_test_mode` à 0
+4. Supprimer les commandes de test LOCO-1001… et remettre la numérotation à zéro
+5. Bascule DNS de lococlothings.com vers le worker
+6. Fusionner `etape-1-site-public` dans `main`
+
+**En attente :** réponse du support SumUp pour Apple Pay / Google Pay.
+
+## À savoir
+- Le logo actuel est blanc : sur un fond clair (ambiances Blanc/Crème), il faudra une version noire.
+- Les anciennes pages admin Apparence, Menus et Diaporama existent encore (routes) mais ne sont plus dans le menu : l'éditeur visuel les remplace.
