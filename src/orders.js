@@ -1,6 +1,10 @@
 // Création et suivi des commandes
 import { getCartLines } from './db.js';
 import { createCheckout, getCheckout, isConfigured, isTestMode } from './sumup.js';
+import { priceCart, PromoError } from './promos.js';
+import { shippingFor } from './orders-shipping.js';
+
+export { shippingFor };
 
 export const COUNTRIES = {
   AT: 'Austria', BE: 'Belgium', BG: 'Bulgaria', HR: 'Croatia', CY: 'Cyprus', CZ: 'Czech Republic', DK: 'Denmark',
@@ -11,13 +15,6 @@ export const COUNTRIES = {
 
 export function shippingCountries(settings) {
   return String(settings.shipping_countries || 'FR').split(',').map((c) => c.trim()).filter((c) => COUNTRIES[c]);
-}
-
-export function shippingFor(settings, subtotalCents) {
-  const price = parseInt(settings.shipping_price_cents || '0', 10) || 0;
-  const threshold = parseInt(settings.free_shipping_threshold_cents || '', 10);
-  if (Number.isFinite(threshold) && threshold > 0 && subtotalCents >= threshold) return 0;
-  return price;
 }
 
 const randomToken = () => {
@@ -68,18 +65,22 @@ export async function startCheckout(env, settings, origin, body) {
     orderLines.push({ ...l, quantity: i.q });
   }
   const subtotal = orderLines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
-  const shipping = shippingFor(settings, subtotal);
-  const total = subtotal + shipping;
+  let price;
+  try { price = await priceCart(env.DB, settings, subtotal, body?.promo); } catch (e) {
+    if (e instanceof PromoError) throw new CheckoutError(e.message);
+    throw e;
+  }
+  const { shipping, total, discount } = price;
   const weight = orderLines.reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0);
   const token = randomToken();
   const test = isTestMode(settings) ? 1 : 0;
 
   const ins = await env.DB.prepare(
     `INSERT INTO orders (token, email, first_name, last_name, phone, address1, address2, postal_code, city, country,
-       subtotal_cents, shipping_cents, total_cents, weight_g, test_mode)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       subtotal_cents, shipping_cents, discount_cents, promo_code, total_cents, weight_g, test_mode)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(token, customer.email, customer.first_name, customer.last_name, customer.phone, customer.address1, customer.address2,
-    customer.postal_code, customer.city, customer.country, subtotal, shipping, total, weight, test).run();
+    customer.postal_code, customer.city, customer.country, subtotal, shipping, discount, price.code, total, weight, test).run();
   const orderId = ins.meta.last_row_id;
   const number = `LOCO-${1000 + orderId}`;
   await env.DB.batch([
@@ -116,6 +117,7 @@ export async function verifyOrderPayment(env, order) {
      WHERE id = ? AND status = 'pending'`,
   ).bind(tx.id || null, tx.transaction_code || null, order.id).run();
   if (upd.meta.changes === 1) {
+    if (order.promo_code) await env.DB.prepare('UPDATE promo_codes SET uses = uses + 1 WHERE code = ?').bind(order.promo_code).run();
     // Seule la première validation retire le stock
     const { results: items } = await env.DB.prepare('SELECT variant_id, quantity FROM order_items WHERE order_id = ?').bind(order.id).all();
     const res = await env.DB.batch(items.filter((i) => i.variant_id).map((i) =>

@@ -6,6 +6,7 @@ import {
 } from './views.js';
 import { COUNTRIES } from '../orders.js';
 import { productRoutes } from './products.js';
+import { shopRoutes } from './shop.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 
@@ -59,6 +60,12 @@ const FLASH = {
   product_deleted: 'Produit supprimé.',
   cat: 'Catégories mises à jour.',
   cat_deleted: 'Catégorie supprimée.',
+  settings: 'Modifications enregistrées.',
+  slide_new: 'Diapositive ajoutée (masquée tant que tu ne coches pas « Affichée »).',
+  deleted_item: 'Supprimé.',
+  page: 'Page enregistrée.',
+  promo: 'Code promo créé.',
+  backup: 'Sauvegarde créée.',
 };
 
 async function page(c, { title, active, body, status = 200 }) {
@@ -303,7 +310,7 @@ admin.post('/messages/:id{[0-9]+}/:action{read|unread|delete}', async (c) => {
 
 // ---------- Bientôt ----------
 productRoutes(admin, page);
-admin.get('/shop', (c) => page(c, { title: 'Boutique', active: 'shop', body: placeholderView('Boutique', 'Bandeau, diaporama, logo, pages, liens Instagram / TikTok, codes promo et livraison : partie 3.') }));
+shopRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

@@ -327,3 +327,13 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cd-time small { font: 400 11px var(--sans); text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-top: 4px; }
 .cd-date { margin: 12px 0 0; font-size: 13px; opacity: .75; }
 @media (max-width: 380px) { .cd-time { gap: 4px; } .cd-time span { min-width: 50px; } .cd-time b { font-size: 26px; } }
+
+/* Code promo */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.promo { display: flex; gap: 8px; margin-top: 16px; }
+.promo input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; background: #000; border: 1px solid var(--field); border-radius: 0; font-size: 16px; text-transform: uppercase; }
+.promo input:focus { border-color: #fff; outline: none; }
+.promo .btn { width: auto; height: 46px; padding: 0 18px; margin: 0; }
+.promo-msg { margin: 8px 0 0; font-size: 14px; }
+.promo-msg.err { color: #ff6b6b; }
+.promo[aria-disabled=true] { opacity: .5; pointer-events: none; }

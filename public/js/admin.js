@@ -67,6 +67,84 @@ document.querySelectorAll('form[data-autosubmit]').forEach((f) => {
   f.querySelector('input[type=search]')?.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => f.submit(), 600); });
 });
 
+// Réduction de la photo dans le navigateur (1600 px max, WebP) avant l'envoi
+async function shrink(file, max = 1600) {
+  if (file.type === 'image/gif') return file;
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(img.naturalWidth * scale); cv.height = Math.round(img.naturalHeight * scale);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  URL.revokeObjectURL(img.src);
+  let blob = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.86));
+  if (!blob || blob.type !== 'image/webp') blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.88));
+  return blob;
+}
+
+// ---------- Éditeur de texte (descriptions, pages) ----------
+try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* ancien navigateur */ }
+document.querySelectorAll('.rte').forEach((box) => {
+  const body = box.querySelector('[data-rte]');
+  box.querySelectorAll('.rte-bar [data-cmd]').forEach((b) => b.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const cmd = b.dataset.cmd;
+    if (cmd === 'createLink') {
+      const url = prompt('Adresse du lien (https://… ou /page/…)');
+      if (url) document.execCommand('createLink', false, url);
+    } else document.execCommand(cmd, false, b.dataset.val ? `<${b.dataset.val}>` : null);
+    body.dispatchEvent(new Event('input', { bubbles: true }));
+  }));
+  // Coller sans la mise en forme d'origine (Word, sites…)
+  body.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+});
+// Au moment d'enregistrer, le texte mis en forme est recopié dans le formulaire
+document.addEventListener('submit', (e) => {
+  e.target.querySelectorAll?.('[data-rte]').forEach((el) => {
+    const input = e.target.querySelector(`input[name="${el.dataset.rte}"]`);
+    if (input) input.value = el.innerHTML;
+  });
+}, true);
+
+// ---------- Choix d'une image (logo, icône, diaporama) ----------
+document.querySelectorAll('[data-imgpick]').forEach((box) => {
+  const input = box.querySelector('input[type=hidden]');
+  const preview = box.querySelector('[data-preview]');
+  const clear = box.querySelector('[data-imgpick-clear]');
+  box.querySelector('input[type=file]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    preview.classList.add('loading');
+    try {
+      const blob = await shrink(file, Number(box.dataset.max) || 1600);
+      const res = await fetch(`/admin/upload?dir=${box.dataset.dir}`, { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Envoi impossible');
+      input.value = data.key;
+      preview.innerHTML = `<img src="${data.url}" alt="">`;
+      clear.hidden = false;
+    } catch (err) { alert(`L'image n'a pas pu être envoyée : ${err.message || err}`); }
+    preview.classList.remove('loading');
+  });
+  clear.addEventListener('click', () => { input.value = ''; preview.innerHTML = '<span>Aucune image</span>'; clear.hidden = true; });
+});
+
+// ---------- Divers ----------
+document.addEventListener('click', (e) => {
+  const all = e.target.closest('[data-check-all], [data-check-none]');
+  if (!all) return;
+  const on = all.hasAttribute('data-check-all');
+  document.getElementById(all.dataset.checkAll || all.dataset.checkNone).querySelectorAll('input[type=checkbox]').forEach((c) => { c.checked = on; });
+});
+document.querySelectorAll('[data-promo-type]').forEach((sel) => {
+  const box = sel.form.querySelector('[data-promo-value]');
+  const sync = () => {
+    box.hidden = sel.value === 'shipping';
+    box.querySelector('span').textContent = sel.value === 'percent' ? 'Pourcentage (ex. 10 pour −10 %)' : 'Montant en € (ex. 5,00)';
+  };
+  sel.addEventListener('change', sync); sync();
+});
+
 // ---------- Fiche produit ----------
 const pform = document.querySelector('form[data-product-form]');
 if (pform) {
@@ -75,23 +153,7 @@ if (pform) {
   pform.addEventListener('input', () => { dirty = true; });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-  // Texte mis en forme
   const rte = pform.querySelector('[data-rte]');
-  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* ancien navigateur */ }
-  pform.querySelectorAll('.rte-bar [data-cmd]').forEach((b) => b.addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    const cmd = b.dataset.cmd;
-    if (cmd === 'createLink') {
-      const url = prompt('Adresse du lien (https://…)');
-      if (url) document.execCommand('createLink', false, url);
-    } else document.execCommand(cmd, false, b.dataset.val ? `<${b.dataset.val}>` : null);
-    dirty = true;
-  }));
-  rte.addEventListener('paste', (e) => {
-    // Coller sans la mise en forme d'origine (Word, sites…)
-    e.preventDefault();
-    document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-  });
 
   // Variantes
   const tbody = pform.querySelector('[data-variants]');
@@ -130,19 +192,6 @@ if (pform) {
     e.target.closest('figure').remove(); sync(); dirty = true;
   });
 
-  // Réduction de la photo dans le navigateur (1600 px max, WebP) avant l'envoi
-  async function shrink(file) {
-    if (file.type === 'image/gif') return file;
-    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-    const cv = document.createElement('canvas');
-    cv.width = Math.round(img.naturalWidth * scale); cv.height = Math.round(img.naturalHeight * scale);
-    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    URL.revokeObjectURL(img.src);
-    let blob = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.86));
-    if (!blob || blob.type !== 'image/webp') blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.88));
-    return blob;
-  }
   async function upload(files) {
     for (const file of [...files].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name))) {
       const f = fig(null, null); f.classList.add('loading'); box.insertBefore(f, drop);

@@ -59,9 +59,9 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=4">
+<link rel="stylesheet" href="/css/site.css?v=5">
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=5" defer></script>
+<script src="/js/site.js?v=6" defer></script>
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
@@ -123,7 +123,7 @@ ${banner ? html`<div class="banner"><p>${s.banner_text}${s.banner_link ? html` <
       <div><h2>Customer Care</h2>
         <a href="/contact">Contact</a>
         <a href="/page/faq">FAQ</a>
-        <a href="/page/holiday-season-2026">Holiday Returns</a></div>
+        ${s.holiday_link_visible === '0' ? '' : html`<a href="/page/holiday-season-2026">Holiday Returns</a>`}</div>
       <div><h2>Transparency</h2>
         <a href="/page/ai-disclosure">AI Disclosure</a></div>
     </div>

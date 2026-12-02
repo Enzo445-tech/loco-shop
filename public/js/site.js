@@ -245,9 +245,38 @@
     const ship = parseInt(root.dataset.ship || '0', 10) || 0;
     const free = parseInt(root.dataset.free || '', 10);
     const shipping = Number.isFinite(free) && free > 0 && subtotal >= free ? 0 : ship;
-    $('[data-sum-subtotal]', root).textContent = money(subtotal);
-    $('[data-sum-shipping]', root).textContent = shipping ? money(shipping) : 'Free';
-    $('[data-sum-total]', root).textContent = money(subtotal + shipping);
+    const showTotals = (t) => {
+      $('[data-sum-subtotal]', root).textContent = money(t.subtotal);
+      $('[data-sum-discount-row]', root).hidden = !t.code;
+      if (t.code) {
+        $('[data-sum-code]', root).textContent = `(${t.code})`;
+        $('[data-sum-discount]', root).textContent = t.discount ? `−${money(t.discount)}` : 'Free shipping';
+      }
+      $('[data-sum-shipping]', root).textContent = t.shipping ? money(t.shipping) : 'Free';
+      $('[data-sum-total]', root).textContent = money(t.total);
+    };
+    showTotals({ subtotal, discount: 0, shipping, total: subtotal + shipping, code: null });
+
+    // Code promo
+    let promo = '';
+    try { promo = sessionStorage.getItem('loco_promo') || ''; } catch { /* ignoré */ }
+    const promoForm = $('[data-promo]', root);
+    const promoMsg = $('[data-promo-msg]', root);
+    const applyPromo = async (code, quiet) => {
+      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code }) });
+      const t = await r.json();
+      showTotals(t);
+      promo = t.code || '';
+      try { if (promo) sessionStorage.setItem('loco_promo', promo); else sessionStorage.removeItem('loco_promo'); } catch { /* ignoré */ }
+      if (!quiet || t.error) {
+        promoMsg.hidden = !code;
+        promoMsg.textContent = t.error || `Code ${t.code} applied.`;
+        promoMsg.classList.toggle('err', Boolean(t.error));
+      }
+      promoForm.elements.code.value = promo;
+    };
+    promoForm.addEventListener('submit', (e) => { e.preventDefault(); applyPromo(promoForm.elements.code.value.trim(), false); });
+    if (promo) applyPromo(promo, true);
 
     const form = $('[data-co-form]', root);
     const err = $('[data-co-error]', root);
@@ -275,13 +304,14 @@
         const r = await fetch('/api/checkout', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked }),
+          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo }),
         });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || 'Something went wrong.');
         current = data;
         form.hidden = true;
         pay.hidden = false;
+        promoForm.setAttribute('aria-disabled', 'true');
         $('[data-co-ship-to]', root).textContent = `${customer.first_name} ${customer.last_name}, ${customer.address1}, ${customer.postal_code} ${customer.city} · ${customer.email}`;
         mountCard(data);
         pay.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -300,6 +330,7 @@
       pay.hidden = true;
       payErr.hidden = true;
       form.hidden = false;
+      promoForm.removeAttribute('aria-disabled');
     });
 
     function mountCard(data) {
@@ -337,7 +368,7 @@
         await new Promise((res) => setTimeout(res, 1500));
       }
       writeCart([]);
-      try { sessionStorage.removeItem(SAVE); } catch { /* ignoré */ }
+      try { sessionStorage.removeItem(SAVE); sessionStorage.removeItem('loco_promo'); } catch { /* ignoré */ }
       location.href = `/order/${encodeURIComponent(token)}`;
     }
   }

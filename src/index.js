@@ -3,8 +3,10 @@ import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, ge
 import { layout } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
+import { createBackup } from './backup.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
+import { priceCart, PromoError } from './promos.js';
 import {
   cartView, categoryView, checkoutView, contactView, orderView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
@@ -29,6 +31,8 @@ const sortParam = (c) => (SORTS[c.req.query('sort')] ? c.req.query('sort') : 'na
 // ---------- Images (stockage R2) ----------
 app.get('/media/*', async (c) => {
   const key = decodeURIComponent(c.req.path.slice('/media/'.length));
+  // Les sauvegardes (données clients) ne sont jamais servies publiquement
+  if (key.startsWith('backups/') || key.includes('..')) return c.notFound();
   const obj = await c.env.MEDIA.get(key);
   if (!obj) return c.notFound();
   const headers = new Headers();
@@ -151,6 +155,23 @@ app.post('/api/cart', async (c) => {
   return c.json({ lines });
 });
 
+// Total du panier (avec code promo éventuel), calculé côté serveur
+app.post('/api/quote', async (c) => {
+  let body = {};
+  try { body = await c.req.json(); } catch { /* vide */ }
+  const items = Array.isArray(body.items) ? body.items.slice(0, 50) : [];
+  const lines = await getCartLines(c.env.DB, items);
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  const subtotal = items.reduce((s, i) => s + (byId.get(Number(i.v))?.price_cents || 0) * Math.max(0, Math.min(99, Math.floor(Number(i.q)) || 0)), 0);
+  const settings = await getSettings(c.env.DB);
+  try {
+    return c.json(await priceCart(c.env.DB, settings, subtotal, body.promo));
+  } catch (e) {
+    if (!(e instanceof PromoError)) throw e;
+    return c.json({ ...(await priceCart(c.env.DB, settings, subtotal, '')), error: e.message });
+  }
+});
+
 // ---------- API paiement ----------
 app.post('/api/checkout', async (c) => {
   let body;
@@ -224,4 +245,10 @@ app.onError((err, c) => {
   return c.text('Something went wrong. Please try again.', 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Tâche de nuit : sauvegarde automatique
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(createBackup(env, 'auto').catch((e) => console.error('backup', e)));
+  },
+};
