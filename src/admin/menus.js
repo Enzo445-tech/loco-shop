@@ -42,7 +42,7 @@ export function menuRoutes(admin, page) {
       db.prepare('SELECT name, slug FROM products ORDER BY name').all(),
     ]);
     const destinations = [
-      { group: 'Pages principales', items: [['Accueil', '/'], ['Tous les produits', '/products'], ['Contact', '/contact'], ['Recherche', '/search']] },
+      { group: 'Pages principales', items: [['Accueil', '/'], ['Tous les produits', '/products'], ['Contact', '/contact'], ['Retours', '/returns'], ['Recherche', '/search']] },
       { group: 'Catégories', items: cats.results.map((x) => [x.name, `/category/${x.slug}`]) },
       { group: 'Pages', items: pages.results.map((x) => [x.title, x.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${x.slug}`]) },
       { group: 'Produits', items: products.results.map((x) => [x.name, `/product/${x.slug}`]) },

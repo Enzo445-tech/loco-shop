@@ -16,6 +16,7 @@ export const DEFAULT_FOOTER = [
   { title: 'Customer Care', links: [
     { label: 'Contact', href: '/contact' },
     { label: 'FAQ', href: '/page/faq' },
+    { label: 'Returns', href: '/returns' },
     { label: 'Holiday Returns', href: '/page/holiday-season-2026' },
   ] },
   { title: 'Transparency', links: [{ label: 'AI Disclosure', href: '/page/ai-disclosure' }] },

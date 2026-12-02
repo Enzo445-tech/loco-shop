@@ -247,9 +247,6 @@
       const img = l.image_key ? `<img src="/media/${l.image_key.split('/').map(encodeURIComponent).join('/')}" alt="" width="64" height="64">` : '<span></span>';
       return `<li>${img}<div><p class="n">${esc(l.name)}</p>${opts ? `<p class="o">${esc(opts)}</p>` : ''}<p class="o">Qty ${i.q}</p></div><span>${money(l.price_cents * i.q)}</span></li>`;
     }).join('');
-    const ship = parseInt(root.dataset.ship || '0', 10) || 0;
-    const free = parseInt(root.dataset.free || '', 10);
-    const shipping = Number.isFinite(free) && free > 0 && subtotal >= free ? 0 : ship;
     const showTotals = (t) => {
       $('[data-sum-subtotal]', root).textContent = money(t.subtotal);
       $('[data-sum-discount-row]', root).hidden = !t.code;
@@ -258,9 +255,14 @@
         $('[data-sum-discount]', root).textContent = t.discount ? `−${money(t.discount)}` : 'Free shipping';
       }
       $('[data-sum-shipping]', root).textContent = t.shipping ? money(t.shipping) : 'Free';
+      const note = $('[data-sum-delivery]', root);
+      if (note) {
+        const d = t.delivery;
+        note.hidden = !d;
+        if (d) note.textContent = `Delivery: ${d.days}.${d.customs ? ' Import duties and taxes may apply on delivery.' : ''}`;
+      }
       $('[data-sum-total]', root).textContent = money(t.total);
     };
-    showTotals({ subtotal, discount: 0, shipping, total: subtotal + shipping, code: null });
 
     // Code promo
     let promo = '';
@@ -268,7 +270,7 @@
     const promoForm = $('[data-promo]', root);
     const promoMsg = $('[data-promo-msg]', root);
     const applyPromo = async (code, quiet) => {
-      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code }) });
+      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code, country: $('[data-co-form]', root)?.elements.country?.value || '' }) });
       const t = await r.json();
       showTotals(t);
       promo = t.code || '';
@@ -281,7 +283,6 @@
       promoForm.elements.code.value = promo;
     };
     promoForm.addEventListener('submit', (e) => { e.preventDefault(); applyPromo(promoForm.elements.code.value.trim(), false); });
-    if (promo) applyPromo(promo, true);
 
     const form = $('[data-co-form]', root);
     const err = $('[data-co-error]', root);
@@ -294,6 +295,9 @@
     // garder les coordonnées si la page est rechargée
     const SAVE = 'loco_checkout';
     try { const saved = JSON.parse(sessionStorage.getItem(SAVE) || '{}'); for (const [k, v] of Object.entries(saved)) if (form.elements[k] && k !== 'terms') form.elements[k].value = v; } catch { /* ignoré */ }
+    // Frais de port selon le pays choisi
+    applyPromo(promo, true);
+    form.elements.country?.addEventListener('change', () => applyPromo(promo, true));
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

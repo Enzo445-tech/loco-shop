@@ -8,6 +8,7 @@ const files = [
   ['products/necklace-1.webp', 'seed/media/necklace-1.webp'],
   ['products/necklace-2.webp', 'seed/media/necklace-2.webp'],
   ['products/necklace-3.webp', 'seed/media/necklace-3.webp'],
+  ...readdirSync('seed/media/flags').filter((f) => f.endsWith('.svg')).map((f) => [`flags/${f}`, `seed/media/flags/${f}`]),
   ...readdirSync('seed/media/fonts').filter((f) => f.endsWith('.woff2')).map((f) => [`fonts/${f}`, `seed/media/fonts/${f}`]),
 ];
 for (const [key, file] of files) {

@@ -31,7 +31,7 @@ export const breadcrumb = (items) => html`
         : html`<span aria-current="page">${it.label}</span>`)}
   </nav>`;
 
-export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [] }) {
+export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [], bare = false }) {
   const s = c.get('settings');
   const cats = c.get('categories');
   const url = new URL(c.req.url);
@@ -64,15 +64,16 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=7">
+<link rel="stylesheet" href="/css/site.css?v=11">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=8" defer></script>
-${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=3" defer></script>` : ''}
+<script src="/js/site.js?v=9" defer></script>
+${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
-${banner ? html`<div class="banner" data-section="banner"><p>${s.banner_text}${s.banner_link ? html` <a href="${s.banner_link}">${s.banner_link_text || 'Learn more'} →</a>` : ''}</p></div>` : ''}
+${c.get('closedNotice') ? html`<div class="closed-notice">Your shop is closed. Only you can see it, because you are logged in as admin.</div>` : ''}
+${bare ? '' : html`${banner ? html`<div class="banner" data-section="banner"><p>${s.banner_text}${s.banner_link ? html` <a href="${s.banner_link}">${s.banner_link_text || 'Learn more'} →</a>` : ''}</p></div>` : ''}
 <header class="hdr" id="hdr" data-section="header">
   <div class="container hdr-in">
     <button class="icon-btn burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav" data-menu-toggle>
@@ -118,9 +119,10 @@ ${banner ? html`<div class="banner" data-section="banner"><p>${s.banner_text}${s
   </div>
 </div>
 
+`}
 <main id="main">${body}</main>
 
-<footer class="ftr" data-section="footer">
+${bare ? '' : html`<footer class="ftr" data-section="footer">
   <div class="ftr-top">
     <div class="ftr-cols">
       ${footer.map((col) => html`<div>${col.title ? html`<h2>${col.title}</h2>` : ''}
@@ -133,6 +135,7 @@ ${banner ? html`<div class="banner" data-section="banner"><p>${s.banner_text}${s
   </div>
   <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>${s.footer_copyright || 'LOCO Clothings'}</strong></div></div>
 </footer>
+`}
 </body>
 </html>`;
 }

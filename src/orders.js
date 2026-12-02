@@ -2,20 +2,9 @@
 import { getCartLines } from './db.js';
 import { createCheckout, getCheckout, isConfigured, isTestMode } from './sumup.js';
 import { priceCart, PromoError } from './promos.js';
-import { shippingFor } from './orders-shipping.js';
+import { COUNTRIES, shippingCountries, shippingFor } from './shipping.js';
 
-export { shippingFor };
-
-export const COUNTRIES = {
-  AT: 'Austria', BE: 'Belgium', BG: 'Bulgaria', HR: 'Croatia', CY: 'Cyprus', CZ: 'Czech Republic', DK: 'Denmark',
-  EE: 'Estonia', FI: 'Finland', FR: 'France', DE: 'Germany', GR: 'Greece', HU: 'Hungary', IE: 'Ireland', IT: 'Italy',
-  LV: 'Latvia', LT: 'Lithuania', LU: 'Luxembourg', MT: 'Malta', NL: 'Netherlands', PL: 'Poland', PT: 'Portugal',
-  RO: 'Romania', SK: 'Slovakia', SI: 'Slovenia', ES: 'Spain', SE: 'Sweden',
-};
-
-export function shippingCountries(settings) {
-  return String(settings.shipping_countries || 'FR').split(',').map((c) => c.trim()).filter((c) => COUNTRIES[c]);
-}
+export { COUNTRIES, shippingCountries, shippingFor };
 
 const randomToken = () => {
   const b = new Uint8Array(18);
@@ -66,7 +55,7 @@ export async function startCheckout(env, settings, origin, body) {
   }
   const subtotal = orderLines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
   let price;
-  try { price = await priceCart(env.DB, settings, subtotal, body?.promo); } catch (e) {
+  try { price = await priceCart(env.DB, settings, subtotal, body?.promo, customer.country); } catch (e) {
     if (e instanceof PromoError) throw new CheckoutError(e.message);
     throw e;
   }

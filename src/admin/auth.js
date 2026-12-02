@@ -19,6 +19,16 @@ async function safeEqual(a, b) {
 
 const sessionSecret = (env) => `session:${env.ADMIN_PASSWORD}`;
 
+// Jeton signé pour un usage précis (ex. « returns ») : valable jusqu'à exp (ms)
+export async function signToken(env, purpose, data, exp) {
+  return `${data}.${exp}.${await hmac(`${purpose}:${env.ADMIN_PASSWORD}`, `${data}.${exp}`)}`;
+}
+export async function readToken(env, purpose, token) {
+  const [data, exp, sig] = String(token || '').split('.');
+  if (!data || !exp || !sig || !hasPassword(env) || Number(exp) < Date.now()) return null;
+  return (await safeEqual(sig, await hmac(`${purpose}:${env.ADMIN_PASSWORD}`, `${data}.${exp}`))) ? data : null;
+}
+
 export const hasPassword = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 8;
 
 export async function isLoggedIn(c) {

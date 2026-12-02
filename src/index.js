@@ -3,6 +3,9 @@ import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, ge
 import { layout } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
+import { deliveryInfo } from './shipping.js';
+import { get404, getClosed, isClosed } from './special.js';
+import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadReturnFile } from './returns.js';
 import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
@@ -10,7 +13,7 @@ import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startChec
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { priceCart, PromoError } from './promos.js';
 import {
-  cartView, categoryView, checkoutView, contactView, orderView, homeView, notFoundView,
+  cartView, categoryView, checkoutView, closedView, contactView, orderView, returnsView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
 } from './views/pages.js';
 
@@ -33,6 +36,19 @@ app.use('*', async (c, next) => {
   }
   c.set('settings', settings);
   c.set('categories', categories);
+  // Aperçu de la page « boutique fermée » dans l'éditeur
+  if (p === '/__closed' && c.get('preview')) {
+    return c.html(layout(c, { title: getClosed(settings).title, bare: true, bodyClass: 'is-closed', body: closedView(getClosed(settings), settings) }));
+  }
+  // Boutique fermée : les visiteurs voient la page de fermeture (l'admin connectée voit le site normal)
+  // Les pages de suivi de commande restent accessibles (paiements en cours, clients existants)
+  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && p !== '/returns' && p !== '/robots.txt') {
+    if (await isLoggedIn(c)) c.set('closedNotice', true);
+    else {
+      c.header('cache-control', 'no-store');
+      return c.html(layout(c, { title: getClosed(settings).title, bare: true, bodyClass: 'is-closed', body: closedView(getClosed(settings), settings) }), 503);
+    }
+  }
   await next();
 });
 
@@ -42,7 +58,8 @@ const sortParam = (c) => (SORTS[c.req.query('sort')] ? c.req.query('sort') : 'na
 app.get('/media/*', async (c) => {
   const key = decodeURIComponent(c.req.path.slice('/media/'.length));
   // Les sauvegardes (données clients) ne sont jamais servies publiquement
-  if (key.startsWith('backups/') || key.includes('..')) return c.notFound();
+  // Les sauvegardes et les fichiers des demandes de retour (données clients) ne sont jamais servis publiquement
+  if (key.startsWith('backups/') || key.startsWith('returns/') || key.includes('..')) return c.notFound();
   const obj = await c.env.MEDIA.get(key);
   if (!obj) return c.notFound();
   const headers = new Headers();
@@ -50,6 +67,8 @@ app.get('/media/*', async (c) => {
   if (!headers.get('content-type')) headers.set('content-type', guessType(key));
   headers.set('cache-control', 'public, max-age=31536000, immutable');
   headers.set('etag', obj.httpEtag);
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   return new Response(obj.body, { headers });
 });
 
@@ -129,7 +148,7 @@ app.get('/cookie-policy', textPage('cookie-policy'));
 app.get('/cart', (c) => c.html(layout(c, { title: 'Shopping Cart', body: cartView() })));
 app.get('/checkout', (c) => {
   const settings = c.get('settings');
-  const countries = shippingCountries(settings).map((code) => [code, COUNTRIES[code]]).sort((a, b) => a[1].localeCompare(b[1]));
+  const countries = shippingCountries(settings).map((code) => [code, COUNTRIES[code]]).sort((a, b) => (a[0] === 'FR' ? -1 : b[0] === 'FR' ? 1 : a[1].localeCompare(b[1])));
   return c.html(layout(c, {
     title: 'Checkout',
     bodyClass: 'is-checkout',
@@ -170,6 +189,24 @@ app.post('/contact', async (c) => {
   return c.redirect('/contact?sent=1', 303);
 });
 
+// ---------- Retours ----------
+app.get('/returns', (c) => c.html(layout(c, {
+  title: 'Returns', description: 'Request a return or an exchange for your LOCO Clothings order.',
+  body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS }), scripts: ['/js/returns.js?v=1'],
+})));
+const returnsApi = (fn) => async (c) => {
+  try { return c.json(await fn(c)); } catch (e) {
+    if (e instanceof ReturnError) return c.json({ error: e.message }, 400);
+    console.error('returns', e);
+    return c.json({ error: 'Something went wrong. Please try again in a moment.' }, 500);
+  }
+};
+const jsonBody = async (c) => { try { return await c.req.json(); } catch { throw new ReturnError('Invalid request.'); } };
+app.post('/api/returns/lookup', returnsApi(async (c) => lookupOrder(c.env, await jsonBody(c))));
+app.post('/api/returns/upload', returnsApi((c) => uploadReturnFile(c.env, c.req.query('token'),
+  c.req.header('content-type'), c.req.header('content-length'), c.req.raw.body)));
+app.post('/api/returns', returnsApi(async (c) => createReturn(c.env, await jsonBody(c))));
+
 // ---------- API panier : prix et stock à jour ----------
 app.post('/api/cart', async (c) => {
   let items = [];
@@ -189,16 +226,21 @@ app.post('/api/quote', async (c) => {
   const subtotal = items.reduce((s, i) => s + (byId.get(Number(i.v))?.price_cents || 0) * Math.max(0, Math.min(99, Math.floor(Number(i.q)) || 0)), 0);
   const settings = await getSettings(c.env.DB);
   try {
-    return c.json(await priceCart(c.env.DB, settings, subtotal, body.promo));
+    const country = String(body.country || '').toUpperCase().slice(0, 2);
+    const info = deliveryInfo(settings, country);
+    return c.json({ ...(await priceCart(c.env.DB, settings, subtotal, body.promo, country)), delivery: info });
   } catch (e) {
     if (!(e instanceof PromoError)) throw e;
-    return c.json({ ...(await priceCart(c.env.DB, settings, subtotal, '')), error: e.message });
+    const country = String(body.country || '').toUpperCase().slice(0, 2);
+    return c.json({ ...(await priceCart(c.env.DB, settings, subtotal, '', country)), delivery: deliveryInfo(settings, country), error: e.message });
   }
 });
 
 // ---------- API paiement ----------
 app.post('/api/checkout', async (c) => {
   let body;
+  const st = await getSettings(c.env.DB);
+  if (isClosed(st)) return c.json({ error: 'The shop is closed at the moment.' }, 503);
   try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid request.' }, 400); }
   try {
     const settings = await getSettings(c.env.DB);
@@ -251,7 +293,7 @@ app.get('/sitemap.xml', async (c) => {
     listProducts(db),
     db.prepare('SELECT slug FROM pages').all().then((r) => r.results),
   ]);
-  const urls = ['/', '/products', '/contact',
+  const urls = ['/', '/products', '/contact', '/returns',
     ...c.get('categories').map((x) => `/category/${x.slug}`),
     ...products.map((p) => `/product/${p.slug}`),
     ...pages.map((p) => (p.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${p.slug}`))];
@@ -261,7 +303,8 @@ app.get('/sitemap.xml', async (c) => {
 
 app.notFound((c) => {
   if (!c.get('settings')) return c.text('Not found', 404);
-  return c.html(layout(c, { title: 'Page not found', body: notFoundView() }), 404);
+  const p404 = get404(c.get('settings'));
+  return c.html(layout(c, { title: p404.title, body: notFoundView(p404) }), 404);
 });
 
 app.onError((err, c) => {

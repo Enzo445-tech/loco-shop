@@ -79,10 +79,11 @@
   const pick = document.querySelector('[data-page-pick]');
   const opt = (label, href) => el('option', { value: href }, label);
   pick.append(
-    el('optgroup', { label: 'Pages principales' }, opt('Accueil', '/'), opt('Tous les produits', '/products'), opt('Contact', '/contact'), opt('Panier', '/cart')),
+    el('optgroup', { label: 'Pages principales' }, opt('Accueil', '/'), opt('Tous les produits', '/products'), opt('Contact', '/contact'), opt('Retours', '/returns'), opt('Panier', '/cart')),
     data.categories.length ? el('optgroup', { label: 'Catégories' }, data.categories.map((c) => opt(c.name, `/category/${c.slug}`))) : null,
     data.products.length ? el('optgroup', { label: 'Produits' }, data.products.map((p) => opt(p.name, `/product/${p.slug}`))) : null,
     el('optgroup', { label: 'Pages' }, data.pages.map((p) => opt(p.title, p.href))),
+    el('optgroup', { label: 'Pages spéciales' }, opt('Page introuvable (404)', '/404'), opt('Boutique fermée', '/__closed')),
   );
   pick.addEventListener('change', () => { frame.src = `${pick.value}?_preview=1`; view = { kind: 'list' }; render(); });
   document.querySelectorAll('[data-device]').forEach((b) => b.addEventListener('click', () => {
@@ -161,8 +162,8 @@
   // Choix d'une destination de lien, avec recherche
   function destName(href) {
     if (!href) return null;
-    const main = { '/': 'Accueil', '/products': 'Tous les produits', '/contact': 'Contact', '/cart': 'Panier', '/search': 'Recherche' };
-    if (main[href]) return [{ '/': 'home', '/products': 'bag', '/contact': 'mail', '/cart': 'cart', '/search': 'search' }[href], main[href]];
+    const main = { '/': 'Accueil', '/products': 'Tous les produits', '/contact': 'Contact', '/returns': 'Retours', '/cart': 'Panier', '/search': 'Recherche' };
+    if (main[href]) return [{ '/': 'home', '/products': 'bag', '/contact': 'mail', '/returns': 'returns', '/cart': 'cart', '/search': 'search' }[href], main[href]];
     let m = href.match(/^\/category\/(.+)$/); if (m) { const c = data.categories.find((x) => x.slug === m[1]); return ['folder', `Catégorie · ${c ? c.name : m[1]}`]; }
     m = href.match(/^\/product\/(.+)$/); if (m) { const p = data.products.find((x) => x.slug === m[1]); return ['products', `Produit · ${p ? p.name : m[1]}`]; }
     const pg = data.pages.find((x) => x.href === href); if (pg) return ['pages', `Page · ${pg.title}`];
@@ -185,7 +186,7 @@
         const fill = (q = '') => {
           const ok = (t) => t.toLowerCase().includes(q.toLowerCase());
           const groups = [
-            ['Pages principales', [['home', 'Accueil', '/'], ['bag', 'Tous les produits', '/products'], ['mail', 'Contact', '/contact']]],
+            ['Pages principales', [['home', 'Accueil', '/'], ['bag', 'Tous les produits', '/products'], ['mail', 'Contact', '/contact'], ['returns', 'Retours', '/returns']]],
             ['Catégories', data.categories.map((c) => ['folder', c.name, `/category/${c.slug}`])],
             ['Produits', data.products.map((p) => ['products', p.name, `/product/${p.slug}`, p.img])],
             ['Pages', data.pages.map((p) => ['pages', p.title, p.href])],
@@ -257,6 +258,12 @@
     highlight(true);
   }
 
+  // Ouvre une page dans l'aperçu puis son panneau de réglages
+  function goTo(href, kind) {
+    if (path !== href) { frame.src = `${href}?_preview=1`; path = href; pick.value = href; }
+    open(kind);
+  }
+
   function listView() {
     const isHome = path === '/';
     const pageSlug = path === '/cookie-policy' ? 'cookie-policy' : (path.match(/^\/page\/([a-z0-9-]+)$/) || [])[1];
@@ -276,7 +283,9 @@
         el('button', { type: 'button', class: 'eadd big', onclick: () => { view = { kind: 'add' }; render(); } }, ic('plus'), 'Ajouter une section'),
       ] : null,
       pageSlug ? [el('p', { class: 'ep-group' }, 'Cette page'), card('pages', 'Contenu de la page', 'Titre et texte', () => open('page', pageSlug))] : null,
-      !isHome && !pageSlug ? el('p', { class: 'ep-note' }, path.startsWith('/product') || path.startsWith('/categ') || path === '/products'
+      path === '/404' ? [el('p', { class: 'ep-group' }, 'Cette page'), card('alert', 'Page introuvable (404)', 'Titre, texte, image et bouton', () => open('notfound'))] : null,
+      path === '/__closed' ? [el('p', { class: 'ep-group' }, 'Cette page'), card('clock', 'Page boutique fermée', state.shop_closed ? 'Boutique fermée en ce moment' : 'Boutique ouverte', () => open('closed'))] : null,
+      !isHome && !pageSlug && path !== '/404' && path !== '/__closed' ? el('p', { class: 'ep-note' }, path.startsWith('/product') || path.startsWith('/categ') || path === '/products'
         ? ['Le contenu de cette page vient de tes produits. ', el('a', { href: '/admin/products', target: '_blank', class: 'ext' }, 'Modifier les produits', ic('external', 'ic-s'))]
         : 'Cette page a un contenu fixe. Le bandeau, l\'en-tête, le pied de page et les couleurs se modifient ici.') : null,
       el('p', { class: 'ep-group' }, 'En bas de toutes les pages'),
@@ -284,6 +293,9 @@
       el('p', { class: 'ep-group' }, 'Style du site'),
       card('look', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
       card('globe', 'Référencement Google', 'Nom du site et description', () => open('seo')),
+      el('p', { class: 'ep-group' }, 'Pages spéciales'),
+      card('alert', 'Page introuvable (404)', 'Quand une adresse n\'existe pas', () => goTo('/404', 'notfound')),
+      card('clock', 'Boutique fermée', state.shop_closed ? 'Fermée en ce moment' : 'Ouverte', () => goTo('/__closed', 'closed'), null, state.shop_closed ? 'warn' : ''),
     ];
   }
 
@@ -452,6 +464,31 @@
       toggle('Titres en MAJUSCULES', () => t.uppercase_titles, (v) => { t.uppercase_titles = v; }))];
   }
 
+  function notFoundPanel() {
+    const p = state.page_404;
+    return [head('Page introuvable (404)', "S'affiche quand un client arrive sur une adresse qui n'existe pas."), el('div', { class: 'ep-body' },
+      image('Image (facultatif)', () => p.image_key, (v) => { p.image_key = v; }, { dir: 'site', max: 1600, wide: true }),
+      text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
+      text('Texte', () => p.text, (v) => { p.text = v; }, { multi: true, max: 1000, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }),
+      text('Texte du bouton', () => p.button_text, (v) => { p.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }),
+      linkPick('Le bouton mène vers', () => p.button_link, (v) => { p.button_link = v; }))];
+  }
+
+  function closedPanel() {
+    const p = state.closed_page;
+    return [head('Boutique fermée', 'Une page unique à la place du site, pour une pause ou les vacances.'), el('div', { class: 'ep-body' },
+      el('div', { class: `ep-switch ${state.shop_closed ? 'on' : ''}` },
+        toggle('Fermer la boutique', () => state.shop_closed, (v) => { state.shop_closed = v; }, { rerender: true }),
+        el('p', { class: 'ef-h' }, state.shop_closed
+          ? 'Après « Publier », tes clients verront uniquement cette page et ne pourront plus commander. Toi, connectée à l\'admin, tu vois toujours le site normal.'
+          : 'La boutique est ouverte. Active ce bouton puis « Publier » pour la fermer.')),
+      image('Image (facultatif)', () => p.image_key, (v) => { p.image_key = v; }, { dir: 'site', max: 1600, wide: true }),
+      text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
+      text('Message', () => p.text, (v) => { p.text = v; }, { multi: true, rows: 5, max: 1500, hint: 'Ex. dates de fermeture, date de retour. Laisse une ligne vide pour un nouveau paragraphe.' }),
+      toggle('Afficher les liens Instagram et TikTok', () => p.show_socials, (v) => { p.show_socials = v; }),
+      el('p', { class: 'ef-h' }, 'Le logo du site s\'affiche en haut de la page. Les liens des réseaux se règlent dans « Pied de page ».'))];
+  }
+
   function seoView() {
     return [head('Référencement Google', 'Ce que Google affiche dans ses résultats.'), el('div', { class: 'ep-body' },
       text('Nom du site', () => state.site_title, (v) => { state.site_title = v; }, { max: 80, hint: 'Affiché dans l\'onglet du navigateur et sur Google.' }),
@@ -491,6 +528,8 @@
     else if (view.kind === 'theme') content = themeView();
     else if (view.kind === 'seo') content = seoView();
     else if (view.kind === 'page') content = pageView(view.id);
+    else if (view.kind === 'notfound') content = notFoundPanel();
+    else if (view.kind === 'closed') content = closedPanel();
     else content = listView();
     panel.replaceChildren(...[content].flat(Infinity).filter(Boolean));
     panel.scrollTop = keep;

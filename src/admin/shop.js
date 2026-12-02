@@ -1,7 +1,7 @@
 // Admin : onglet « Boutique » — apparence, diaporama, pages, codes promo, livraison, sauvegardes
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { COUNTRIES } from '../orders.js';
+import { COUNTRIES, countriesOfZone, shippingRates, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { createBackup, listBackups } from '../backup.js';
 import { eur, icon } from './views.js';
@@ -85,30 +85,40 @@ const lookView = (s) => html`
   </form>`;
 
 // ---------- Livraison et stock ----------
+const flag = (code) => html`<img class="flag" src="/media/flags/${code.toLowerCase()}.svg" alt="" width="20" height="15" loading="lazy">`;
 const shippingView = (s) => {
   const on = new Set(String(s.shipping_countries || '').split(',').map((x) => x.trim()));
-  const list = Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1]));
+  const rates = shippingRates(s);
   return html`
   ${head('shipping', 'Boutique')}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="shipping">
-    <div class="cols">
-      <section class="card">
-        <h2>Frais de livraison</h2>
-        <label class="fld"><span>Prix de la livraison (€) — 0 = toujours gratuite</span><input name="shipping_price" value="${euros(s.shipping_price_cents || 0)}" inputmode="decimal" class="num"></label>
-        <label class="fld"><span>Livraison offerte à partir de (€) — vide = jamais</span><input name="free_threshold" value="${euros(s.free_shipping_threshold_cents)}" inputmode="decimal" class="num" placeholder="ex. 50,00"></label>
-        <p class="hint">Le montant est calculé après la réduction d'un code promo.</p>
-      </section>
-      <section class="card">
-        <h2>Alerte de stock bas</h2>
-        <label class="fld"><span>Prévenir quand il reste … articles ou moins</span><input name="low_stock_threshold" type="number" min="0" max="999" value="${s.low_stock_threshold || 3}" class="num"></label>
-        <p class="hint">Visible sur l'accueil de l'admin et dans la liste des produits.</p>
-      </section>
-    </div>
+    <p class="hint">Chaque zone a son propre tarif. Coche les pays où tu livres : seuls ceux-là sont proposés au client au moment de payer.</p>
+    ${ZONES.map((z) => {
+      const r = rates[z.id];
+      const codes = countriesOfZone(z.id);
+      const n = codes.filter((c) => on.has(c)).length;
+      return html`
+      <section class="card zone" data-zone>
+        <header class="zone-head">
+          <div><h2>${z.name}</h2><p class="hint">${z.hint}</p></div>
+          <span class="badge ${n ? 'b-green' : 'b-grey'}" data-zone-count>${n ? `${n} pays actif${n > 1 ? 's' : ''}` : 'Aucun pays'}</span>
+        </header>
+        <div class="zone-rates">
+          <label class="fld"><span>Prix de la livraison</span><span class="prefix"><em>€</em><input name="price_${z.id}" value="${euros(r.price_cents)}" inputmode="decimal" placeholder="0,00"></span><small class="hint">0 = gratuite</small></label>
+          <label class="fld"><span>Offerte à partir de</span><span class="prefix"><em>€</em><input name="free_${z.id}" value="${euros(r.free_cents)}" inputmode="decimal" placeholder="jamais"></span><small class="hint">Après code promo. Vide = jamais.</small></label>
+          <label class="fld"><span>Délai affiché au client (anglais)</span><input name="days_${z.id}" value="${r.days}" maxlength="60" placeholder="ex. 2–4 business days"></label>
+        </div>
+        <div class="zone-countries">
+          <div class="zone-tools"><span class="ef-l">Pays</span>${codes.length > 2 ? html`<button type="button" class="link" data-zone-all>Tout cocher</button><button type="button" class="link" data-zone-none>Tout décocher</button>` : ''}</div>
+          <div class="countries">${codes.map((code) => html`<label class="check country"><input type="checkbox" name="countries" value="${code}" ${checked(on.has(code))}>${flag(code)}<span>${COUNTRIES[code]}</span></label>`)}</div>
+        </div>
+      </section>`;
+    })}
     <section class="card">
-      <h2>Pays de livraison</h2>
-      <p class="hint"><button type="button" class="link" data-check-all="countries">Tout cocher</button> · <button type="button" class="link" data-check-none="countries">Tout décocher</button></p>
-      <div class="countries" id="countries">${list.map(([code, name]) => html`<label class="check"><input type="checkbox" name="countries" value="${code}" ${checked(on.has(code))}> ${name}</label>`)}</div>
+      <h2>Alerte de stock bas</h2>
+      <label class="fld"><span>Prévenir quand il reste … articles ou moins</span><input name="low_stock_threshold" type="number" min="0" max="999" value="${s.low_stock_threshold || 3}" class="num"></label>
+      <p class="hint">Visible sur l'accueil de l'admin et dans la liste des produits.</p>
     </section>
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
@@ -278,11 +288,14 @@ export function shopRoutes(admin, page) {
       out.logo_key = validKey(one('logo_key'));
       out.favicon_key = validKey(one('favicon_key'));
     } else if (section === 'shipping') {
-      const price = toCents(one('shipping_price'));
-      const free = toCents(one('free_threshold'));
-      if (Number.isNaN(price) || Number.isNaN(free)) return c.redirect('/admin/shop/shipping?err=' + encodeURIComponent('Montant invalide (ex. 4,90).'), 303);
-      out.shipping_price_cents = String(price ?? 0);
-      out.free_shipping_threshold_cents = free ? String(free) : '';
+      const rates = {};
+      for (const z of ZONES) {
+        const price = toCents(one(`price_${z.id}`));
+        const free = toCents(one(`free_${z.id}`));
+        if (Number.isNaN(price) || Number.isNaN(free)) return c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(`Montant invalide pour « ${z.name} » (ex. 4,90).`), 303);
+        rates[z.id] = { price_cents: price ?? 0, free_cents: free || null, days: String(one(`days_${z.id}`) || '').trim().slice(0, 60) };
+      }
+      out.shipping_rates = JSON.stringify(rates);
       out.low_stock_threshold = String(Math.max(0, Math.min(999, parseInt(one('low_stock_threshold'), 10) || 0)));
       const countries = arr(f.countries).filter((x) => COUNTRIES[x]);
       if (!countries.length) return c.redirect('/admin/shop/shipping?err=' + encodeURIComponent('Coche au moins un pays de livraison.'), 303);

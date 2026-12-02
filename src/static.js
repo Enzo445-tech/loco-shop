@@ -1,6 +1,7 @@
 // Fichiers fixes servis par le site (intégrés au code au moment de la mise en ligne)
 import siteCss from '../public/css/site.css';
 import siteJs from '../public/js/site.js';
+import returnsJs from '../public/js/returns.js';
 import adminCss from '../public/css/admin.css';
 import adminJs from '../public/js/admin.js';
 import editorJs from '../public/js/editor.js';
@@ -13,6 +14,7 @@ const year = 'public, max-age=31536000, immutable';
 const files = {
   '/css/site.css': [siteCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/js/site.js': [siteJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/js/returns.js': [returnsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.css': [adminCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.js': [adminJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/editor.js': [editorJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],

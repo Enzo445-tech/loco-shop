@@ -22,6 +22,8 @@ export const ICONS = {
   products: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
   shop: '<path d="M4 20h16M5 20V9M19 20V9M3 9l2-5h14l2 5zM9 20v-5h6v5"/>',
   messages: '<path d="M4 5h16v11H8l-4 4z"/>',
+  returns: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
   promos: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   look: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
   menus: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -88,14 +90,15 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=9">
-<script src="/admin-assets/admin.js?v=8" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=12">
+<script src="/admin-assets/admin.js?v=9" defer></script>
 </head>
 <body>
 ${iconScript}
 <header class="topbar">
   <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO Clothings</span></a>
   ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Les paiements passent par le compte de test SumUp : aucun argent réel.">${icon('info')}Mode test</span>` : ''}
+  ${settings.shop_closed === '1' ? html`<a class="top-closed" href="/admin/editor" title="Tes clients voient la page « boutique fermée ». Pour rouvrir : Modifier le site, Boutique fermée.">${icon('clock')}Boutique fermée</a>` : ''}
   <div class="top-actions">
     <a class="top-btn" href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir la boutique</span></a>
     <form method="post" action="/admin/logout"><button class="top-btn" type="submit" title="Se déconnecter">${icon('logout')}<span>Déconnexion</span></button></form>
@@ -108,6 +111,7 @@ ${iconScript}
       ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
       ${nav('/admin/products', 'products', 'Produits')}
       ${nav('/admin/shop/promos', 'promos', 'Codes promo')}
+      ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
       <p class="side-title">Boutique en ligne</p>
       ${nav('/admin/editor', 'look', 'Modifier le site')}
@@ -128,7 +132,7 @@ ${iconScript}
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=9"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=12"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -239,7 +243,7 @@ const NEXT = {
   delivered: [],
 };
 
-export const orderDetailView = ({ order: o, events, countryName, canRefund }) => {
+export const orderDetailView = ({ order: o, events, returnsCard = '', countryName, canRefund }) => {
   const refundable = o.total_cents - (o.refunded_cents || 0);
   const addr = [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n');
   return html`
@@ -289,6 +293,8 @@ export const orderDetailView = ({ order: o, events, countryName, canRefund }) =>
         <button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>
         ${o.weight_g ? html`<p class="muted">Poids des articles (sans emballage ni cadeau) : ${o.weight_g} g</p>` : ''}
       </section>
+
+      ${returnsCard}
 
       ${o.status !== 'pending' && o.status !== 'cancelled' && o.status !== 'refunded' ? html`
       <section class="card">

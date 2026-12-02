@@ -337,3 +337,17 @@ if (menusForm) {
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   render();
 }
+
+// Livraison : tout cocher / décocher par zone, compteur de pays actifs
+document.querySelectorAll('[data-zone]').forEach((zone) => {
+  const boxes = [...zone.querySelectorAll('input[name=countries]')];
+  const badge = zone.querySelector('[data-zone-count]');
+  const count = () => {
+    const n = boxes.filter((b) => b.checked).length;
+    badge.textContent = n ? `${n} pays actif${n > 1 ? 's' : ''}` : 'Aucun pays';
+    badge.className = `badge ${n ? 'b-green' : 'b-grey'}`;
+  };
+  zone.addEventListener('change', count);
+  zone.querySelector('[data-zone-all]')?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = true; }); count(); });
+  zone.querySelector('[data-zone-none]')?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = false; }); count(); });
+});

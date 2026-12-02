@@ -6,6 +6,7 @@ import { cleanSections, cleanTheme, FONTS, fontFaces, getHomeSections, getTheme,
 import { getSlides } from '../db.js';
 import { sanitizeHtml } from './sanitize.js';
 import { icon, iconScript } from './views.js';
+import { clean404, cleanClosed, get404, getClosed } from '../special.js';
 
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -29,6 +30,9 @@ const CLEAN = {
   tiktok_url: https,
   site_title: (v) => str(v, 80),
   seo_description: (v) => str(v, 300),
+  page_404: (v) => JSON.stringify(clean404(v)),
+  closed_page: (v) => JSON.stringify(cleanClosed(v)),
+  shop_closed: (v) => (v ? '1' : '0'),
 };
 
 async function loadDraft(db) {
@@ -53,17 +57,18 @@ function editorState(settings, draft, legacySlides) {
     footer_copyright: s.footer_copyright || 'LOCO Clothings',
     instagram_url: s.instagram_url || '', tiktok_url: s.tiktok_url || '',
     site_title: s.site_title || '', seo_description: s.seo_description || '',
+    page_404: get404(s), closed_page: getClosed(s), shop_closed: s.shop_closed === '1',
   };
 }
 
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=9">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=12">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
-<script src="/admin-assets/admin.js?v=8" defer></script>
-<script src="/admin-assets/editor.js?v=4" defer></script>
+<script src="/admin-assets/admin.js?v=9" defer></script>
+<script src="/admin-assets/editor.js?v=6" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">

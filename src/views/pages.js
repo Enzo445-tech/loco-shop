@@ -225,8 +225,7 @@ const field = (name, label, attrs = '', value = '') => html`
   <label class="field"><span class="label">${label}</span><input name="${name}" value="${value}" ${raw(attrs)}></label>`;
 
 export const checkoutView = ({ countries, settings, configured, test }) => html`
-  <div class="container page checkout" data-checkout
-       data-ship="${settings.shipping_price_cents || '0'}" data-free="${settings.free_shipping_threshold_cents || ''}">
+  <div class="container page checkout" data-checkout>
     <h1 class="h1-sm">Checkout</h1>
     ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use a SumUp test card.</p>` : ''}
     ${configured ? '' : html`<p class="notice err" role="alert">Online payment is not available right now. Please try again later.</p>`}
@@ -274,6 +273,7 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
         <div class="row"><span>Subtotal</span><span data-sum-subtotal>€0.00</span></div>
         <div class="row" data-sum-discount-row hidden><span>Discount <span data-sum-code></span></span><span data-sum-discount></span></div>
         <div class="row"><span>Shipping</span><span data-sum-shipping>—</span></div>
+        <p class="sum-note" data-sum-delivery hidden></p>
         <div class="row total"><span>Total</span><strong data-sum-total>€0.00</strong></div>
         <form class="promo" data-promo>
           <label class="sr-only" for="promo-code">Discount code</label>
@@ -339,9 +339,82 @@ export const contactView = ({ sent, error, values = {} }) => html`
     </form>
   </div>`;
 
-export const notFoundView = () => html`
-  <div class="container page text-page">
-    <h1 class="h1">Page not found</h1>
-    <p>The page you're looking for doesn't exist.</p>
-    <p><a class="explore" href="/products">Explore Products ${icons.arrowRight()}</a></p>
+export const notFoundView = (p) => html`
+  <div class="container page text-page special-page" data-section="notfound">
+    ${p.image_key ? html`<img class="special-img" src="${media(p.image_key)}" alt="">` : ''}
+    <h1 class="h1">${p.title}</h1>
+    ${String(p.text || '').split(/\n\s*\n/).filter(Boolean).map((t) => html`<p>${t}</p>`)}
+    ${p.button_text && p.button_link ? html`<p><a class="explore" href="${p.button_link}">${p.button_text} ${icons.arrowRight()}</a></p>` : ''}
+  </div>`;
+
+// Boutique fermée : page seule (logo, message, réseaux sociaux)
+export const closedView = (p, settings) => html`
+  <div class="closed-page" data-section="closed">
+    ${settings.logo_key ? html`<img class="closed-logo" src="${media(settings.logo_key)}" alt="${settings.site_title || 'LOCO Clothings'}">` : html`<p class="closed-name">${settings.site_title || 'LOCO Clothings'}</p>`}
+    ${p.image_key ? html`<img class="special-img" src="${media(p.image_key)}" alt="">` : ''}
+    <h1 class="h1">${p.title}</h1>
+    ${String(p.text || '').split(/\n\s*\n/).filter(Boolean).map((t) => html`<p>${t}</p>`)}
+    ${p.show_socials && (settings.instagram_url || settings.tiktok_url) ? html`<div class="closed-social">
+      ${settings.instagram_url ? html`<a href="${settings.instagram_url}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram()}</a>` : ''}
+      ${settings.tiktok_url ? html`<a href="${settings.tiktok_url}" target="_blank" rel="noopener" aria-label="TikTok">${icons.tiktok()}</a>` : ''}
+    </div>` : ''}
+  </div>`;
+
+// Demande de retour : 1) retrouver la commande  2) articles, choix, motif, photos / vidéo  3) confirmation
+export const returnsView = ({ reasons, maxPhotos }) => html`
+  <div class="container page returns" data-returns data-max-photos="${maxPhotos}">
+    <h1 class="h1">Returns</h1>
+    <p class="ret-intro">Request a refund or an exchange in a few steps. Have your order number ready: you will find it in your order confirmation.</p>
+
+    <form class="form ret-find" data-ret-find novalidate>
+      <label class="field"><span class="label">Order number</span><input name="number" required maxlength="30" placeholder="LOCO-1001" autocomplete="off"></label>
+      <label class="field"><span class="label">Email used for the order</span><input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+      <p class="notice err" role="alert" data-ret-error hidden></p>
+      <button class="btn btn-light" type="submit">Find my order</button>
+    </form>
+
+    <form class="form co-form ret-form" data-ret-form novalidate hidden>
+      <p class="ret-order" data-ret-order></p>
+
+      <fieldset><legend class="co-legend">1. Items to return</legend>
+        <div class="ret-items" data-ret-items></div>
+      </fieldset>
+
+      <fieldset><legend class="co-legend">2. What would you like?</legend>
+        <div class="ret-choice">
+          <label class="ret-opt"><input type="radio" name="type" value="refund" required><span><strong>Refund</strong><small>Get your money back on your original payment method.</small></span></label>
+          <label class="ret-opt"><input type="radio" name="type" value="exchange"><span><strong>Exchange</strong><small>Swap for another size or colour.</small></span></label>
+        </div>
+        <label class="field" data-ret-exchange hidden><span class="label">What would you like instead?</span><input name="exchange_note" maxlength="500" placeholder="e.g. Same hoodie in size L"></label>
+      </fieldset>
+
+      <fieldset><legend class="co-legend">3. Reason</legend>
+        <label class="field"><span class="label">Reason for the return</span>
+          <span class="select"><select name="reason" class="plain" required>
+            <option value="">Choose a reason</option>
+            ${reasons.map((r) => html`<option>${r}</option>`)}
+          </select>${icons.chevronDown()}</span></label>
+        <label class="field"><span class="label">Tell us more</span><textarea name="description" required rows="5" maxlength="3000" placeholder="Describe the problem: fit, defect, what you expected…"></textarea></label>
+      </fieldset>
+
+      <fieldset><legend class="co-legend">4. Photos and video</legend>
+        <p class="muted ret-hint">Optional, but very helpful for a damaged or wrong item. Up to ${maxPhotos} photos and 1 video (50 MB max).</p>
+        <div class="ret-files" data-ret-files></div>
+        <div class="ret-add">
+          <label class="btn btn-outline ret-pick">Add photos<input type="file" accept="image/*" multiple data-ret-photos hidden></label>
+          <label class="btn btn-outline ret-pick">Add a video<input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" data-ret-video hidden></label>
+        </div>
+      </fieldset>
+
+      <label class="consent"><input type="checkbox" name="consent" required>
+        <span>I confirm the items are returned with their tags and in their original condition, unless they arrived damaged. I accept the <a href="/page/terms-and-conditions">Terms and Conditions</a> and the <a href="/page/privacy-policy">Privacy Policy</a>.</span></label>
+      <p class="notice err" role="alert" data-ret-error hidden></p>
+      <button class="btn btn-light" type="submit" data-ret-submit>Send my return request</button>
+    </form>
+
+    <div class="ret-done" data-ret-done hidden>
+      <p class="notice ok" role="status">Thank you! Your return request <strong data-ret-number></strong> for order <strong data-ret-ordernum></strong> has been received.</p>
+      <p>We will review it and reply by email with the next steps and the return address. Please do not send anything before you hear from us.</p>
+      <p><a class="explore" href="/products">Continue shopping ${icons.arrowRight()}</a></p>
+    </div>
   </div>`;

@@ -9,6 +9,7 @@ import { productRoutes } from './products.js';
 import { shopRoutes } from './shop.js';
 import { menuRoutes } from './menus.js';
 import { editorRoutes } from './editor.js';
+import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 
@@ -68,18 +69,22 @@ const FLASH = {
   page: 'Page enregistrée.',
   promo: 'Code promo créé.',
   backup: 'Sauvegarde créée.',
+  ret_status: 'Statut du retour mis à jour.',
+  ret_note: 'Note enregistrée.',
+  ret_deleted: 'Demande de retour supprimée.',
 };
 
 async function page(c, { title, active, body, status = 200 }) {
   const db = c.env.DB;
-  const [todo, unread] = await Promise.all([
+  const [todo, unread, returns] = await Promise.all([
     db.prepare("SELECT count(*) n FROM orders WHERE status IN ('paid','preparing')").first(),
     db.prepare('SELECT count(*) n FROM messages WHERE read = 0').first(),
+    returnsCount(db),
   ]);
   const ok = FLASH[c.req.query('ok')];
   const err = c.req.query('err');
   const flash = ok ? { type: 'ok', text: ok } : err ? { type: 'err', text: err.slice(0, 300) } : null;
-  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n }, flash }), status);
+  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n, returns: returns?.n }, flash }), status);
 }
 
 const parisDate = (d = new Date()) => new Date(d.getTime() + parisOffset(d) * 60000).toISOString().slice(0, 10);
@@ -202,10 +207,13 @@ async function loadOrder(db, id) {
 admin.get('/orders/:id{[0-9]+}', async (c) => {
   const order = await loadOrder(c.env.DB, c.req.param('id'));
   if (!order) return page(c, { title: 'Introuvable', active: 'orders', body: placeholderView('Commande introuvable', "Cette commande n'existe pas."), status: 404 });
-  const { results: events } = await c.env.DB.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC').bind(order.id).all();
+  const [{ results: events }, { results: returns }] = await Promise.all([
+    c.env.DB.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC').bind(order.id).all(),
+    c.env.DB.prepare('SELECT id, type, status, created_at FROM return_requests WHERE order_id = ? ORDER BY id DESC').bind(order.id).all(),
+  ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) }),
   });
 });
 
@@ -315,6 +323,7 @@ productRoutes(admin, page);
 shopRoutes(admin, page);
 menuRoutes(admin, page);
 editorRoutes(admin);
+returnRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

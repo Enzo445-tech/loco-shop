@@ -1,5 +1,5 @@
 // Codes promo et calcul du total (le même calcul sert au résumé et au paiement)
-import { shippingFor } from './orders-shipping.js';
+import { shippingFor } from './shipping.js';
 
 export class PromoError extends Error {}
 
@@ -13,7 +13,7 @@ export async function findPromo(db, code) {
 // Total minimum payable par carte
 const MIN_TOTAL = 100;
 
-export async function priceCart(db, settings, subtotal, rawCode) {
+export async function priceCart(db, settings, subtotal, rawCode, country) {
   const code = cleanCode(rawCode);
   let discount = 0;
   let freeShipping = false;
@@ -33,6 +33,6 @@ export async function priceCart(db, settings, subtotal, rawCode) {
     else freeShipping = true;
     discount = Math.max(0, Math.min(discount, subtotal - MIN_TOTAL));
   }
-  const shipping = freeShipping ? 0 : shippingFor(settings, subtotal - discount);
+  const shipping = freeShipping ? 0 : shippingFor(settings, subtotal - discount, country);
   return { subtotal, discount, shipping, total: subtotal - discount + shipping, code: promo ? promo.code : null };
 }

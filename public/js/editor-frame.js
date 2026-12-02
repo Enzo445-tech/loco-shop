@@ -1,7 +1,7 @@
 // Script chargé dans l'aperçu de l'éditeur : survol et clic sur les zones modifiables
 (() => {
   if (window.parent === window) return;
-  const LABELS = { banner: "Bandeau d'annonce", header: 'En-tête : logo et menu', footer: 'Pied de page', page: 'Contenu de la page', home: 'Section' };
+  const LABELS = { banner: "Bandeau d'annonce", header: 'En-tête : logo et menu', footer: 'Pied de page', page: 'Contenu de la page', notfound: 'Page introuvable (404)', closed: 'Page boutique fermée', home: 'Section' };
   const style = document.createElement('style');
   style.textContent = `
     [data-section]{position:relative;cursor:pointer}

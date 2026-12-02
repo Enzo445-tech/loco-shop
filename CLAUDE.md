@@ -45,7 +45,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
   - `src/admin/shop.js` — livraison, pages, codes promo, sauvegardes (+ anciennes pages Apparence/Diaporama, plus dans le menu)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0007` — toutes appliquées en local et en ligne
+  - `migrations/0001…0008` — toutes appliquées en local et en ligne
 - Mode test SumUp actif (`payment_test_mode = 1`) : les paiements passent par le compte sandbox.
 
 ## Déjà fait
@@ -56,6 +56,11 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 5. **Éditeur visuel** (dernière étape, validée : « pour une première version, c'est incroyable ») : aperçu cliquable ordinateur/téléphone, bandeau, en-tête et menus, sections de l'accueil, pied de page, couleurs et polices, texte des pages, référencement Google, brouillon puis Publier.
 
 6. **Refonte visuelle de l'admin et de l'éditeur, style Shopify** : barre du haut sombre, menu latéral clair, cartes, boutons, badges, cases à cocher, notifications en bas d'écran. **Aucun emoji** : uniquement des icônes simples (SVG au trait). Le jeu d'icônes est dans `ICONS` (`src/admin/views.js`) ; côté navigateur, `svgIcon(nom)` et `iconEl(nom)` (`public/js/admin.js`). Toute nouvelle icône s'ajoute dans `ICONS`.
+
+7. **Pages spéciales et retours** :
+   - **Page 404** et **page « boutique fermée »** personnalisables dans l'éditeur visuel (groupe « Pages spéciales »). Interrupteur « Fermer la boutique » : les visiteurs voient la page de fermeture (503), l'admin connectée voit le site avec un bandeau. `/order/…` et `/returns` restent accessibles. Code : `src/special.js`.
+   - **Livraison par zones** (France, Union européenne, Outre-mer, Europe hors UE, Reste du monde) : prix, livraison offerte dès…, délai affiché au client, pays rangés avec petits drapeaux (`seed/media/flags`, servis sur `/media/flags/`). Code : `src/shipping.js` (réglage JSON `shipping_rates`). Les tarifs en ligne sont encore à 0 tant qu'elle ne les a pas saisis.
+   - **Formulaire de retour** `/returns` (lien « Returns » dans Customer Care, au-dessus de Holiday Returns) : n° de commande + e-mail, choix des articles, remboursement ou échange, motif, description, jusqu'à 6 photos (réduites dans le navigateur) et 1 vidéo (50 Mo max). Fichiers privés dans R2 `returns/<id commande>/` (bloqués sur `/media`, servis seulement via l'admin). Admin : menu **Retours** (`src/admin/returns.js`), statuts Nouvelle → Acceptée → Colis reçu → Remboursée/Échangée (ou Refusée), note interne, encart sur la fiche commande. Code public : `src/returns.js`, `public/js/returns.js`. Table `return_requests` (migration 0008), incluse dans les sauvegardes.
 
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
@@ -71,6 +76,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 - À faire au moment de la connexion à Postmark : calculer le poids total d'un colis = articles + emballage + cadeau(x), en reprenant ce qui existe déjà dans Postmark plutôt que de le refaire ici.
 
 **B. Étape 4 — e-mails :**
+- Prévoir aussi les e-mails de retour (accusé de réception RET-…, retour accepté avec l'adresse, remboursement fait).
 - Connexion à son appli **Postmark** (PWA : https://github.com/Enzo445-tech/postmark — il faudra un accès en écriture).
 - E-mails clients via **Brevo** (confirmation, expédition…), e-mail à la propriétaire à chaque commande, alerte stock bas.
 
