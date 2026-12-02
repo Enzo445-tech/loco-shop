@@ -1,0 +1,21 @@
+// Fichiers fixes servis par le site (intégrés au code au moment de la mise en ligne)
+import siteCss from '../public/css/site.css';
+import siteJs from '../public/js/site.js';
+import robotoMono from '../public/fonts/roboto-mono-400.woff2';
+import openSans400 from '../public/fonts/open-sans-400.woff2';
+import openSans700 from '../public/fonts/open-sans-700.woff2';
+
+const year = 'public, max-age=31536000, immutable';
+const files = {
+  '/css/site.css': [siteCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
+  '/js/site.js': [siteJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/fonts/roboto-mono-400.woff2': [robotoMono, 'font/woff2', year],
+  '/fonts/open-sans-400.woff2': [openSans400, 'font/woff2', year],
+  '/fonts/open-sans-700.woff2': [openSans700, 'font/woff2', year],
+};
+
+export function serveStatic(path) {
+  const f = files[path];
+  if (!f) return null;
+  return new Response(f[0], { headers: { 'content-type': f[1], 'cache-control': f[2] } });
+}

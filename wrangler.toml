@@ -3,10 +3,16 @@ account_id = "9a0cfd0fbfd07454a5dd11a8ef7b1f97"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# Fichiers fixes (polices, CSS, JS) servis directement par Cloudflare
-[assets]
-directory = "./public"
-binding = "ASSETS"
+# Fichiers fixes (polices, CSS, JS) intégrés directement dans le code du site
+[[rules]]
+type = "Text"
+globs = ["**/*.css", "**/public/js/*.js"]
+fallthrough = true
+
+[[rules]]
+type = "Data"
+globs = ["**/*.woff2"]
+fallthrough = true
 
 # Base de données (produits, catégories, pages, commandes…)
 [[d1_databases]]

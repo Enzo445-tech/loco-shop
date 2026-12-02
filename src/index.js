@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
 import { layout } from './views/layout.js';
+import { serveStatic } from './static.js';
 import {
   cartView, categoryView, checkoutSoonView, contactView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
@@ -11,6 +12,8 @@ const app = new Hono();
 // Réglages + catégories chargés pour chaque page (menu, bandeau, logo)
 app.use('*', async (c, next) => {
   const p = c.req.path;
+  const file = serveStatic(p);
+  if (file) return file;
   if (p.startsWith('/media/') || p.startsWith('/api/')) return next();
   const [settings, categories] = await Promise.all([getSettings(c.env.DB), getCategories(c.env.DB)]);
   c.set('settings', settings);
