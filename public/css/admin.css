@@ -500,3 +500,7 @@ input[type=datetime-local], input[type=date] { width: 100%; min-width: 0; max-wi
 .card input:not([type=checkbox]):not([type=radio]):not([type=color]), .card select, .card textarea { max-width: 100%; }
 .dlg form > .tbl { width: calc(100% - 32px); }
 .btn.danger:disabled { background: #e8a5af; color: #fff; box-shadow: none; opacity: 1; }
+/* Champs et boutons à la même hauteur partout (alignement) */
+.btn:not(.small) { min-height: 34px; }
+.ph-actions { align-items: center; }
+.ph-actions form { margin: 0; display: flex; }
