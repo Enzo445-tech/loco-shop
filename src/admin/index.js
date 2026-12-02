@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './auth.js';
 import {
-  adminLayout, comingSoonView, dashboardView, loginView, messagesView, orderDetailView, ordersView, ORDER_TABS, STATUS,
+  adminLayout, placeholderView, dashboardView, loginView, messagesView, orderDetailView, ordersView, ORDER_TABS, STATUS,
 } from './views.js';
 import { COUNTRIES } from '../orders.js';
 import { productRoutes } from './products.js';
@@ -192,7 +192,7 @@ async function loadOrder(db, id) {
 
 admin.get('/orders/:id{[0-9]+}', async (c) => {
   const order = await loadOrder(c.env.DB, c.req.param('id'));
-  if (!order) return page(c, { title: 'Introuvable', active: 'orders', body: comingSoonView('Commande introuvable', "Cette commande n'existe pas."), status: 404 });
+  if (!order) return page(c, { title: 'Introuvable', active: 'orders', body: placeholderView('Commande introuvable', "Cette commande n'existe pas."), status: 404 });
   const { results: events } = await c.env.DB.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC').bind(order.id).all();
   return page(c, {
     title: order.number, active: 'orders',
@@ -303,7 +303,7 @@ admin.post('/messages/:id{[0-9]+}/:action{read|unread|delete}', async (c) => {
 
 // ---------- Bientôt ----------
 productRoutes(admin, page);
-admin.get('/shop', (c) => page(c, { title: 'Boutique', active: 'shop', body: comingSoonView('Boutique', 'Bandeau, diaporama, logo, pages, liens Instagram / TikTok, codes promo et livraison : partie 3.') }));
+admin.get('/shop', (c) => page(c, { title: 'Boutique', active: 'shop', body: placeholderView('Boutique', 'Bandeau, diaporama, logo, pages, liens Instagram / TikTok, codes promo et livraison : partie 3.') }));
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

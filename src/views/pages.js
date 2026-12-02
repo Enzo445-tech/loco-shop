@@ -88,8 +88,8 @@ export function productView({ product: p, others, url }) {
   const totalStock = p.variants.reduce((n, v) => n + Math.max(0, v.stock), 0);
   const variantsJson = JSON.stringify(p.variants.map(({ id, size, color, price_cents, stock }) => ({ id, size, color, price_cents, stock })));
   const share = encodeURIComponent(url);
-  const soon = p.sales_at ? new Date(p.sales_at.replace(' ', 'T') + 'Z') : null;
-  const canBuy = !soon && totalStock > 0;
+  const upcoming = p.sales_at ? new Date(p.sales_at.replace(' ', 'T') + 'Z') : null;
+  const canBuy = !upcoming && totalStock > 0;
   const shareText = encodeURIComponent(p.name);
   const optionGroup = (label, key, values) => html`
     <fieldset class="opt" data-opt="${key}">
@@ -120,16 +120,16 @@ export function productView({ product: p, others, url }) {
         <h1 class="pdp-name">${p.name}</h1>
         <p class="pdp-price" data-price>${money(firstAvail ? firstAvail.price_cents : p.price_cents)}</p>
 
-        ${soon ? html`
-        <div class="countdown" data-countdown="${soon.toISOString()}" role="timer" aria-live="off">
+        ${upcoming ? html`
+        <div class="countdown" data-countdown="${upcoming.toISOString()}" role="timer" aria-live="off">
           <p class="cd-label">Available in</p>
           <div class="cd-time">
             <span><b data-cd="d">--</b><small>days</small></span><span><b data-cd="h">--</b><small>hours</small></span>
             <span><b data-cd="m">--</b><small>min</small></span><span><b data-cd="s">--</b><small>sec</small></span>
           </div>
-          <p class="cd-date">${soon.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} (Paris time)</p>
+          <p class="cd-date">${upcoming.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} (Paris time)</p>
         </div>` : ''}
-        <form class="buy" data-buy data-variants="${variantsJson}" ${soon ? raw('data-soon') : ''}>
+        <form class="buy" data-buy data-variants="${variantsJson}" ${upcoming ? raw('data-upcoming') : ''}>
           ${sizes.length ? optionGroup('Size', 'size', sizes) : ''}
           ${colors.length ? optionGroup('Color', 'color', colors) : ''}
           <div class="label">Quantity</div>
@@ -138,7 +138,7 @@ export function productView({ product: p, others, url }) {
             <input type="number" name="qty" value="1" min="1" max="99" inputmode="numeric" aria-label="Quantity">
             <button type="button" aria-label="Increase quantity" data-qty-inc>${icons.plus()}</button>
           </div>
-          <p class="stock-note" data-stock-note ${soon || totalStock > 0 ? raw('hidden') : ''}>Sold out</p>
+          <p class="stock-note" data-stock-note ${upcoming || totalStock > 0 ? raw('hidden') : ''}>Sold out</p>
           <button class="btn btn-light" type="submit" name="action" value="buy" data-buy-btn ${canBuy ? '' : raw('disabled')}>Buy now</button>
           <button class="btn btn-outline" type="submit" name="action" value="add" data-add-btn ${canBuy ? '' : raw('disabled')}>Add to cart ${icons.cart(18)}</button>
           <p class="added" data-added role="status" hidden>Added to cart. <a href="/cart">View cart →</a></p>
@@ -285,7 +285,7 @@ export const orderView = ({ order, countryName }) => {
 export const contactView = ({ sent, error, values = {} }) => html`
   <div class="container page contact">
     <h1 class="h1">Contact Us</h1>
-    ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you as soon as possible.</p>` : ''}
+    ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you shortly.</p>` : ''}
     ${error ? html`<p class="notice err" role="alert">${error}</p>` : ''}
     <form method="post" action="/contact" class="form">
       <label class="field"><span class="label">Name</span><input name="name" required maxlength="100" autocomplete="name" value="${values.name || ''}"></label>

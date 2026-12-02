@@ -314,4 +314,4 @@ export const messagesView = ({ messages }) => html`
       </div>
     </article>`) : html`<p class="empty">Aucun message.</p>`}`;
 
-export const comingSoonView = (title, text) => html`<header class="ph"><h1>${title}</h1></header><section class="card"><p>${text}</p></section>`;
+export const placeholderView = (title, text) => html`<header class="ph"><h1>${title}</h1></header><section class="card"><p>${text}</p></section>`;

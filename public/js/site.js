@@ -152,10 +152,10 @@
     };
     const refresh = () => {
       const v = current();
-      const soon = buy.hasAttribute('data-soon');
-      const ok = !soon && v && v.stock > 0;
+      const upcoming = buy.hasAttribute('data-upcoming');
+      const ok = !upcoming && v && v.stock > 0;
       if (v) priceEl.textContent = money(v.price_cents);
-      note.hidden = ok || soon;
+      note.hidden = ok || upcoming;
       note.textContent = v ? 'Sold out' : 'Unavailable';
       btns.forEach((b) => { b.disabled = !ok; });
       qty.input.max = ok ? Math.min(99, v.stock) : 1;
@@ -174,7 +174,7 @@
     buy.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = current();
-      if (!v || v.stock <= 0 || buy.hasAttribute('data-soon')) return;
+      if (!v || v.stock <= 0 || buy.hasAttribute('data-upcoming')) return;
       addToCart(v.id, qty.clamp());
       if (e.submitter?.value === 'buy') { location.href = '/cart'; return; }
       const msg = $('[data-added]');
