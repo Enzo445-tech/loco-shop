@@ -317,3 +317,13 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .order-side .co-legend { margin-top: 28px; }
 .addr { font: 15px/1.6 var(--sans); margin: 8px 0 20px; }
 .order-page .explore { margin-top: 32px; }
+
+/* Compte à rebours avant l'ouverture des ventes */
+.countdown { border: 1px solid currentColor; padding: 16px 18px; margin: 4px 0 20px; text-align: center; }
+.cd-label { margin: 0 0 10px; font: 700 13px var(--sans); text-transform: uppercase; letter-spacing: .12em; }
+.cd-time { display: flex; justify-content: center; gap: 10px; }
+.cd-time span { display: flex; flex-direction: column; align-items: center; min-width: 58px; }
+.cd-time b { font: 400 32px/1.1 var(--mono, monospace); font-variant-numeric: tabular-nums; }
+.cd-time small { font: 400 11px var(--sans); text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-top: 4px; }
+.cd-date { margin: 12px 0 0; font-size: 13px; opacity: .75; }
+@media (max-width: 380px) { .cd-time { gap: 4px; } .cd-time span { min-width: 50px; } .cd-time b { font-size: 26px; } }

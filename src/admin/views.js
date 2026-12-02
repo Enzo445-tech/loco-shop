@@ -37,8 +37,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=2">
-<script src="/admin-assets/admin.js?v=2" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=3">
+<script src="/admin-assets/admin.js?v=3" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -68,7 +68,7 @@ ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_ke
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=2"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=3"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO <small>Admin</small></h1>

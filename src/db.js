@@ -1,5 +1,9 @@
 // Lecture des données dans la base D1.
 
+// Un produit est visible s'il est en ligne et que sa date de mise en ligne (si programmée) est passée
+export const VISIBLE = "p.active = 1 AND (p.publish_at IS NULL OR p.publish_at <= datetime('now'))";
+const ON_SALE = "(p.sales_at IS NULL OR p.sales_at <= datetime('now'))";
+
 export async function getSettings(db) {
   const { results } = await db.prepare('SELECT key, value FROM settings').all();
   return Object.fromEntries(results.map((r) => [r.key, r.value]));
@@ -26,13 +30,14 @@ export const SORTS = {
 
 const LIST_SELECT = `
   SELECT p.id, p.slug, p.name, p.price_cents, p.category_id, p.created_at,
+    CASE WHEN p.sales_at > datetime('now') THEN p.sales_at END AS sales_at,
     (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image_key,
     (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1 OFFSET 1) AS image_key_2,
     (SELECT COALESCE(SUM(stock), 0) FROM variants v WHERE v.product_id = p.id) AS stock
   FROM products p`;
 
 export async function listProducts(db, { categoryId, sort = 'name-asc', q, featured, excludeId, limit } = {}) {
-  const where = ['p.active = 1'];
+  const where = [VISIBLE];
   const args = [];
   if (categoryId) { where.push('p.category_id = ?'); args.push(categoryId); }
   if (featured) where.push('p.featured = 1');
@@ -49,7 +54,7 @@ export async function getProductBySlug(db, slug) {
   const p = await db
     .prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug
               FROM products p LEFT JOIN categories c ON c.id = p.category_id
-              WHERE p.slug = ? AND p.active = 1`)
+              WHERE p.slug = ? AND ${VISIBLE}`)
     .bind(slug)
     .first();
   if (!p) return null;
@@ -57,6 +62,7 @@ export async function getProductBySlug(db, slug) {
     db.prepare('SELECT image_key FROM product_images WHERE product_id = ? ORDER BY position, id').bind(p.id),
     db.prepare('SELECT id, size, color, price_cents, stock FROM variants WHERE product_id = ? ORDER BY position, id').bind(p.id),
   ]);
+  if (p.sales_at && new Date(p.sales_at.replace(' ', 'T') + 'Z') <= new Date()) p.sales_at = null;
   p.images = images.results.map((r) => r.image_key);
   p.variants = variants.results.map((v) => ({ ...v, price_cents: v.price_cents ?? p.price_cents }));
   return p;
@@ -75,7 +81,7 @@ export async function getCartLines(db, items) {
                      p.name, p.slug, p.weight_g,
                      (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image_key
               FROM variants v JOIN products p ON p.id = v.product_id
-              WHERE p.active = 1 AND v.id IN (${ids.map(() => '?').join(',')})`)
+              WHERE ${VISIBLE} AND ${ON_SALE} AND v.id IN (${ids.map(() => '?').join(',')})`)
     .bind(...ids)
     .all();
   return results;

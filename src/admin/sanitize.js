@@ -33,3 +33,24 @@ export function slugify(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'produit';
 }
+
+// ---------- Heure de Paris ----------
+export function parisOffset(d = new Date()) {
+  const s = d.toLocaleString('en-US', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' });
+  const m = s.match(/GMT([+-]\d+)(?::(\d+))?/);
+  return m ? Number(m[1]) * 60 + Math.sign(Number(m[1])) * Number(m[2] || 0) : 60;
+}
+// « 2026-12-12T18:00 » (heure de Paris, champ du formulaire) → « 2026-12-12 17:00:00 » (UTC, en base)
+export function parisInputToUtc(v) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || ''))) return null;
+  const guess = new Date(`${v}:00Z`);
+  if (Number.isNaN(guess.getTime())) return null;
+  return new Date(guess.getTime() - parisOffset(guess) * 60000).toISOString().slice(0, 19).replace('T', ' ');
+}
+export function utcToParisInput(sql) {
+  if (!sql) return '';
+  const d = new Date(sql.replace(' ', 'T') + 'Z');
+  return new Date(d.getTime() + parisOffset(d) * 60000).toISOString().slice(0, 16);
+}
+export const isFuture = (sql) => Boolean(sql) && new Date(sql.replace(' ', 'T') + 'Z') > new Date();
+export const frDate = (sql) => new Date(sql.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

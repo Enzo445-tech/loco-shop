@@ -184,3 +184,10 @@ if (pform) {
     dirty = false;
   });
 }
+
+// Cases qui affichent/masquent un bloc (programmation)
+document.querySelectorAll('[data-reveal]').forEach((cb) => {
+  const box = document.getElementById(cb.dataset.reveal);
+  const sync = () => { box.hidden = !cb.checked; if (cb.checked) box.querySelector('input')?.focus(); };
+  cb.addEventListener('change', sync);
+});

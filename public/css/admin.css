@@ -223,3 +223,6 @@ td.order { white-space: nowrap; width: 90px; }
 td.order form { display: inline; }
 .row-form.tight { margin: 0; }
 .row-form.pad { padding: 14px 16px; margin: 0; border-top: 1px solid var(--line); }
+.sched { margin: -4px 0 12px 26px; }
+.sched input { width: 100%; }
+.sched .hint { margin: 6px 0 0; }

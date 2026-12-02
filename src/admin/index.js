@@ -6,6 +6,7 @@ import {
 } from './views.js';
 import { COUNTRIES } from '../orders.js';
 import { productRoutes } from './products.js';
+import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 
 const admin = new Hono();
@@ -72,12 +73,6 @@ async function page(c, { title, active, body, status = 200 }) {
   return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n }, flash }), status);
 }
 
-// Décalage horaire de Paris (en minutes) pour compter les ventes « du jour » à l'heure française
-function parisOffset(d = new Date()) {
-  const s = d.toLocaleString('en-US', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' });
-  const m = s.match(/GMT([+-]\d+)(?::(\d+))?/);
-  return m ? Number(m[1]) * 60 + Math.sign(Number(m[1])) * Number(m[2] || 0) : 60;
-}
 const parisDate = (d = new Date()) => new Date(d.getTime() + parisOffset(d) * 60000).toISOString().slice(0, 10);
 
 const SOLD = "status IN ('paid','preparing','shipped','delivered')";

@@ -88,6 +88,8 @@ export function productView({ product: p, others, url }) {
   const totalStock = p.variants.reduce((n, v) => n + Math.max(0, v.stock), 0);
   const variantsJson = JSON.stringify(p.variants.map(({ id, size, color, price_cents, stock }) => ({ id, size, color, price_cents, stock })));
   const share = encodeURIComponent(url);
+  const soon = p.sales_at ? new Date(p.sales_at.replace(' ', 'T') + 'Z') : null;
+  const canBuy = !soon && totalStock > 0;
   const shareText = encodeURIComponent(p.name);
   const optionGroup = (label, key, values) => html`
     <fieldset class="opt" data-opt="${key}">
@@ -118,7 +120,16 @@ export function productView({ product: p, others, url }) {
         <h1 class="pdp-name">${p.name}</h1>
         <p class="pdp-price" data-price>${money(firstAvail ? firstAvail.price_cents : p.price_cents)}</p>
 
-        <form class="buy" data-buy data-variants="${variantsJson}">
+        ${soon ? html`
+        <div class="countdown" data-countdown="${soon.toISOString()}" role="timer" aria-live="off">
+          <p class="cd-label">Available in</p>
+          <div class="cd-time">
+            <span><b data-cd="d">--</b><small>days</small></span><span><b data-cd="h">--</b><small>hours</small></span>
+            <span><b data-cd="m">--</b><small>min</small></span><span><b data-cd="s">--</b><small>sec</small></span>
+          </div>
+          <p class="cd-date">${soon.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} (Paris time)</p>
+        </div>` : ''}
+        <form class="buy" data-buy data-variants="${variantsJson}" ${soon ? raw('data-soon') : ''}>
           ${sizes.length ? optionGroup('Size', 'size', sizes) : ''}
           ${colors.length ? optionGroup('Color', 'color', colors) : ''}
           <div class="label">Quantity</div>
@@ -127,9 +138,9 @@ export function productView({ product: p, others, url }) {
             <input type="number" name="qty" value="1" min="1" max="99" inputmode="numeric" aria-label="Quantity">
             <button type="button" aria-label="Increase quantity" data-qty-inc>${icons.plus()}</button>
           </div>
-          <p class="stock-note" data-stock-note ${totalStock > 0 ? raw('hidden') : ''}>Sold out</p>
-          <button class="btn btn-light" type="submit" name="action" value="buy" data-buy-btn ${totalStock > 0 ? '' : raw('disabled')}>Buy now</button>
-          <button class="btn btn-outline" type="submit" name="action" value="add" data-add-btn ${totalStock > 0 ? '' : raw('disabled')}>Add to cart ${icons.cart(18)}</button>
+          <p class="stock-note" data-stock-note ${soon || totalStock > 0 ? raw('hidden') : ''}>Sold out</p>
+          <button class="btn btn-light" type="submit" name="action" value="buy" data-buy-btn ${canBuy ? '' : raw('disabled')}>Buy now</button>
+          <button class="btn btn-outline" type="submit" name="action" value="add" data-add-btn ${canBuy ? '' : raw('disabled')}>Add to cart ${icons.cart(18)}</button>
           <p class="added" data-added role="status" hidden>Added to cart. <a href="/cart">View cart →</a></p>
         </form>
 

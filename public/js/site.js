@@ -152,9 +152,10 @@
     };
     const refresh = () => {
       const v = current();
-      const ok = v && v.stock > 0;
+      const soon = buy.hasAttribute('data-soon');
+      const ok = !soon && v && v.stock > 0;
       if (v) priceEl.textContent = money(v.price_cents);
-      note.hidden = ok;
+      note.hidden = ok || soon;
       note.textContent = v ? 'Sold out' : 'Unavailable';
       btns.forEach((b) => { b.disabled = !ok; });
       qty.input.max = ok ? Math.min(99, v.stock) : 1;
@@ -173,7 +174,7 @@
     buy.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = current();
-      if (!v || v.stock <= 0) return;
+      if (!v || v.stock <= 0 || buy.hasAttribute('data-soon')) return;
       addToCart(v.id, qty.clamp());
       if (e.submitter?.value === 'buy') { location.href = '/cart'; return; }
       const msg = $('[data-added]');
@@ -181,6 +182,24 @@
       clearTimeout(msg._t);
       msg._t = setTimeout(() => { msg.hidden = true; }, 5000);
     });
+  }
+
+  // ---------- Compte à rebours (ouverture des ventes) ----------
+  const cd = $('[data-countdown]');
+  if (cd) {
+    const end = new Date(cd.dataset.countdown).getTime();
+    const pad = (n) => String(n).padStart(2, '0');
+    const tick = () => {
+      const left = Math.max(0, end - Date.now());
+      const s = Math.floor(left / 1000);
+      $('[data-cd=d]', cd).textContent = pad(Math.floor(s / 86400));
+      $('[data-cd=h]', cd).textContent = pad(Math.floor((s % 86400) / 3600));
+      $('[data-cd=m]', cd).textContent = pad(Math.floor((s % 3600) / 60));
+      $('[data-cd=s]', cd).textContent = pad(s % 60);
+      if (left <= 0) { clearInterval(timer); setTimeout(() => location.reload(), 1500); }
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
   }
 
   // ---------- Partage ----------

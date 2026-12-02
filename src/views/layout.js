@@ -10,7 +10,7 @@ export const productCard = (p) => html`
     <div class="card-img${p.image_key_2 ? ' has-alt' : ''}">
       ${p.image_key ? html`<img src="${media(p.image_key)}" alt="${p.name}" loading="lazy" width="640" height="640">` : ''}
       ${p.image_key_2 ? html`<img class="alt" src="${media(p.image_key_2)}" alt="" loading="lazy" width="640" height="640">` : ''}
-      ${p.stock <= 0 ? html`<span class="badge">Sold out</span>` : ''}
+      ${p.sales_at ? html`<span class="badge">Coming soon</span>` : p.stock <= 0 ? html`<span class="badge">Sold out</span>` : ''}
     </div>
     <h3 class="card-name">${p.name}</h3>
     <p class="card-price">${money(p.price_cents)}</p>
@@ -59,9 +59,9 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=3">
+<link rel="stylesheet" href="/css/site.css?v=4">
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=3" defer></script>
+<script src="/js/site.js?v=4" defer></script>
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>

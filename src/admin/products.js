@@ -2,7 +2,7 @@
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { eur } from './views.js';
-import { htmlToText, sanitizeHtml, slugify } from './sanitize.js';
+import { frDate, htmlToText, isFuture, parisInputToUtc, sanitizeHtml, slugify, utcToParisInput } from './sanitize.js';
 
 const euros = (cents) => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','));
 const toCents = (v) => {
@@ -33,6 +33,8 @@ const listView = ({ products, categories, q, cat, threshold }) => html`
       <tbody>${products.map((p) => html`<tr data-href="/admin/products/${p.id}" class="${p.active ? '' : 'dim'}">
         <td class="thumb">${p.image_key ? html`<img src="${media(p.image_key)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="noimg"></span>`}</td>
         <td><a href="/admin/products/${p.id}"><b>${p.name}</b></a>${p.featured ? html` <span class="badge b-yellow" title="Affiché sur l'accueil">★ accueil</span>` : ''}
+          ${isFuture(p.publish_at) ? html` <span class="badge b-blue" title="Le produit apparaîtra tout seul à cette date">Visible le ${frDate(p.publish_at)}</span>` : ''}
+          ${isFuture(p.sales_at) ? html` <span class="badge b-violet" title="Compte à rebours sur la page, boutons grisés">Ventes le ${frDate(p.sales_at)}</span>` : ''}
           <br><small class="muted">${p.variants} variante${p.variants > 1 ? 's' : ''}</small></td>
         <td>${p.category_name || html`<span class="muted">—</span>`}</td>
         <td class="r">${eur(p.price_cents)}</td>
@@ -57,7 +59,7 @@ const editView = ({ p, categories, error }) => {
   <header class="ph">
     <div><a class="back" href="/admin/products">← Produits</a><h1>${isNew ? 'Nouveau produit' : p.name}</h1></div>
     <div class="ph-actions">
-      ${!isNew && p.active ? html`<a class="btn" href="/product/${p.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}
+      ${!isNew && p.active && !isFuture(p.publish_at) ? html`<a class="btn" href="/product/${p.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}
       <button class="btn primary" type="submit">Enregistrer</button>
     </div>
   </header>
@@ -110,6 +112,20 @@ const editView = ({ p, categories, error }) => {
         <h2>Visibilité</h2>
         <label class="check"><input type="checkbox" name="active" value="1" ${p.active ?? 1 ? raw('checked') : ''}> En ligne (visible sur le site)</label>
         <label class="check"><input type="checkbox" name="featured" value="1" ${p.featured ? raw('checked') : ''}> Mis en avant sur l'accueil</label>
+      </section>
+      <section class="card">
+        <h2>Programmer une sortie</h2>
+        <label class="check"><input type="checkbox" name="publish_on" value="1" data-reveal="sched-pub" ${p.publish_at ? raw('checked') : ''}> Programmer la mise en ligne</label>
+        <div class="sched" id="sched-pub" ${p.publish_at ? '' : raw('hidden')}>
+          <input type="datetime-local" name="publish_at" value="${utcToParisInput(p.publish_at)}" aria-label="Date de mise en ligne">
+          <p class="hint">Le produit reste caché jusqu'à cette date, puis apparaît tout seul sur le site.</p>
+        </div>
+        <label class="check"><input type="checkbox" name="sales_on" value="1" data-reveal="sched-sales" ${p.sales_at ? raw('checked') : ''}> Programmer l'ouverture des ventes</label>
+        <div class="sched" id="sched-sales" ${p.sales_at ? '' : raw('hidden')}>
+          <input type="datetime-local" name="sales_at" value="${utcToParisInput(p.sales_at)}" aria-label="Date d'ouverture des ventes">
+          <p class="hint">Avant cette date, la page du produit affiche un compte à rebours (« Available in… ») et les boutons Buy now / Add to cart sont grisés. Ils s'activent tout seuls à l'heure dite.</p>
+        </div>
+        <p class="hint">Heures de Paris. « En ligne » doit rester coché.</p>
       </section>
       <section class="card">
         <h2>Prix et rangement</h2>
@@ -189,6 +205,10 @@ function readForm(f) {
     active: f.active ? 1 : 0,
     featured: f.featured ? 1 : 0,
     slug: slugify(f.slug || f.name),
+    publish_at: f.publish_on ? parisInputToUtc(f.publish_at) : null,
+    sales_at: f.sales_on ? parisInputToUtc(f.sales_at) : null,
+    _publish_bad: Boolean(f.publish_on) && !parisInputToUtc(f.publish_at),
+    _sales_bad: Boolean(f.sales_on) && !parisInputToUtc(f.sales_at),
   };
   let images = [];
   try { images = JSON.parse(f.images || '[]'); } catch { /* vide */ }
@@ -209,6 +229,9 @@ function validate(v) {
   if (!v.name) return 'Le nom est obligatoire.';
   if (v.price_cents == null || Number.isNaN(v.price_cents)) return 'Le prix est invalide (ex. 14,00).';
   if (v.variants.some((x) => Number.isNaN(x.price_cents))) return 'Un prix spécial de variante est invalide.';
+  if (v._publish_bad) return 'Choisis la date et l\'heure de mise en ligne (ou décoche la case).';
+  if (v._sales_bad) return 'Choisis la date et l\'heure d\'ouverture des ventes (ou décoche la case).';
+  if (v.publish_at && v.sales_at && v.sales_at < v.publish_at) return 'Les ventes ne peuvent pas ouvrir avant la mise en ligne du produit.';
   if (!v.variants.length) return 'Il faut au moins une variante (une ligne avec le stock).';
   const seen = new Set();
   for (const x of v.variants) {
@@ -270,16 +293,16 @@ export function productRoutes(admin, page) {
     v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);
 
     let id = old?.id;
-    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.category_id, v.active, v.featured, v.weight_g];
+    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.category_id, v.active, v.featured, v.weight_g, v.publish_at, v.sales_at];
     if (isNew) {
-      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, category_id, active, featured, weight_g)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, category_id, active, featured, weight_g, publish_at, sales_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
       id = r.meta.last_row_id;
     }
     const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
     await db.batch([
       ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, category_id = ?,
-                                    active = ?, featured = ?, weight_g = ? WHERE id = ?`).bind(...fields, id)]),
+                                    active = ?, featured = ?, weight_g = ?, publish_at = ?, sales_at = ? WHERE id = ?`).bind(...fields, id)]),
       db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
       ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
       ...(old?.variants || []).filter((o) => !keepIds.has(o.id)).map((o) => db.prepare('DELETE FROM variants WHERE id = ?').bind(o.id)),
