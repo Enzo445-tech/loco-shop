@@ -192,9 +192,9 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .pdp { display: grid; gap: 28px; margin-top: 16px; }
 @media (min-width: 768px) { .pdp { grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; } }
 @media (min-width: 1024px) { .pdp { gap: 68px; } }
-.gallery-main { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: 1; }
+.gallery-main { display: flex; align-items: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: 1; }
 .gallery-main::-webkit-scrollbar { display: none; }
-.gallery-main img { flex: 0 0 100%; width: 100%; aspect-ratio: 1; object-fit: cover; scroll-snap-align: start; }
+.gallery-main img { flex: 0 0 100%; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; scroll-snap-align: start; }
 .thumbs { display: flex; gap: 16px; margin-top: 24px; overflow-x: auto; scrollbar-width: none; }
 .thumbs button { flex: none; width: 68px; height: 68px; border: 1px solid transparent; }
 .thumbs button.is-on { border-color: #fff; }
