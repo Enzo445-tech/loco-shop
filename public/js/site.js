@@ -190,8 +190,7 @@
   }
 
   // ---------- Compte à rebours (ouverture des ventes) ----------
-  const cd = $('[data-countdown]');
-  if (cd) {
+  $$('[data-countdown]').forEach((cd) => {
     const end = new Date(cd.dataset.countdown).getTime();
     const pad = (n) => String(n).padStart(2, '0');
     const tick = () => {
@@ -201,11 +200,16 @@
       $('[data-cd=h]', cd).textContent = pad(Math.floor((s % 86400) / 3600));
       $('[data-cd=m]', cd).textContent = pad(Math.floor((s % 3600) / 60));
       $('[data-cd=s]', cd).textContent = pad(s % 60);
-      if (left <= 0) { clearInterval(timer); setTimeout(() => location.reload(), 1500); }
+      if (left <= 0) {
+        clearInterval(timer);
+        // Section de page : on affiche le message de fin ; sinon (ventes, réouverture) la page se recharge
+        if (cd.hasAttribute('data-cd-done')) { $('[data-cd-run]', cd).hidden = true; const e = $('[data-cd-end]', cd); if (e && e.textContent.trim()) e.hidden = false; else cd.closest('.cdsec')?.querySelector('.countdown')?.setAttribute('hidden', ''); }
+        else setTimeout(() => location.reload(), 1500);
+      }
     };
     const timer = setInterval(tick, 1000);
     tick();
-  }
+  });
 
   // ---------- Partage ----------
   $$('[data-share]').forEach((b) => b.addEventListener('click', async () => {
@@ -215,6 +219,56 @@
       else { await navigator.clipboard.writeText(url); b.title = 'Link copied'; alert('Link copied'); }
     } catch { /* partage annulé */ }
   }));
+
+  // Instagram n'a pas de lien de partage : sur téléphone, la feuille de partage propose Instagram ;
+  // sur ordinateur, le lien est copié puis Instagram s'ouvre pour le coller (message, story…)
+  $$('[data-share-ig]').forEach((b) => b.addEventListener('click', async () => {
+    const url = b.dataset.shareIg;
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ url, title: document.title }); } catch { /* partage annulé */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(url); } catch { /* presse-papiers indisponible */ }
+    alert('Link copied. Paste it in your Instagram message or story.');
+    window.open('https://www.instagram.com/', '_blank', 'noopener');
+  }));
+
+  // ---------- Bandeau d'annonce : messages qui défilent ----------
+  const bn = $('[data-banner]');
+  if (bn) {
+    const msgs = $$('.banner-msg', bn);
+    const delay = Math.max(3, Number(bn.dataset.banner) || 5) * 1000;
+    let cur = 0; let paused = false;
+    const show = (n) => {
+      const prev = msgs[cur];
+      prev.classList.replace('is-on', 'is-out'); prev.setAttribute('aria-hidden', 'true');
+      $$('a', prev).forEach((a) => a.setAttribute('tabindex', '-1'));
+      setTimeout(() => prev.classList.toggle('is-out', false), 500);
+      cur = n;
+      const m = msgs[cur];
+      m.classList.add('is-on'); m.removeAttribute('aria-hidden');
+      $$('a', m).forEach((a) => a.removeAttribute('tabindex'));
+    };
+    bn.addEventListener('mouseenter', () => { paused = true; });
+    bn.addEventListener('mouseleave', () => { paused = false; });
+    bn.addEventListener('focusin', () => { paused = true; });
+    bn.addEventListener('focusout', () => { paused = false; });
+    setInterval(() => { if (!paused && !document.hidden) show((cur + 1) % msgs.length); }, delay);
+  }
+
+  // ---------- Bandeau cookies ----------
+  const cb = $('[data-cookie-bar]');
+  if (cb) {
+    let choice = null;
+    try { choice = localStorage.getItem('loco_consent'); } catch { /* stockage indisponible */ }
+    if (!choice || location.search.includes('_preview=1')) cb.hidden = false;
+    $$('[data-cookie]', cb).forEach((b) => b.addEventListener('click', () => {
+      try { localStorage.setItem('loco_consent', JSON.stringify({ v: b.dataset.cookie, at: new Date().toISOString() })); } catch { /* ignoré */ }
+      cb.hidden = true;
+    }));
+    // Lien « Cookie Settings » de la page Cookie Policy : rouvre le bandeau
+    $$('[data-cookie-settings], a[href="/cookie-policy#settings"]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); cb.hidden = false; }));
+  }
 
   // ---------- Commande confirmée : vider le panier ----------
   if ($('[data-clear-cart]')) writeCart([]);

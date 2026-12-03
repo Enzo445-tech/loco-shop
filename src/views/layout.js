@@ -2,6 +2,7 @@ import { footerMenu, headerMenu, isCurrent } from '../menus.js';
 import { themeCss } from '../theme.js';
 import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
+import { bannerInterval, bannerMessages, cookieBanner } from '../banner.js';
 
 export const media = (key) => (key ? `/media/${key.split('/').map(encodeURIComponent).join('/')}` : '');
 export const money = (cents) => `€${(cents / 100).toFixed(2)}`;
@@ -9,9 +10,8 @@ export const money = (cents) => `€${(cents / 100).toFixed(2)}`;
 // Carte produit (grilles de l'accueil, de la boutique et des catégories)
 export const productCard = (p) => html`
   <a class="card" href="/product/${p.slug}">
-    <div class="card-img${p.image_key_2 ? ' has-alt' : ''}">
+    <div class="card-img">
       ${p.image_key ? html`<img src="${media(p.image_key)}" alt="${p.name}" loading="lazy" width="640" height="640">` : ''}
-      ${p.image_key_2 ? html`<img class="alt" src="${media(p.image_key_2)}" alt="" loading="lazy" width="640" height="640">` : ''}
       ${p.sales_at ? html`<span class="badge">Available ${new Date(p.sales_at.replace(' ', 'T') + 'Z').toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).replace('/', '.')}</span>` : p.stock <= 0 ? html`<span class="badge">Sold out</span>` : ''}
     </div>
     <h3 class="card-name">${p.name}</h3>
@@ -41,7 +41,8 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const logo = media(s.logo_key);
   const favicon = media(s.favicon_key || s.logo_key);
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
-  const banner = s.banner_enabled === '1' && s.banner_text;
+  const banner = s.banner_enabled === '1' ? bannerMessages(s).filter((m) => m.text) : [];
+  const cookies = cookieBanner(s);
   const menu = headerMenu(s, cats);
   const footer = footerMenu(s);
   const ext = (href) => (/^https?:/i.test(href) ? raw('target="_blank" rel="noopener"') : '');
@@ -64,16 +65,18 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=11">
+<link rel="stylesheet" href="/css/site.css?v=12">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=9" defer></script>
+<script src="/js/site.js?v=10" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
 ${c.get('closedNotice') ? html`<div class="closed-notice">Your shop is closed. Only you can see it, because you are logged in as admin.</div>` : ''}
-${bare ? '' : html`${banner ? html`<div class="banner" data-section="banner"><p>${s.banner_text}${s.banner_link ? html` <a href="${s.banner_link}">${s.banner_link_text || 'Learn more'} →</a>` : ''}</p></div>` : ''}
+${bare ? '' : html`${banner.length ? html`<div class="banner" data-section="banner" ${banner.length > 1 ? raw(`data-banner="${bannerInterval(s)}"`) : ''} role="region" aria-label="Announcements">
+  <div class="banner-track">${banner.map((m, i) => html`<p class="banner-msg${i === 0 ? ' is-on' : ''}" ${i ? raw('aria-hidden="true"') : ''}>${m.text}${m.link ? html` <a href="${m.link}" ${i ? raw('tabindex="-1"') : ''}>${m.link_text || 'Learn more'} →</a>` : ''}</p>`)}</div>
+</div>` : ''}
 <header class="hdr" id="hdr" data-section="header">
   <div class="container hdr-in">
     <button class="icon-btn burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav" data-menu-toggle>
@@ -135,6 +138,10 @@ ${bare ? '' : html`<footer class="ftr" data-section="footer">
   </div>
   <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>${s.footer_copyright || 'LOCO Clothings'}</strong></div></div>
 </footer>
+${cookies ? html`<div class="cookie-bar" data-cookie-bar hidden role="dialog" aria-label="Cookies">
+  <p>${cookies.text} <a href="/cookie-policy">Cookie Policy</a></p>
+  <div class="cookie-btns"><button type="button" class="btn btn-outline" data-cookie="essential">Essential only</button><button type="button" class="btn btn-light" data-cookie="all">Accept</button></div>
+</div>` : ''}
 `}
 </body>
 </html>`;

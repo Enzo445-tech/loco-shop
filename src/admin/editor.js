@@ -7,6 +7,7 @@ import { getSlides } from '../db.js';
 import { sanitizeHtml } from './sanitize.js';
 import { icon, iconScript } from './views.js';
 import { clean404, cleanClosed, get404, getClosed } from '../special.js';
+import { BANNER_INTERVALS, bannerInterval, bannerMessages, cleanBannerMessages, DEFAULT_COOKIE_TEXT } from '../banner.js';
 
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -23,6 +24,10 @@ const CLEAN = {
   banner_text: (v) => str(v, 200),
   banner_link_text: (v) => str(v, 40),
   banner_link: (v) => safeHref(v),
+  banner_messages: (v) => JSON.stringify(cleanBannerMessages(v)),
+  banner_interval: (v) => String(BANNER_INTERVALS.includes(Number(v)) ? Number(v) : 5),
+  cookie_banner: (v) => (v ? '1' : '0'),
+  cookie_text: (v) => str(v, 400),
   logo_key: key,
   favicon_key: key,
   footer_copyright: (v) => str(v, 80) || 'LOCO Clothings',
@@ -52,7 +57,8 @@ function editorState(settings, draft, legacySlides) {
     menu_header: header,
     menu_footer: footerMenu(s),
     banner_enabled: s.banner_enabled === '1',
-    banner_text: s.banner_text || '', banner_link_text: s.banner_link_text || '', banner_link: s.banner_link || '',
+    banner_messages: bannerMessages(s), banner_interval: bannerInterval(s),
+    cookie_banner: s.cookie_banner !== '0', cookie_text: s.cookie_text || DEFAULT_COOKIE_TEXT,
     logo_key: s.logo_key || '', favicon_key: s.favicon_key || '',
     footer_copyright: s.footer_copyright || 'LOCO Clothings',
     instagram_url: s.instagram_url || '', tiktok_url: s.tiktok_url || '',
@@ -68,7 +74,7 @@ const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=9" defer></script>
-<script src="/admin-assets/editor.js?v=6" defer></script>
+<script src="/admin-assets/editor.js?v=7" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">

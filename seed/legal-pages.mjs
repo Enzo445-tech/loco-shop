@@ -1,0 +1,123 @@
+// Génère les pages légales (Terms, Privacy, Cookies) à jour avec le site actuel.
+// Les conditions de retour viennent de src/legal.js : les mêmes que sur le formulaire /returns.
+// Usage : node seed/legal-pages.mjs > fichier.sql  puis  wrangler d1 execute DB --remote --file fichier.sql
+import { returnConditionsHtml, RETURN_WINDOW_DAYS } from '../src/legal.js';
+
+const UPDATED = 'December 3, 2026';
+
+export const TERMS = `
+<p><em>Last updated: ${UPDATED}</em></p>
+<p>These Terms and Conditions govern the use of the website lococlothings.com and the purchase of products from LOCO Clothings. If you have any questions, please contact us through the <a href="/contact">Contact page</a>.</p>
+<p>By placing an order, you confirm that you have read and accepted these Terms. LOCO Clothings may update them at any time: the version that applies to your order is the one published on the day you place it.</p>
+
+<h2>1. Orders</h2>
+<p>By placing an order, you confirm that:</p>
+<ul><li>You are of legal age and legally capable of entering into a contract.</li><li>The personal information you provide is accurate and complete.</li><li>You are not using a false name or another person's identity.</li></ul>
+<p>The contract is formed once your payment is accepted. You then receive a confirmation with your order details and prices. Your order number (for example LOCO-1001) is needed for any request about your order.</p>
+
+<h2>2. Prices and payment</h2>
+<p>Prices are shown in euros (€), taxes included. Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by SumUp; LOCO Clothings never sees or stores your card details.</p>
+
+<h2>3. Delivery</h2>
+<p>Orders are shipped with tracking, using the carrier you choose at checkout. Delivery times are indicated at checkout and are estimates. For deliveries outside the European Union, customs duties and import taxes may apply and are paid by the customer.</p>
+<p><strong>Unclaimed parcels.</strong> If a parcel cannot be delivered and comes back to us, we notify you by email. You then have 14 days to contact us to arrange a new shipment (at your expense). After this period, the order may be considered abandoned and the product price is refunded, excluding shipping costs.</p>
+
+<h2>4. Right of withdrawal</h2>
+<p>In accordance with European Directive 2011/83/EU and the French Consumer Code, you have ${RETURN_WINDOW_DAYS} days from the day you receive your order to withdraw from your purchase, without giving any reason. To exercise this right, use the <a href="/returns">Returns form</a> within this period, then follow the return conditions below.</p>
+
+<h2>5. Return conditions</h2>
+${returnConditionsHtml()}
+
+<h2>6. Liability and guarantees</h2>
+<p>We do our best to keep the information on the website accurate, but we cannot guarantee that it is free of errors. Your statutory consumer rights remain fully protected, including the legal guarantee of conformity (Articles L.217-1 et seq. of the French Consumer Code) and the guarantee against hidden defects (Articles 1641 et seq. of the French Civil Code).</p>
+
+<h2>7. Personal data</h2>
+<p>How we use your data is explained in our <a href="/page/privacy-policy">Privacy Policy</a> and our <a href="/cookie-policy">Cookie Policy</a>.</p>
+
+<h2>8. Severability</h2>
+<p>If any provision of these Terms is found void or unenforceable, the other provisions remain valid.</p>
+
+<h2>9. Governing law and disputes</h2>
+<p>These Terms are governed by French law. In case of a dispute, please contact us first so we can find an amicable solution. You may also refer to a consumer mediator, free of charge, in accordance with Articles L.611-1 et seq. of the French Consumer Code.</p>
+`.trim();
+
+export const PRIVACY = `
+<p><em>Last updated: ${UPDATED}</em></p>
+<p>LOCO Clothings ("we", "us") respects your privacy. This policy explains which personal data we collect on lococlothings.com, why, how long we keep it, and what your rights are. LOCO Clothings is the data controller. For any question, contact us through the <a href="/contact">Contact page</a>.</p>
+
+<h2>Data we collect</h2>
+<ul>
+<li><strong>When you order:</strong> name, email address, phone number, shipping address, the products you buy and your order history. Card details are entered on SumUp's secure payment form: we never see or store them.</li>
+<li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
+<li><strong>When you contact us:</strong> your name, email address and message.</li>
+<li><strong>When you browse:</strong> our hosting provider processes technical data (IP address, browser type) to deliver the website and protect it from abuse. We do not use advertising or tracking tools.</li>
+</ul>
+
+<h2>Why we use it</h2>
+<ul>
+<li>To process, ship and follow up your orders, returns and refunds (performance of the contract).</li>
+<li>To answer your messages (your request).</li>
+<li>To keep our accounting records (legal obligation).</li>
+<li>To prevent fraud and keep the website secure (legitimate interest).</li>
+</ul>
+<p>We never sell your data. We only send you marketing emails if you have agreed to it, and you can unsubscribe at any time.</p>
+
+<h2>Who receives it</h2>
+<p>Only the service providers we need to run the shop, and only for that purpose:</p>
+<ul>
+<li><strong>SumUp</strong>: payment processing.</li>
+<li><strong>Cloudflare</strong>: website hosting, database and secure storage of files (including return videos and photos).</li>
+<li><strong>Postal and delivery services</strong> (such as La Poste): delivery of your parcel (name, address and, if needed, phone number).</li>
+<li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
+</ul>
+<p>Some of these providers may process data outside the European Union. In that case, the transfer is protected by appropriate safeguards, such as the European Commission's standard contractual clauses.</p>
+
+<h2>How long we keep it</h2>
+<ul>
+<li>Orders and invoices: 10 years, as required by French accounting law.</li>
+<li>Return requests, videos and photos: up to 3 years after the request is closed.</li>
+<li>Contact messages: up to 3 years after our last exchange.</li>
+<li>Backups of our database are kept for 30 days.</li>
+</ul>
+
+<h2>Your rights</h2>
+<p>Under the GDPR, you can access, correct or delete your data, limit or object to its use, and receive it in a portable format. To exercise these rights, contact us through the <a href="/contact">Contact page</a>. We answer within one month. Some data (such as invoices) must be kept for the legal period even if you ask us to delete it.</p>
+<p>You can also file a complaint with the CNIL (www.cnil.fr) or with the data protection authority of your country.</p>
+
+<h2>Cookies</h2>
+<p>We only use what is strictly necessary to run the website. See our <a href="/cookie-policy">Cookie Policy</a>.</p>
+
+<h2>Changes</h2>
+<p>We may update this policy to reflect changes to our shop or to the law. The date at the top shows the latest version.</p>
+`.trim();
+
+export const COOKIES = `
+<p><em>Last updated: ${UPDATED}</em></p>
+<p>This policy explains what is stored on your device when you visit lococlothings.com.</p>
+
+<h2>In short</h2>
+<p>We only use cookies and storage that are <strong>strictly necessary</strong> for the website to work: your cart, the checkout and the secure payment. We use <strong>no advertising cookies, no tracking cookies and no Google Analytics</strong>.</p>
+
+<h2>What we store</h2>
+<ul>
+<li><strong>Your cart</strong> (loco_cart, stored in your browser): remembers the items in your cart. Kept until you empty your cart or clear your browser data.</li>
+<li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout and your discount code if you go back a step. Deleted when you close the tab.</li>
+<li><strong>Your cookie choice</strong> (loco_consent, stored in your browser): remembers your answer to the cookie banner so we do not ask again.</li>
+<li><strong>Secure payment</strong>: SumUp's payment form may use its own strictly necessary cookies to process your payment safely and prevent fraud.</li>
+<li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks.</li>
+</ul>
+
+<h2>Your choice</h2>
+<p>Because these technologies are necessary for the website to work, they do not require your consent. If we ever add optional cookies (for example to measure visits), they will only be used if you click "Accept" in the cookie banner.</p>
+<p><a href="/cookie-policy#settings">Change my cookie settings</a></p>
+<p>You can also delete cookies and stored data at any time in your browser settings. Your cart will then be emptied.</p>
+
+<h2>Questions</h2>
+<p>Contact us through the <a href="/contact">Contact page</a>.</p>
+`.trim();
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const q = (s) => `'${s.replace(/'/g, "''")}'`;
+  const rows = [['terms-and-conditions', TERMS], ['privacy-policy', PRIVACY], ['cookie-policy', COOKIES]];
+  for (const [slug, body] of rows) console.log(`UPDATE pages SET body_html = ${q(body)}, updated_at = datetime('now') WHERE slug = ${q(slug)};`);
+}

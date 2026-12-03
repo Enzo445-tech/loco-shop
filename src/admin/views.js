@@ -1,6 +1,7 @@
 // Pages de l'admin (pensées pour l'ordinateur, utilisables sur téléphone)
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
+import { isClosed } from '../special.js';
 
 export const eur = (cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const dt = (s) => (s ? new Date(s.replace(' ', 'T') + (s.includes('Z') ? '' : 'Z')).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : '—');
@@ -99,7 +100,7 @@ ${iconScript}
 <header class="topbar">
   <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO Clothings</span></a>
   ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Les paiements passent par le compte de test SumUp : aucun argent réel.">${icon('info')}Mode test</span>` : ''}
-  ${settings.shop_closed === '1' ? html`<a class="top-closed" href="/admin/editor" title="Tes clients voient la page « boutique fermée ». Pour rouvrir : Modifier le site, Boutique fermée.">${icon('clock')}Boutique fermée</a>` : ''}
+  ${isClosed(settings) ? html`<a class="top-closed" href="/admin/editor" title="Tes clients voient la page « boutique fermée ». Pour rouvrir : Modifier le site, Boutique fermée.">${icon('clock')}Boutique fermée</a>` : ''}
   <div class="top-actions">
     <a class="top-btn" href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir la boutique</span></a>
     <form method="post" action="/admin/logout"><button class="top-btn" type="submit" title="Se déconnecter">${icon('logout')}<span>Déconnexion</span></button></form>

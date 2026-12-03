@@ -192,7 +192,7 @@ app.post('/contact', async (c) => {
 // ---------- Retours ----------
 app.get('/returns', (c) => c.html(layout(c, {
   title: 'Returns', description: 'Request a return or an exchange for your LOCO Clothings order.',
-  body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS }), scripts: ['/js/returns.js?v=1'],
+  body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS }), scripts: ['/js/returns.js?v=2'],
 })));
 const returnsApi = (fn) => async (c) => {
   try { return c.json(await fn(c)); } catch (e) {

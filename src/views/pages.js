@@ -3,6 +3,23 @@ import { icons } from './icons.js';
 import { breadcrumb, media, money, productGrid } from './layout.js';
 import { SORTS } from '../db.js';
 import { SECTION_TYPES } from '../theme.js';
+import { parisToDate, reopenAt } from '../special.js';
+import { returnConditionsHtml, VIDEO_RULES } from '../legal.js';
+
+// Compte à rebours (fiche produit, section de page, boutique fermée) ; même présentation partout
+// done : texte affiché à la fin (sinon la page se recharge)
+export const countdownBlock = ({ at, label, showDate = true, done = '', cls = '' }) => html`
+  <div class="countdown ${cls}" data-countdown="${at.toISOString()}" ${done ? raw('data-cd-done') : ''} role="timer" aria-live="off">
+    <div data-cd-run>
+      ${label ? html`<p class="cd-label">${label}</p>` : ''}
+      <div class="cd-time">
+        <span><b data-cd="d">--</b><small>days</small></span><span><b data-cd="h">--</b><small>hours</small></span>
+        <span><b data-cd="m">--</b><small>min</small></span><span><b data-cd="s">--</b><small>sec</small></span>
+      </div>
+      ${showDate ? html`<p class="cd-date">${at.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} (Paris time)</p>` : ''}
+    </div>
+    ${done ? html`<p class="cd-label cd-end" data-cd-end hidden>${done}</p>` : ''}
+  </div>`;
 
 // ---------- Accueil ----------
 const paragraphs = (t) => String(t || '').split(/\n{2,}/).map((p) => html`<p>${p.split('\n').map((l, i) => (i ? html`<br>${l}` : l))}</p>`);
@@ -43,6 +60,19 @@ const SECTIONS = {
   image: (sec) => {
     const img = sec.image_key ? html`<img src="${media(sec.image_key)}" alt="${sec.title}" loading="lazy">` : html`<div class="img-ph wide"></div>`;
     return html`<section class="bigimg">${sec.link ? html`<a href="${sec.link}"${linkAttrs(sec.link)}>${img}</a>` : img}${sec.title ? html`<p class="bigimg-title">${sec.title}</p>` : ''}</section>`;
+  },
+  countdown: (sec) => {
+    const at = parisToDate(sec.at);
+    if (!at) return html`<section class="section container cdsec"><p class="muted-note">Countdown: choose a date</p></section>`;
+    const over = at <= new Date();
+    if (over && !sec.end_text) return '';
+    return html`
+  <section class="section container cdsec">
+    ${sec.title ? html`<h2 class="h2">${sec.title}</h2>` : ''}
+    ${over ? html`<div class="countdown"><p class="cd-label cd-end">${sec.end_text}</p></div>`
+      : countdownBlock({ at, label: sec.label, showDate: sec.show_date, done: sec.end_text || ' ' })}
+    ${sec.button_text && sec.button_link ? html`<a class="btn btn-outline cdsec-btn" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text}</a>` : ''}
+  </section>`;
   },
   text: (sec) => html`
   <section class="section container textsec ${sec.align === 'left' ? '' : 'is-center'}">
@@ -153,14 +183,7 @@ export function productView({ product: p, others, url }) {
         <p class="pdp-price" data-price>${money(firstAvail ? firstAvail.price_cents : p.price_cents)}</p>
 
         ${upcoming ? html`
-        <div class="countdown" data-countdown="${upcoming.toISOString()}" role="timer" aria-live="off">
-          <p class="cd-label">Available in</p>
-          <div class="cd-time">
-            <span><b data-cd="d">--</b><small>days</small></span><span><b data-cd="h">--</b><small>hours</small></span>
-            <span><b data-cd="m">--</b><small>min</small></span><span><b data-cd="s">--</b><small>sec</small></span>
-          </div>
-          <p class="cd-date">${upcoming.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} (Paris time)</p>
-        </div>` : ''}
+        ${countdownBlock({ at: upcoming, label: 'Available in' })}` : ''}
         <form class="buy" data-buy data-variants="${variantsJson}" ${upcoming ? raw('data-upcoming') : ''}>
           ${sizes.length ? optionGroup('Size', 'size', sizes) : ''}
           ${colors.length ? optionGroup('Color', 'color', colors) : ''}
@@ -178,7 +201,7 @@ export function productView({ product: p, others, url }) {
 
         <div class="label">Share</div>
         <div class="share">
-          <a href="https://www.facebook.com/sharer/sharer.php?u=${share}" target="_blank" rel="noopener" aria-label="Share on Facebook">${icons.facebook()}</a>
+          <button type="button" data-share-ig="${url}" aria-label="Share on Instagram">${icons.instagramSmall()}</button>
           <a href="https://twitter.com/intent/tweet?url=${share}&text=${shareText}" target="_blank" rel="noopener" aria-label="Share on X">${icons.x()}</a>
           <a href="https://pinterest.com/pin/create/button/?url=${share}&description=${shareText}" target="_blank" rel="noopener" aria-label="Share on Pinterest">${icons.pinterest()}</a>
           <button type="button" data-share="${url}" aria-label="Share link">${icons.share()}</button>
@@ -354,6 +377,7 @@ export const closedView = (p, settings) => html`
     ${p.image_key ? html`<img class="special-img" src="${media(p.image_key)}" alt="">` : ''}
     <h1 class="h1">${p.title}</h1>
     ${String(p.text || '').split(/\n\s*\n/).filter(Boolean).map((t) => html`<p>${t}</p>`)}
+    ${reopenAt(p) && p.show_countdown && reopenAt(p) > new Date() ? countdownBlock({ at: reopenAt(p), label: p.countdown_label, cls: 'closed-cd' }) : ''}
     ${p.show_socials && (settings.instagram_url || settings.tiktok_url) ? html`<div class="closed-social">
       ${settings.instagram_url ? html`<a href="${settings.instagram_url}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram()}</a>` : ''}
       ${settings.tiktok_url ? html`<a href="${settings.tiktok_url}" target="_blank" rel="noopener" aria-label="TikTok">${icons.tiktok()}</a>` : ''}
@@ -365,6 +389,11 @@ export const returnsView = ({ reasons, maxPhotos }) => html`
   <div class="container page returns" data-returns data-max-photos="${maxPhotos}">
     <h1 class="h1">Returns</h1>
     <p class="ret-intro">Request a refund or an exchange in a few steps. Have your order number ready: you will find it in your order confirmation.</p>
+    <details class="ret-conditions" open>
+      <summary>Return conditions</summary>
+      <div class="rich">${raw(returnConditionsHtml())}</div>
+      <p class="muted">These are the same conditions as in our <a href="/page/terms-and-conditions">Terms and Conditions</a>.</p>
+    </details>
 
     <form class="form ret-find" data-ret-find novalidate>
       <label class="field"><span class="label">Order number</span><input name="number" required maxlength="30" placeholder="LOCO-1001" autocomplete="off"></label>
@@ -397,8 +426,12 @@ export const returnsView = ({ reasons, maxPhotos }) => html`
         <label class="field"><span class="label">Tell us more</span><textarea name="description" required rows="5" maxlength="3000" placeholder="Describe the problem: fit, defect, what you expected…"></textarea></label>
       </fieldset>
 
-      <fieldset><legend class="co-legend">4. Photos and video</legend>
-        <p class="muted ret-hint">Optional, but very helpful for a damaged or wrong item. Up to ${maxPhotos} photos and 1 video (50 MB max).</p>
+      <fieldset><legend class="co-legend">4. Video and photos</legend>
+        <div class="ret-video-rules">
+          <p><strong>A video is required.</strong> Without a clear video, your request may be refused.</p>
+          <ul>${VIDEO_RULES.map((r) => html`<li>${r}</li>`)}</ul>
+        </div>
+        <p class="muted ret-hint">1 video (50 MB max) and up to ${maxPhotos} photos (optional).</p>
         <div class="ret-files" data-ret-files></div>
         <div class="ret-add">
           <label class="btn btn-outline ret-pick">Add photos<input type="file" accept="image/*" multiple data-ret-photos hidden></label>
@@ -407,7 +440,7 @@ export const returnsView = ({ reasons, maxPhotos }) => html`
       </fieldset>
 
       <label class="consent"><input type="checkbox" name="consent" required>
-        <span>I confirm the items are returned with their tags and in their original condition, unless they arrived damaged. I accept the <a href="/page/terms-and-conditions">Terms and Conditions</a> and the <a href="/page/privacy-policy">Privacy Policy</a>.</span></label>
+        <span>I have read the return conditions above. I confirm the items are returned with their tags and in their original condition, unless they arrived damaged, and that my video shows the item from every side. I accept the <a href="/page/terms-and-conditions">Terms and Conditions</a> and the <a href="/page/privacy-policy">Privacy Policy</a>.</span></label>
       <p class="notice err" role="alert" data-ret-error hidden></p>
       <button class="btn btn-light" type="submit" data-ret-submit>Send my return request</button>
     </form>

@@ -119,6 +119,9 @@ export async function createReturn(env, body) {
   if (files.filter((f) => f.type === 'photo').length > MAX_PHOTOS || files.filter((f) => f.type === 'video').length > 1) {
     throw new ReturnError(`You can add up to ${MAX_PHOTOS} photos and 1 video.`);
   }
+  if (!files.some((f) => f.type === 'video')) {
+    throw new ReturnError('Please add a video of the item: turn it slowly all the way around and show the problem clearly.');
+  }
 
   const res = await db.prepare(`INSERT INTO return_requests (order_id, email, name, type, reason, exchange_note, description, items, files)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(order.id, order.email, `${order.first_name} ${order.last_name}`.trim(), type, reason,

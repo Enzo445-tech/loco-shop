@@ -44,9 +44,14 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* ---------- Bandeau ---------- */
 .banner { background: var(--banner-bg); color: var(--banner-fg); text-align: center; font-size: 15px; line-height: 1.3; }
-.banner p { margin: 0; padding: 10px 16px 9px; }
+.banner { overflow: hidden; }
+.banner-track { display: grid; }
+.banner-msg { grid-area: 1 / 1; margin: 0; padding: 10px 16px 9px; opacity: 0; transform: translateY(100%); transition: opacity .45s ease, transform .45s ease; visibility: hidden; }
+.banner-msg.is-on { opacity: 1; transform: none; visibility: visible; }
+.banner-msg.is-out { opacity: 0; transform: translateY(-100%); visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .banner-msg { transition: opacity .3s; transform: none !important; } }
 .banner a:hover { text-decoration: underline; }
-@media (min-width: 1024px) { .banner p { padding: 19px 16px 18px; } }
+@media (min-width: 1024px) { .banner-msg { padding: 19px 16px 18px; } }
 
 /* ---------- En-tête ---------- */
 .hdr { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -144,9 +149,10 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 @media (min-width: 1024px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .card { display: block; }
 .card-img { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--bg); }
-.card-img img { width: 100%; height: 100%; object-fit: cover; transition: opacity .3s; }
-.card-img .alt { position: absolute; inset: 0; opacity: 0; }
-@media (hover: hover) { .card:hover .has-alt .alt { opacity: 1; } }
+.card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.6,.3,1); }
+/* Survol : léger zoom de toute la photo, sans changer d'image ni ajouter d'effet lumineux */
+@media (hover: hover) { .card:hover .card-img img { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .card-img img { transition: none; } .card:hover .card-img img { transform: none; } }
 .badge { position: absolute; left: 8px; top: 8px; background: var(--fg); color: var(--bg); font: 700 11px var(--sans); text-transform: uppercase; padding: 3px 8px; }
 .card-name { margin: 24px 0 0; font-weight: 400; font-size: 16px; line-height: 1.3; text-transform: uppercase; }
 .card-price { margin: 16px 0 0; font-size: 16px; }
@@ -331,6 +337,12 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cd-time b { font: 400 32px/1.1 var(--mono, monospace); font-variant-numeric: tabular-nums; }
 .cd-time small { font: 400 11px var(--sans); text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-top: 4px; }
 .cd-date { margin: 12px 0 0; font-size: 13px; opacity: .75; }
+.cd-end { margin: 0; font-size: 16px; }
+.cdsec { text-align: center; max-width: 640px; }
+.cdsec .h2 { margin: 0 0 20px; }
+.cdsec .countdown { margin: 0 auto; }
+.cdsec-btn { max-width: 320px; margin: 20px auto 0; }
+.closed-cd { width: 100%; max-width: 420px; margin: 24px auto 8px; }
 @media (max-width: 380px) { .cd-time { gap: 4px; } .cd-time span { min-width: 50px; } .cd-time b { font-size: 26px; } }
 
 /* Code promo */
@@ -386,6 +398,16 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* ---------- Retours (/returns) ---------- */
 .ret-intro { max-width: 600px; margin: 16px 0 0; line-height: 1.6; color: var(--muted); }
+.ret-conditions { max-width: 720px; margin: 24px 0 8px; border: 1px solid var(--line); padding: 0 16px; }
+.ret-conditions summary { cursor: pointer; padding: 14px 0; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+.ret-conditions .rich ol { margin: 0 0 12px; padding-left: 20px; }
+.ret-conditions .rich li { margin: 0 0 10px; font: 14px/1.55 var(--sans); }
+.ret-conditions > p { margin: 0 0 16px; font: 13px var(--sans); }
+.ret-conditions a { text-decoration: underline; text-underline-offset: 2px; }
+.ret-video-rules { border: 1px solid var(--fg); padding: 14px 16px; font: 14px/1.55 var(--sans); }
+.ret-video-rules p { margin: 0 0 8px; }
+.ret-video-rules ul { margin: 0; padding-left: 20px; }
+.ret-video-rules li { margin: 4px 0; }
 .ret-form { gap: 40px; }
 .ret-order { margin: 0; padding: 14px 16px; border: 1px solid var(--line); line-height: 1.5; }
 .ret-items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
@@ -425,3 +447,12 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   .ret-choice, .ret-add { grid-template-columns: 1fr; }
 }
 .ret-done .explore { margin-top: 8px; font-size: 18px; }
+
+/* ---------- Bandeau cookies ---------- */
+.cookie-bar { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: 12px; max-width: 720px; margin: 0 auto; background: var(--bg); color: var(--fg); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.35); font: 14px/1.45 var(--sans); }
+.cookie-bar[hidden] { display: none; }
+.cookie-bar p { margin: 0; }
+.cookie-bar a { text-decoration: underline; text-underline-offset: 2px; }
+.cookie-btns { display: flex; gap: 10px; }
+.cookie-btns .btn { min-height: 42px; font-size: 14px; padding: 8px 14px; }
+@media (min-width: 768px) { .cookie-bar { flex-direction: row; align-items: center; bottom: 20px; } .cookie-btns { flex-shrink: 0; } .cookie-btns .btn { width: auto; } }

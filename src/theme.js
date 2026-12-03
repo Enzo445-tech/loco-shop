@@ -67,6 +67,7 @@ export const SECTION_TYPES = {
   image_text: 'Image et texte',
   image: 'Grande image',
   text: 'Texte',
+  countdown: 'Compte à rebours',
 };
 
 let n = 0;
@@ -80,6 +81,7 @@ export function defaultSection(type) {
     case 'image_text': return { type, image_key: '', title: 'TITLE', text: 'Tell your story here.', button_text: '', button_link: '', image_side: 'left' };
     case 'image': return { type, image_key: '', link: '', title: '' };
     case 'text': return { type, title: 'TITLE', text: 'Your text here.', align: 'center' };
+    case 'countdown': return { type, title: 'NEW DROP', label: 'Available in', at: '', show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products' };
     default: return null;
   }
 }
@@ -100,6 +102,8 @@ export function cleanSection(x) {
     case 'image_text': return { ...base, image_key: key(x.image_key), title: s(x.title, 120), text: s(x.text, 1500), button_text: s(x.button_text, 40), button_link: link(x.button_link), image_side: x.image_side === 'right' ? 'right' : 'left' };
     case 'image': return { ...base, image_key: key(x.image_key), link: link(x.link), title: s(x.title, 120) };
     case 'text': return { ...base, title: s(x.title, 120), text: s(x.text, 3000), align: x.align === 'left' ? 'left' : 'center' };
+    case 'countdown': return { ...base, title: s(x.title, 120), label: s(x.label, 60), at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.at || '') ? x.at : '',
+      show_date: x.show_date !== false, end_text: s(x.end_text, 160), button_text: s(x.button_text, 40), button_link: link(x.button_link) };
     default: return null;
   }
 }

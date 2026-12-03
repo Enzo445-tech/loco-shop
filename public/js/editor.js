@@ -116,6 +116,10 @@
   const toggle = (label, get, set, o = {}) => el('label', { class: 'et' },
     el('input', { type: 'checkbox', checked: Boolean(get()), onchange: (e) => { set(e.target.checked); changed(); if (o.rerender) render(); } }),
     el('span', { class: 'et-sw' }), el('span', {}, label));
+  // Date et heure (heure de Paris, comme l'ordinateur de la propriétaire)
+  const dateTime = (label, get, set, o = {}) => field(label, el('input', { type: 'datetime-local', value: get() || '',
+    onchange: (e) => { set(e.target.value); changed(); if (o.rerender) render(); } }), o.hint);
+  const inDays = (n) => { const d = new Date(Date.now() + n * 864e5); d.setMinutes(0, 0, 0); d.setHours(18); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const select = (label, options, get, set, o = {}) => field(label, el('select', {
     onchange: (e) => { set(e.target.value); changed(); if (o.rerender) render(); },
   }, options.map(([v, t]) => el('option', { value: v, selected: String(get()) === String(v) }, t))), o.hint);
@@ -228,7 +232,7 @@
   }
 
   // ---------- Contenu du panneau ----------
-  const SEC_ICONS = { slideshow: 'slides', products: 'grid', quote: 'quote', image_text: 'imagetext', image: 'image', text: 'text' };
+  const SEC_ICONS = { slideshow: 'slides', products: 'grid', quote: 'quote', image_text: 'imagetext', image: 'image', text: 'text', countdown: 'clock' };
   const SEC_HELP = {
     slideshow: 'Grandes images défilantes avec titre et bouton.',
     products: 'Une grille de produits (mis en avant, récents ou d\'une catégorie).',
@@ -236,6 +240,7 @@
     image_text: 'Une image à côté d\'un texte, pour raconter la marque.',
     image: 'Une grande photo sur toute la largeur, avec un lien.',
     text: 'Un titre et un paragraphe.',
+    countdown: 'Un compte à rebours jusqu\'à une date (sortie d\'une collection, événement…).',
   };
   const secSummary = (s) => {
     if (s.type === 'slideshow') return `${s.slides.length} diapositive${s.slides.length > 1 ? 's' : ''}`;
@@ -271,7 +276,7 @@
     return [
       el('div', { class: 'ep-intro' }, el('h2', {}, 'Modifier le site'), el('p', {}, "Clique directement sur une zone de l'aperçu, ou choisis-la ci-dessous. Rien n'est visible par tes clients avant « Publier ».")),
       el('p', { class: 'ep-group' }, 'En haut de toutes les pages'),
-      card('banner', "Bandeau d'annonce", state.banner_enabled ? state.banner_text : 'Masqué', () => open('banner')),
+      card('banner', "Bandeau d'annonce", state.banner_enabled ? (state.banner_messages.length > 1 ? `${state.banner_messages.length} messages qui défilent` : state.banner_messages[0]?.text || 'Aucun message') : 'Masqué', () => open('banner')),
       card('header', 'En-tête', 'Logo et menu', () => open('header')),
       isHome ? [
         el('p', { class: 'ep-group' }, "Sections de l'accueil"),
@@ -293,6 +298,7 @@
       el('p', { class: 'ep-group' }, 'Style du site'),
       card('look', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
       card('globe', 'Référencement Google', 'Nom du site et description', () => open('seo')),
+      card('info', 'Bandeau cookies', state.cookie_banner ? 'Affiché à la première visite' : 'Masqué', () => open('cookies')),
       el('p', { class: 'ep-group' }, 'Pages spéciales'),
       card('alert', 'Page introuvable (404)', 'Quand une adresse n\'existe pas', () => goTo('/404', 'notfound')),
       card('clock', 'Boutique fermée', state.shop_closed ? 'Fermée en ce moment' : 'Ouverte', () => goTo('/__closed', 'closed'), null, state.shop_closed ? 'warn' : ''),
@@ -315,6 +321,7 @@
       image_text: { image_key: '', title: 'OUR STORY', text: 'Tell your story here.', button_text: '', button_link: '', image_side: 'left' },
       image: { image_key: '', link: '', title: '' },
       text: { title: 'TITLE', text: 'Your text here.', align: 'center' },
+      countdown: { title: 'NEW DROP', label: 'Available in', at: inDays(7), show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products' },
     }[type];
     return { id, type, hidden: false, ...base };
   }
@@ -359,6 +366,15 @@
       body.push(text("Texte sur l'image (facultatif)", () => s.title, (v) => { s.title = v; }, { max: 120 }));
       body.push(linkPick("Un clic sur l'image mène vers", () => s.link, (v) => { s.link = v; }, { none: 'Pas de lien' }));
     }
+    if (s.type === 'countdown') {
+      body.push(text('Titre (facultatif)', () => s.title, (v) => { s.title = v; }, { max: 120, ph: 'ex. NEW DROP' }));
+      body.push(dateTime('Date et heure de fin (heure de Paris)', () => s.at, (v) => { s.at = v; }));
+      body.push(text('Texte au-dessus des chiffres', () => s.label, (v) => { s.label = v; }, { max: 60, ph: 'ex. Available in' }));
+      body.push(toggle('Afficher la date en dessous', () => s.show_date, (v) => { s.show_date = v; }));
+      body.push(text('Message quand c\'est terminé', () => s.end_text, (v) => { s.end_text = v; }, { max: 160, ph: 'ex. Available now', hint: 'Vide = la section disparaît toute seule à la fin du compte à rebours.' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
+      body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+    }
     if (s.type === 'text') {
       body.push(text('Titre', () => s.title, (v) => { s.title = v; }, { max: 120 }));
       body.push(text('Texte', () => s.text, (v) => { s.text = v; }, { multi: true, rows: 8, max: 3000, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }));
@@ -374,12 +390,29 @@
   }
 
   function bannerView() {
-    return [head("Bandeau d'annonce", 'La petite bande tout en haut du site.'), el('div', { class: 'ep-body' },
+    const msgs = state.banner_messages;
+    return [head("Bandeau d'annonce", 'La petite bande tout en haut du site. Avec plusieurs messages, ils défilent l\'un après l\'autre.'), el('div', { class: 'ep-body' },
       toggle('Afficher le bandeau', () => state.banner_enabled, (v) => { state.banner_enabled = v; }),
-      text('Message', () => state.banner_text, (v) => { state.banner_text = v; }, { max: 200, ph: 'ex. Free shipping in the EU' }),
-      text('Texte du lien', () => state.banner_link_text, (v) => { state.banner_link_text = v; }, { max: 40, ph: 'ex. Learn more' }),
-      linkPick('Le lien mène vers', () => state.banner_link, (v) => { state.banner_link = v; }, { none: 'Pas de lien' }),
+      el('p', { class: 'ef-l' }, 'Messages'),
+      itemList(msgs, {
+        title: (m, i) => [el('b', {}, m.text || '(message vide)'), el('small', {}, `Message ${i + 1}${m.link ? ` · lien vers ${destName(m.link)?.[1] || m.link}` : ''}`)],
+        body: (m) => [
+          text('Message', () => m.text, (v) => { m.text = v; }, { max: 200, ph: 'ex. Free shipping in the EU' }),
+          text('Texte du lien', () => m.link_text, (v) => { m.link_text = v; }, { max: 40, ph: 'ex. Learn more' }),
+          linkPick('Le lien mène vers', () => m.link, (v) => { m.link = v; }, { none: 'Pas de lien' }),
+        ],
+        add: () => ({ text: '', link_text: '', link: '' }), addLabel: '+ Ajouter un message',
+      }),
+      select('Temps d\'affichage de chaque message', [[3, '3 secondes'], [4, '4 secondes'], [5, '5 secondes (conseillé)'], [6, '6 secondes'], [8, '8 secondes'], [10, '10 secondes']],
+        () => state.banner_interval, (v) => { state.banner_interval = +v; }, { hint: msgs.length > 1 ? 'Le défilement s\'arrête quand le client passe la souris sur le bandeau, pour lui laisser le temps de lire.' : 'Ajoute un deuxième message pour qu\'ils défilent.' }),
       el('p', { class: 'ef-h' }, 'Les couleurs du bandeau se règlent dans « Couleurs et polices ».'))];
+  }
+
+  function cookiesView() {
+    return [head('Bandeau cookies', 'Le petit encadré en bas de l\'écran à la première visite.'), el('div', { class: 'ep-body' },
+      toggle('Afficher le bandeau cookies', () => state.cookie_banner, (v) => { state.cookie_banner = v; }),
+      text('Message', () => state.cookie_text, (v) => { state.cookie_text = v; }, { multi: true, max: 400, hint: 'Un lien vers la page Cookie Policy est ajouté à la fin. Le client choisit « Accept » ou « Essential only » ; son choix est gardé et le bandeau ne revient plus.' }),
+      el('p', { class: 'ef-h' }, 'Dans l\'aperçu, le bandeau reste toujours visible pour que tu puisses le voir.'))];
   }
 
   function menuItemBody(it) {
@@ -485,6 +518,13 @@
       image('Image (facultatif)', () => p.image_key, (v) => { p.image_key = v; }, { dir: 'site', max: 1600, wide: true }),
       text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
       text('Message', () => p.text, (v) => { p.text = v; }, { multi: true, rows: 5, max: 1500, hint: 'Ex. dates de fermeture, date de retour. Laisse une ligne vide pour un nouveau paragraphe.' }),
+      el('p', { class: 'ef-l' }, 'Réouverture'),
+      toggle('Rouvrir automatiquement à une date', () => p.reopen_on, (v) => { p.reopen_on = v; if (v && !p.reopen_at) p.reopen_at = inDays(7); }, { rerender: true }),
+      p.reopen_on ? [
+        dateTime('Date et heure de réouverture (heure de Paris)', () => p.reopen_at, (v) => { p.reopen_at = v; }, { hint: 'À cette heure-là, la boutique rouvre toute seule, sans rien faire.' }),
+        toggle('Afficher un compte à rebours jusqu\'à la réouverture', () => p.show_countdown, (v) => { p.show_countdown = v; }, { rerender: true }),
+        p.show_countdown ? text('Texte au-dessus des chiffres', () => p.countdown_label, (v) => { p.countdown_label = v; }, { max: 60, ph: 'ex. Back in' }) : null,
+      ] : null,
       toggle('Afficher les liens Instagram et TikTok', () => p.show_socials, (v) => { p.show_socials = v; }),
       el('p', { class: 'ef-h' }, 'Le logo du site s\'affiche en haut de la page. Les liens des réseaux se règlent dans « Pied de page ».'))];
   }
@@ -530,6 +570,7 @@
     else if (view.kind === 'page') content = pageView(view.id);
     else if (view.kind === 'notfound') content = notFoundPanel();
     else if (view.kind === 'closed') content = closedPanel();
+    else if (view.kind === 'cookies') content = cookiesView();
     else content = listView();
     panel.replaceChildren(...[content].flat(Infinity).filter(Boolean));
     panel.scrollTop = keep;

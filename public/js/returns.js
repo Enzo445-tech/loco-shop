@@ -161,6 +161,7 @@
     if (!form.reason.value) return showError(form, 'Please choose a reason.');
     if (form.description.value.trim().length < 5) return showError(form, 'Please describe the problem in a few words.');
     if (files.some((f) => f.status === 'up')) return showError(form, 'Please wait until your files are uploaded.');
+    if (!files.some((f) => f.type === 'video' && f.status === 'ok')) return showError(form, 'Please add a video of the item: turn it slowly all the way around and show the problem clearly.');
     if (!form.consent.checked) return showError(form, 'Please accept the conditions to continue.');
     const btn = $('[data-ret-submit]');
     btn.disabled = true;
