@@ -62,9 +62,11 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Livraison par zones** (France, Union européenne, Outre-mer, Europe hors UE, Reste du monde) : prix, livraison offerte dès…, délai affiché au client, pays rangés avec petits drapeaux (`seed/media/flags`, servis sur `/media/flags/`). Code : `src/shipping.js` (réglage JSON `shipping_rates`). Les tarifs en ligne sont encore à 0 tant qu'elle ne les a pas saisis.
    - **Formulaire de retour** `/returns` (lien « Returns » dans Customer Care, au-dessus de Holiday Returns) : n° de commande + e-mail, choix des articles, remboursement ou échange, motif, description, jusqu'à 6 photos (réduites dans le navigateur) et 1 vidéo (50 Mo max). Fichiers privés dans R2 `returns/<id commande>/` (bloqués sur `/media`, servis seulement via l'admin). Admin : menu **Retours** (`src/admin/returns.js`), statuts Nouvelle → Acceptée → Colis reçu → Remboursée/Échangée (ou Refusée), note interne, encart sur la fiche commande. Code public : `src/returns.js`, `public/js/returns.js`. Table `return_requests` (migration 0008), incluse dans les sauvegardes.
 
+8. **Clients** (`src/admin/customers.js`, menu « Clients ») : liste tirée des commandes payées, regroupée par e-mail (minuscules), recherche (nom, e-mail, téléphone, ville, n° de commande), tri, chiffres (clients, fidèles, dépense moyenne, nouveaux du mois). Fiche `/admin/customers/view?email=…` : total dépensé net, commandes, articles achetés, messages reçus, retours, dernière adresse. Bouton « Fiche client » sur chaque commande. Pas de table dédiée.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
-1. **Clients** : liste tirée des commandes, recherche, fiche client (commandes, total dépensé).
+1. ~~Clients~~ — fait (voir point 8 ci-dessus).
 2. **Prix barré** (`compare_at_price` affiché barré sur le site), **dupliquer un produit**, **stock rapide** (tableau de toutes les variantes, modifiable d'un coup).
 3. **Statistiques** : visites (compteur sans cookie), ventes par mois / produit / pays, taux de conversion.
 4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.

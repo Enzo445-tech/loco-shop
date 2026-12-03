@@ -71,6 +71,7 @@ export const ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   alert: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
   dropdown: '<path d="M4 6h16M4 12h9M4 18h9M16 14l2.5 3 2.5-3"/>',
+  customers: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M15.5 4.7a3.5 3.5 0 0 1 0 6.6M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   clear: '<path d="M7 20h10M5 15l6-11h6l-3.5 6.5M8.5 14l5 5"/><path d="m4 4 16 16"/>',
@@ -90,7 +91,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=12">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=13">
 <script src="/admin-assets/admin.js?v=9" defer></script>
 </head>
 <body>
@@ -110,6 +111,7 @@ ${iconScript}
       ${nav('/admin', 'home', 'Accueil')}
       ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
       ${nav('/admin/products', 'products', 'Produits')}
+      ${nav('/admin/customers', 'customers', 'Clients')}
       ${nav('/admin/shop/promos', 'promos', 'Codes promo')}
       ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
@@ -132,7 +134,7 @@ ${iconScript}
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=12"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=13"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -290,7 +292,8 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
         <p><b>${o.first_name} ${o.last_name}</b><br><a href="mailto:${o.email}">${o.email}</a>${o.phone ? html`<br>${o.phone}` : ''}</p>
         <h3>Adresse de livraison</h3>
         <pre class="addr">${addr}</pre>
-        <button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>
+        <div class="row-actions"><button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>
+          ${o.status !== 'pending' ? html`<a class="btn small" href="/admin/customers/view?email=${encodeURIComponent(o.email.trim().toLowerCase())}">${icon('customers')}Fiche client</a>` : ''}</div>
         ${o.weight_g ? html`<p class="muted">Poids des articles (sans emballage ni cadeau) : ${o.weight_g} g</p>` : ''}
       </section>
 
