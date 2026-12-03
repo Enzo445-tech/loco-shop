@@ -81,6 +81,7 @@ export function cleanProfile(p) {
         id: /^[a-z0-9-]{1,30}$/.test(r?.id || '') ? r.id : uid('r', `${i}${j}`),
         name: str(r?.name, 60) || DEFAULT_RATE_NAME,
         days: str(r?.days, 60),
+        description: str(r?.description, 160),
         min_g: min || null,
         max_g: max,
         price_cents: int(r?.price_cents),
@@ -134,7 +135,7 @@ const zoneFor = (profile, country) => profile.zones.find((z) => z.countries.incl
 
 // Pays proposés au client = tous les pays des zones (France d'abord, puis ordre alphabétique)
 export function shippingCountries(settings) {
-  return shippingProfile(settings).zones.flatMap((z) => z.countries)
+  return shippingProfile(settings).zones.filter((z) => z.rates.length).flatMap((z) => z.countries)
     .sort((a, b) => (a === 'FR' ? -1 : b === 'FR' ? 1 : LIST[a][0].localeCompare(LIST[b][0])));
 }
 
@@ -155,7 +156,7 @@ export function methodsFor(settings, country, weightG, subtotalCents, freeShippi
     const id = optionId(r.name);
     if (seen.has(id)) return null;
     seen.add(id);
-    return { id, name: r.name, description: '', days: r.days, price_cents: free ? 0 : r.price_cents, carrier: r.carrier, pickup: r.pickup };
+    return { id, name: r.name, description: r.description, days: r.days, price_cents: free ? 0 : r.price_cents, carrier: r.carrier, pickup: r.pickup };
   }).filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
 }
 

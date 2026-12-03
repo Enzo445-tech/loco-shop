@@ -49,7 +49,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
   - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0015` — toutes appliquées en local et en ligne
+  - `migrations/0001…0016` — toutes appliquées en local et en ligne
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
@@ -170,10 +170,20 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Testé en local avec un faux Boxtal (le XML réel, prix modulés selon le poids). **Pas encore vu avec ses vraies clés** : si l'encadré affiche une erreur, c'est le premier endroit à regarder (format du code postal, `expediteur.type`, droits de l'application v3 sur l'API v1).
    - En ligne, ses zones ont encore les anciens modes « Standard shipping » (Perso, 0 €) : elle ajoute Mondial Relay avec « Ajouter un transporteur », met ses prix client, puis supprime l'ancien mode.
 
+26. **Livraison, version 3 (celle qu'elle a demandée, 3 décembre 2026 — remplace la présentation du point 25)** : « la page est vide, je sélectionne le transporteur, ça m'ouvre une fenêtre avec des règles : nom, description, poids, prix, zone dans un menu déroulant, ni plus ni moins ».
+   - Page `/admin/shop/shipping` : titre + bouton « Ajouter un transporteur » ; liste des transporteurs (logo, nom, description, zone, prix résumé), clic = fenêtre de modification. Vide = petit encart « Aucun transporteur ».
+   - « Ajouter un transporteur » → tuiles avec logo (`CATALOG` dans `public/js/admin.js` : Mondial Relay point relais `MONR-CpourToi` / domicile `MONR-DomicileFrance`, Colissimo `POFR-ColissimoAccess` / `POFR-ColissimoExpert` / `POFR-ColissimoPickupStation`, Chronopost `CHRP-ChronoShoptoShop` / `CHRP-Chrono18`, Relais Colis `SOGP-RelaisColis`, UPS `UPSE-Standard`, Autre = tarif perso). Logos : `https://resource.boxtal.com/images/carriers/<code opérateur>.png` (non vérifié depuis l'environnement cloud), sinon pastille de couleur avec initiales.
+   - Fenêtre : nom vu par le client (anglais), description (anglais, affichée au paiement), zone (menu déroulant + « Nouvelle zone… » + lien « Pays »), règles poids de… à… g → prix, « Ajouter une règle de poids ». À droite : « Ce que ça te coûte » (grille Boxtal TTC de la zone). Enregistrer / Supprimer enregistrent tout de suite (envoi du formulaire caché). Plus de délai affiché ni de « livraison offerte dès » dans l'écran (la livraison offerte passe par le menu Offres ; les anciennes valeurs restent dans les données).
+   - Données : inchangées (`shipping_profile`, lignes `rates` à plat), + `description` par ligne. Un transporteur = les lignes d'un même nom dans une zone. Les zones sans transporteur restent (proposées dans le menu) mais ne livrent pas (`shippingCountries` ne compte que les zones qui ont des lignes).
+   - **Adresse d'expédition** (code postal + ville) dans Réglages → Paramètres (`ship_from_postal`, `ship_from_city`) : sert aux grilles Boxtal (et plus tard aux étiquettes). La carte « Ton colis » et le poids d'emballage global ont disparu.
+   - **Poids sur la fiche produit** (migration 0016, `products.ship_pack_g`, appliquée en local et en ligne) : « Poids du produit dans son emballage » (`weight_g`, ex. chaîne + pochette) et « Poids de l'emballage d'expédition » (`ship_pack_g`, carton / enveloppe + petits cadeaux). Poids du colis = somme des produits + l'emballage d'expédition **le plus lourd** du panier, compté une fois (`quoteCart` dans `src/promos.js`, commande manuelle `src/admin/manual.js`).
+   - Correctif : le gestionnaire global « anti double clic » (`submit` dans `admin.js`) ignore maintenant les formulaires `method="dialog"` (sinon une fenêtre restait bloquée après un message d'erreur).
+   - Elle a demandé de **ne pas toucher au site public** pour l'instant (le choix du point relais au paiement viendra après).
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0015 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0016 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=22, site.js v=18, admin.css v=31, admin.js v=19, editor.js v=10, returns.js v=4.
+- Versions des fichiers : site.css v=22, site.js v=18, admin.css v=32, admin.js v=20, editor.js v=10, returns.js v=4.
 - **Prochaine étape prévue : relier Brevo avec elle (point 20, « Reste à faire »)**, puis Postmark (partie B).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :

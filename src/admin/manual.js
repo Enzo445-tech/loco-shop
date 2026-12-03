@@ -170,7 +170,7 @@ export function manualOrderRoutes(admin, page) {
     }
     if (!wanted.size) return fail('Ajoute au moins un article.');
     const ids = [...wanted.keys()];
-    const { results: rows } = await db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, p.name, p.weight_g,
+    const { results: rows } = await db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, p.name, p.weight_g, p.ship_pack_g,
         (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) image_key
       FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
     if (rows.length !== ids.length) return fail("Un des articles n'existe plus. Recharge la page.");
@@ -184,7 +184,7 @@ export function manualOrderRoutes(admin, page) {
     const shipping = hand ? 0 : money(b.shipping);
     const discount = Math.min(money(b.discount), subtotal);
     const total = subtotal - discount + shipping;
-    const weight = lines.reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0);
+    const weight = lines.reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0) + Math.max(0, ...lines.map((l) => l.ship_pack_g || 0));
     const method = (PAYMENT_METHODS.includes(b.payment_method) ? b.payment_method : 'Autre');
     const shipMethod = hand ? 'Remise en main propre' : clean(b.shipping_method, 60);
     const test = isTestMode(c.get('settings')) && b.test ? 1 : 0;

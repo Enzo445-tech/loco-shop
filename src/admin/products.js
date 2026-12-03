@@ -146,7 +146,11 @@ const editView = ({ p, categories, error, vatFree }) => {
         <p class="hint">Le prix barré est l'ancien prix, affiché barré à côté du prix (ex. <s>20,00 €</s> 14,00 €). Laisse vide s'il n'y a pas de promotion.</p>
         <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
           ${categories.map((c) => html`<option value="${c.id}" ${c.id === p.category_id ? raw('selected') : ''}>${c.name}</option>`)}</select></label>
-        <label class="fld"><span>Poids du produit seul (grammes)</span><input name="weight_g" type="number" min="0" max="30000" value="${p.weight_g || 0}" class="num"><small class="hint">Sans l'emballage d'expédition ni les cadeaux : ils sont comptés à part.</small></label>
+        <div class="grid2 weights">
+          <label class="fld"><span>Poids du produit dans son emballage</span><span class="prefix suffix"><input name="weight_g" inputmode="numeric" value="${p.weight_g || ''}" placeholder="0"><em>g</em></span><small class="hint">Ex. la chaîne dans sa pochette.</small></label>
+          <label class="fld"><span>Poids de l'emballage d'expédition</span><span class="prefix suffix"><input name="ship_pack_g" inputmode="numeric" value="${p.ship_pack_g || ''}" placeholder="0"><em>g</em></span><small class="hint">Carton ou enveloppe, avec les petits cadeaux.</small></label>
+        </div>
+        <p class="hint">Poids du colis = produits + l'emballage d'expédition le plus lourd du panier (compté une seule fois).</p>
       </section>
       <section class="card">
         <h2>Étiquette sur la photo</h2>
@@ -266,6 +270,7 @@ function readForm(f) {
     badge_text: String(f.badge_text || '').trim().slice(0, 20),
     category_id: Number(f.category_id) || null,
     weight_g: Math.max(0, Math.min(30000, parseInt(f.weight_g, 10) || 0)),
+    ship_pack_g: Math.max(0, Math.min(30000, parseInt(f.ship_pack_g, 10) || 0)),
     active: f.active ? 1 : 0,
     featured: f.featured ? 1 : 0,
     slug: slugify(f.slug || f.name),
@@ -392,16 +397,16 @@ export function productRoutes(admin, page) {
     v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);
 
     let id = old?.id;
-    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.badge_on, v.badge_text, v.category_id, v.active, v.featured, v.weight_g, v.publish_at, v.sales_at];
+    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.badge_on, v.badge_text, v.category_id, v.active, v.featured, v.weight_g, v.ship_pack_g, v.publish_at, v.sales_at];
     if (isNew) {
-      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, publish_at, sales_at)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
       id = r.meta.last_row_id;
     }
     const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
     await db.batch([
       ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, compare_at_cents = ?, badge_on = ?, badge_text = ?, category_id = ?,
-                                    active = ?, featured = ?, weight_g = ?, publish_at = ?, sales_at = ? WHERE id = ?`).bind(...fields, id)]),
+                                    active = ?, featured = ?, weight_g = ?, ship_pack_g = ?, publish_at = ?, sales_at = ? WHERE id = ?`).bind(...fields, id)]),
       db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
       ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
       ...(old?.variants || []).filter((o) => !keepIds.has(o.id)).map((o) => db.prepare('DELETE FROM variants WHERE id = ?').bind(o.id)),
@@ -428,9 +433,9 @@ export function productRoutes(admin, page) {
     if (!p) return c.redirect('/admin/products', 303);
     const name = `${p.name} (copie)`.slice(0, 120);
     const slug = await uniqueSlug(db, 'products', slugify(name));
-    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, publish_at, sales_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, NULL, NULL)`)
-      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.badge_on ?? 1, p.badge_text || '', p.category_id, p.weight_g).run();
+    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, NULL, NULL)`)
+      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.badge_on ?? 1, p.badge_text || '', p.category_id, p.weight_g, p.ship_pack_g || 0).run();
     const id = r.meta.last_row_id;
     await db.batch([
       ...p.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),

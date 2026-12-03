@@ -88,38 +88,18 @@ const lookView = (s) => html`
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 
-// ---------- Livraison : zones → transporteurs (Boxtal ou tarif perso) → prix client par poids ----------
+// ---------- Livraison : liste de transporteurs ; chacun = nom, description, zone, règles poids → prix ----------
 // Tout est construit dans le navigateur (public/js/admin.js, [data-ship]) à partir du JSON du profil
-const shippingView = (s, { noWeight, boxtal }) => {
+const shippingView = (s, { boxtal }) => {
   const profile = shippingProfile(s);
   const countries = ZONES.map((z) => ({ id: z.id, name: z.name, list: countriesOfZone(z.id).map((code) => [code, COUNTRIES[code]]) }));
   return html`
-  ${head('shipping', 'Boutique')}
+  <header class="ph"><div><h1>Livraison</h1><p class="muted">Les transporteurs que tes clients peuvent choisir au paiement.</p></div>
+    <button type="button" class="btn primary" data-ship-add>${icon('plus')}Ajouter un transporteur</button></header>
   <form method="post" action="/admin/shop/settings" class="settings" data-ship-form>
     <input type="hidden" name="section" value="shipping">
     <input type="hidden" name="shipping_profile" value="${JSON.stringify(profile)}">
-    <section class="card ship-base">
-      <div class="ship-base-h">
-        <h2>Ton colis</h2>
-        ${boxtal ? html`<span class="badge b-green">${icon('check')}Boxtal relié</span>` : html`<span class="badge b-grey">Boxtal non relié</span>`}
-      </div>
-      <div class="ship-base-g">
-        <label class="fld"><span>Code postal de départ</span><input data-ship-f="from_postal" value="${profile.from_postal}" maxlength="10" inputmode="numeric" placeholder="ex. 75011"></label>
-        <label class="fld"><span>Ville de départ</span><input data-ship-f="from_city" value="${profile.from_city}" maxlength="60" placeholder="ex. Paris"></label>
-        <label class="fld"><span>Poids de l'emballage</span><span class="prefix suffix"><input data-ship-f="packaging_g" value="${profile.packaging_g || ''}" inputmode="numeric" placeholder="0"><em>g</em></span></label>
-        <div class="fld"><span>Taille de l'emballage (cm)</span><div class="ship-dims">
-          <input data-ship-f="box.l" value="${profile.box.l}" inputmode="numeric" aria-label="Longueur"><i>×</i>
-          <input data-ship-f="box.w" value="${profile.box.w}" inputmode="numeric" aria-label="Largeur"><i>×</i>
-          <input data-ship-f="box.h" value="${profile.box.h}" inputmode="numeric" aria-label="Hauteur"></div></div>
-      </div>
-      <p class="hint">Sert à calculer ce que te coûte chaque envoi chez Boxtal. Le poids de l'emballage s'ajoute au poids des articles.</p>
-    </section>
-    <div data-ship data-countries="${JSON.stringify(countries)}" data-noweight="${noWeight}" data-boxtal="${boxtal ? 1 : 0}"></div>
-    <details class="card ship-testcard">
-      <summary>Tester comme un client</summary>
-      <div class="ship-test" data-ship-test></div>
-    </details>
-    <div class="savebar"><span class="muted" data-ship-dirty></span><button class="btn primary" type="submit">Enregistrer</button></div>
+    <div data-ship data-countries="${JSON.stringify(countries)}" data-boxtal="${boxtal ? 1 : 0}" data-from="${s.ship_from_postal && s.ship_from_city ? 1 : 0}"></div>
   </form>`;
 };
 
@@ -303,6 +283,14 @@ const generalView = (s, sec) => html`
       <p class="hint">En cas de doute, regarde ton dernier avis de situation ou demande à ton comptable : la franchise s'arrête si ton chiffre d'affaires dépasse le seuil légal.</p>
     </section>
     <section class="card">
+      <h2>Adresse d'expédition</h2>
+      <p class="hint">D'où partent tes colis. Sert à calculer les prix des transporteurs (et plus tard les étiquettes).</p>
+      <div class="grid2">
+        <label class="fld"><span>Code postal</span><input name="ship_from_postal" value="${s.ship_from_postal || ''}" maxlength="10" inputmode="numeric" placeholder="ex. 75011"></label>
+        <label class="fld"><span>Ville</span><input name="ship_from_city" value="${s.ship_from_city || ''}" maxlength="60" placeholder="ex. Paris"></label>
+      </div>
+    </section>
+    <section class="card">
       <h2>Délai de retour</h2>
       <p class="hint">Le client a <b>${RETURN_WINDOW_DAYS} jours à partir de la réception</b> pour demander un retour. La réception = la date où tu passes la commande « Livrée » ; sinon, la date d'expédition + ${TRANSIT_DAYS} jours d'acheminement. Une fois le délai passé, le formulaire de retour affiche un encadré qui explique que ce n'est plus possible.</p>
       <label class="check"><input type="checkbox" name="return_ext_on" value="1" ${checked(returnExtension(s).on)}> Prolongation des retours (fêtes de fin d'année)</label>
@@ -327,8 +315,7 @@ export function shopRoutes(admin, page) {
   });
   admin.get('/shop/shipping', async (c) => {
     // Produits en ligne sans poids : utile seulement si des tarifs dépendent du poids (affiché par le navigateur)
-    const r = await c.env.DB.prepare('SELECT COUNT(*) n FROM products WHERE active = 1 AND COALESCE(weight_g, 0) = 0').first();
-    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { noWeight: r?.n || 0, boxtal: boxtalConfigured(c.env) }) });
+    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { boxtal: boxtalConfigured(c.env) }) });
   });
 
   // Boxtal : grille de prix (ce que coûte l'envoi) pour un pays de destination — lecture seule, rien n'est acheté
@@ -336,8 +323,9 @@ export function shopRoutes(admin, page) {
     const q = (k, n) => String(c.req.query(k) || '').slice(0, n);
     const to = q('to', 2).toUpperCase();
     if (!REF_CITIES[to]) return c.json({ ok: false, message: 'Pas de grille Boxtal pour ce pays.' });
-    const fromPc = q('pc', 10).replace(/[^0-9A-Za-z -]/g, ''); const fromCity = q('city', 60).trim();
-    if (!fromPc || !fromCity) return c.json({ ok: false, message: 'Indique ton code postal et ta ville de départ (carte « Ton colis ») pour voir les prix Boxtal.' });
+    const st = settings(c);
+    const fromPc = String(st.ship_from_postal || ''); const fromCity = String(st.ship_from_city || '');
+    if (!fromPc || !fromCity) return c.json({ ok: false, message: 'Indique ton adresse d\'expédition dans Paramètres pour voir les prix Boxtal.' });
     const cm = (k, d) => Math.min(150, Math.max(1, parseInt(c.req.query(k), 10) || d));
     try {
       const offers = await quoteGrid(c.env, { fromPc, fromCity, to, box: { l: cm('l', 25), w: cm('w', 18), h: cm('h', 3) } });
@@ -366,14 +354,13 @@ export function shopRoutes(admin, page) {
       out.return_ext_on = f.return_ext_on ? '1' : '0';
       if (day('return_ext_from')) out.return_ext_from = day('return_ext_from');
       if (day('return_ext_until')) out.return_ext_until = day('return_ext_until');
+      out.ship_from_postal = one('ship_from_postal').replace(/[^0-9A-Za-z -]/g, '').trim().slice(0, 10);
+      out.ship_from_city = one('ship_from_city').trim().slice(0, 60);
     } else if (section === 'shipping') {
       const back = (msg) => c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(msg), 303);
       let profile;
       try { profile = cleanProfile(JSON.parse(one('shipping_profile') || '{}')); } catch { return back('Réglages illisibles, recharge la page.'); }
-      const zones = profile.zones.filter((z) => z.countries.length);
-      if (!zones.length) return back('Ajoute au moins une zone avec un pays.');
-      const empty = zones.find((z) => !z.rates.length);
-      if (empty) return back(`La zone « ${empty.name} » n'a aucun tarif : ajoute au moins une ligne avec un prix (0 pour gratuit).`);
+      const zones = profile.zones.filter((z) => z.countries.length && z.rates.length);
       out.shipping_profile = JSON.stringify(profile);
       out.shipping_countries = zones.flatMap((z) => z.countries).join(','); // gardé pour les anciennes sauvegardes
     } else return c.redirect('/admin/shop', 303);

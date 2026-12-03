@@ -47,7 +47,7 @@ const met = (lines, o) => {
 // Article offert (variante), même s'il n'est pas en vente sur le site
 async function giftVariant(db, id) {
   if (!id) return null;
-  return db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, p.name, p.slug, p.weight_g,
+  return db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, p.name, p.slug, p.weight_g, p.ship_pack_g,
     (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image_key
     FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?`).bind(id).first();
 }
@@ -130,7 +130,8 @@ export async function quoteCart(db, settings, rawItems, { code: rawCode = '', co
   discount = Math.max(0, Math.min(discount, subtotal - MIN_TOTAL));
 
   // Transporteurs : poids des articles + cadeaux
-  const weight = [...lines, ...gifts].reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0);
+  // Poids du colis : produits (dans leur emballage) + l'emballage d'expédition le plus lourd, compté une fois
+  const weight = [...lines, ...gifts].reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0) + Math.max(0, ...lines.map((l) => l.ship_pack_g || 0));
   const methods = lines.length ? methodsFor(settings, country, weight, subtotal - discount, freeShipping) : [];
   const chosen = methods.find((m) => m.id === method) || methods[0] || null;
   const shipping = chosen ? chosen.price_cents : 0;

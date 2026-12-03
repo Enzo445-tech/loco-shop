@@ -938,3 +938,53 @@ label.check.card { align-items: flex-start; }
   .mode-tbl td:nth-child(2) .prefix { width: 96px; }
   .mode-tbl, .mode-tbl tbody, .mode-tbl tr, .mode-tbl td { display: revert; }
 }
+
+/* Livraison v3 : liste de transporteurs */
+.clist { list-style: none; margin: 0; padding: 0; }
+.clist li + li { border-top: 1px solid var(--line); }
+.crow { display: grid; grid-template-columns: 40px minmax(0, 1.4fr) auto minmax(0, 1fr) 18px; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.crow:hover { background: var(--hover); }
+.crow-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.crow-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow-price { color: var(--strong); font-size: 13px; text-align: right; }
+.crow > .ic { width: 16px; height: 16px; color: var(--muted); }
+.clogo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--c); color: #fff; font-size: 13px; font-weight: 700; overflow: hidden; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+.clogo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 4px; }
+.clogo.has-img span { visibility: hidden; }
+.ship-empty { text-align: center; padding: 40px 16px; }
+.ship-empty p { margin: 4px 0; }
+.ship-empty .btn { margin-top: 14px; }
+.ship-empty-ic { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 50%; background: var(--soft); color: var(--muted); margin-bottom: 6px; }
+.ship-empty-ic .ic { width: 22px; height: 22px; }
+/* Choix du transporteur */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 14px 16px 6px !important; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; cursor: pointer; text-align: center; }
+.tile:hover { border-color: var(--strong); box-shadow: inset 0 0 0 1px var(--strong); }
+.tile .clogo { width: 48px; height: 48px; }
+.tile small { font-size: 12px; }
+/* Fenêtre d'un transporteur */
+.carrier-dlg { width: 820px; }
+.dlg-brand { display: flex; align-items: center; gap: 10px; }
+.dlg-brand .clogo { width: 28px; height: 28px; border-radius: 7px; font-size: 11px; }
+.carrier-body { display: grid; grid-template-columns: 1fr 230px; gap: 18px; margin-top: 14px !important; }
+.carrier-body .fld input, .carrier-body .fld select { width: 100%; }
+.zone-pick { display: flex; align-items: center; gap: 12px; }
+.zone-pick select { flex: 1; }
+.zone-pick .link, .carrier-body .link { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rules { margin: 0 0 4px; }
+.rules td { padding: 4px 8px 4px 0; border: 0; }
+.rules .ship-w { display: grid; grid-template-columns: 84px auto 84px auto; align-items: center; gap: 6px; }
+.rules .ship-w input { width: 100%; min-width: 0; text-align: right; }
+.rules td:nth-child(2) .prefix { width: 120px; }
+.rules td:last-child { width: 34px; padding-right: 0; }
+.carrier-dlg footer .grow { flex: 1; }
+.link-danger { color: #c70a24; }
+@media (max-width: 900px) {
+  .crow { grid-template-columns: 40px minmax(0, 1fr) 16px; }
+  .crow-zone, .crow-price { grid-column: 2; text-align: left; }
+  .crow > .ic { grid-column: 3; grid-row: 1; }
+  .carrier-body { grid-template-columns: 1fr; }
+  .rules .ship-w { grid-template-columns: 60px auto 60px auto; }
+  .rules td:nth-child(2) .prefix { width: 96px; }
+}
+.clogo > .ic { width: 55%; height: 55%; color: #fff; }
