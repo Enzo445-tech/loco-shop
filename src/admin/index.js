@@ -11,6 +11,7 @@ import { menuRoutes } from './menus.js';
 import { editorRoutes } from './editor.js';
 import { customerRoutes } from './customers.js';
 import { offerRoutes } from './offers.js';
+import { domainRoutes } from './domain.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
@@ -71,6 +72,9 @@ const FLASH = {
   page: 'Page enregistrée.',
   promo: 'Code promo créé.',
   offer: 'Offre enregistrée.',
+  domain_added: 'Domaine ajouté à Cloudflare. Passe maintenant à l\'étape 3.',
+  domain_connected: 'La boutique est maintenant sur ton domaine.',
+  domain_disconnected: 'Ton domaine affiche de nouveau l\'ancien site.',
   duplicated: 'Copie créée. Elle est masquée : change le nom, les photos ou les variantes, mets le stock, puis coche « En ligne ».',
   backup: 'Sauvegarde créée.',
   ret_status: 'Statut du retour mis à jour.',
@@ -330,6 +334,7 @@ editorRoutes(admin);
 returnRoutes(admin, page);
 customerRoutes(admin, page);
 offerRoutes(admin, page);
+domainRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

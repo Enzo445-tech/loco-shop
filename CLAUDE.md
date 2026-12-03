@@ -93,6 +93,8 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Bouton « Dupliquer » sur la fiche produit admin (`POST /admin/products/:id/duplicate`) : copie masquée « (copie) », mêmes photos (partagées, `cleanupMedia` ne supprime une photo que si plus rien ne l'utilise), variantes avec stock 0 et références vides.
    - Bug corrigé : les routes `:id{[0-9]+|new}` avalaient `/delete`, `/toggle`… (Hono n'encadre pas l'alternative). Toujours écrire `{(?:[0-9]+|new)}`.
 
+13. **Domaine** (menu Réglages → « Domaine », `src/admin/domain.js` + `src/domain.js`) : assistant en 4 étapes. 1) elle crée une clé API Cloudflare (lien pré-rempli : Zone Edit, DNS Edit, Workers Routes Edit, Workers Scripts Edit) et la met en Secret `CF_API_TOKEN` du worker — Claude n'a pas le droit de créer cette clé lui-même ; 2) domaine ajouté à Cloudflare (`POST /zones`, `jump_start` recopie les DNS existants : e-mail MX, SumUp) ; 3) elle change les serveurs de noms chez son registraire, bouton « Vérifier » (`activation_check`) ; 4) « Basculer » : copie puis retire les A/AAAA/CNAME du domaine et de www, puis domaines personnalisés Workers (`PUT /accounts/…/workers/domains`) ; « Revenir à l'ancien site » remet la copie (`domain_backup`). Réglage `domain_name` ; www → redirection 301 vers le domaine nu (middleware `src/index.js`). `CF_API_BASE` (facultatif) = adresse d'un faux Cloudflare pour les tests locaux. Turnstile couvre déjà lococlothings.com + www ; un autre domaine devrait y être ajouté.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
@@ -116,7 +118,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 2. Vider `sumup_merchant_code` de test
 3. `payment_test_mode` à 0
 4. Supprimer les commandes de test (#100…) et remettre la numérotation à zéro : `DELETE FROM sqlite_sequence WHERE name = 'orders'` après suppression, pour que la première vraie commande soit **#100**
-5. Bascule DNS de lococlothings.com vers le worker, puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
+5. Bascule DNS de lococlothings.com vers le worker (menu Domaine de l'admin, point 13), puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
 6. Fusionner `etape-1-site-public` dans `main`
 
 **En attente :** réponse du support SumUp pour Apple Pay / Google Pay.

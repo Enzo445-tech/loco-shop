@@ -591,3 +591,24 @@ input[type=datetime-local], input[type=date] { width: 100%; min-width: 0; max-wi
 .cust-filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .cust-filters input[type=search] { flex: 1 1 260px; }
 .tbl th.r { text-align: right; }
+
+/* Domaine */
+.dstep { padding-top: 16px; }
+.dstep-h { display: flex; align-items: center; gap: 12px; }
+.dstep-h h2 { margin: 0; flex: 1; }
+.dstep-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #1a1a1a; color: #fff; font-weight: 650; font-size: 13px; flex: none; }
+.dstep-n .ic { width: 16px; height: 16px; }
+.dstep.done .dstep-n { background: var(--green); }
+.dstep.todo-off { opacity: .5; }
+.dstep.todo-off .dstep-n { background: var(--muted); }
+.dstep-b { margin-top: 14px; }
+.dlist { padding-left: 20px; display: flex; flex-direction: column; gap: 12px; margin: 10px 0 14px; }
+.dlist small { display: inline-block; margin-top: 6px; line-height: 1.5; }
+.copybox { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fafafa; max-width: 460px; }
+.copybox code { flex: 1; font-size: 14px; font-weight: 600; }
+.dname { display: flex; align-items: center; gap: 8px; margin: -4px 0 16px 4px; }
+.dname .ic { width: 16px; height: 16px; color: var(--muted); }
+.drecords { margin-top: 14px; }
+.drecords summary { cursor: pointer; color: var(--muted); }
+.drecords td { word-break: break-all; }
+.flash.warn { background: #fff4d6; color: #7a4f00; box-shadow: inset 0 0 0 1px #ffe2a1; }

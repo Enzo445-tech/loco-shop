@@ -44,6 +44,11 @@ app.use('*', async (c, next) => {
   }
   c.set('settings', settings);
   c.set('categories', categories);
+  // www.lococlothings.com → lococlothings.com (une seule adresse pour Google)
+  if (settings.domain_name && new URL(c.req.url).hostname === `www.${settings.domain_name}`) {
+    const u = new URL(c.req.url);
+    return c.redirect(`https://${settings.domain_name}${u.pathname}${u.search}`, 301);
+  }
   // Aperçu de la page « boutique fermée » dans l'éditeur
   if (p === '/__closed' && c.get('preview')) {
     return c.html(layout(c, { title: getClosed(settings).title, bare: true, bodyClass: 'is-closed', body: closedView(getClosed(settings), settings) }));
