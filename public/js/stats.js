@@ -130,6 +130,8 @@
     const r = canvas.getBoundingClientRect();
     mouse = [e.clientX - r.left, e.clientY - r.top];
     if (!dragging) return;
+    // bouton relâché sans que le navigateur l'ait signalé (hors de la fenêtre, trackpad…) : on arrête
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) { stop(); return; }
     const k = 1 / (size * 0.46); // un pixel déplacé = un pixel de surface : le globe « colle » à la souris
     lon0 = dragging[2] - (e.clientX - dragging[0]) * k;
     const lat = dragging[3] + (e.clientY - dragging[1]) * k;
@@ -140,7 +142,7 @@
     while (trail.length > 2 && now - trail[0][0] > 100) trail.shift();
     lastMove = now;
   });
-  const stop = () => {
+  function stop() {
     if (!dragging) return;
     dragging = null;
     canvas.style.cursor = 'grab';
@@ -153,9 +155,14 @@
       vLat = Math.max(-MAXV, Math.min(MAXV, (last[2] - first[2]) / d));
     }
     lastMove = now;
-  };
+  }
+  // Le globe ne tourne que tant que le bouton reste enfoncé : on écoute aussi la fenêtre entière
   canvas.addEventListener('pointerup', stop);
   canvas.addEventListener('pointercancel', stop);
+  canvas.addEventListener('lostpointercapture', stop);
+  addEventListener('pointerup', stop);
+  addEventListener('blur', stop);
+  canvas.addEventListener('dragstart', (e) => e.preventDefault());
   canvas.addEventListener('pointerleave', () => { mouse = null; });
   addEventListener('resize', resize);
 

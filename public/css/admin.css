@@ -684,3 +684,26 @@ input[type=datetime-local], input[type=date] { width: 100%; min-width: 0; max-wi
 .seclist { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 10px; }
 .seclist li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
 .seclist li > .i { flex: none; margin-top: 2px; color: var(--muted, #616161); }
+
+/* ---------- Commande manuelle ---------- */
+.mo .card h3 { font-size: 13px; margin: 14px 0 8px; }
+.mo textarea { width: 100%; resize: vertical; }
+.mo-pick { position: relative; margin-bottom: 12px; }
+.mo-pick input { width: 100%; padding-left: 34px; }
+.mo-pick-ic { position: absolute; left: 10px; top: 9px; color: var(--muted); pointer-events: none; }
+.mo-pick-ic .ic { width: 16px; height: 16px; }
+.mo-results { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); list-style: none; margin: 0; padding: 6px; background: #fff; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.06); max-height: 360px; overflow-y: auto; }
+.mo-results li { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.mo-results li.hl, .mo-results li:hover { background: var(--hover); }
+.mo-results li.none { display: block; color: var(--muted); cursor: default; }
+.mo-results img, .mo-results .noimg { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
+.mo-r-name small { display: block; color: var(--muted); }
+.mo-r-stock { font-size: 12px; color: var(--muted); }
+.mo-r-price { font-weight: 600; }
+.mo-lines .num { width: 72px; text-align: right; }
+.mo-lines .mo-price { width: 84px; }
+.mo-lines .noimg { width: 40px; height: 40px; }
+.seg-choice { display: flex; gap: 20px; margin-bottom: 8px; }
+label.check.card { align-items: flex-start; }
+.big-btn { width: 100%; min-height: 44px; font-size: 14px; }
+.flash[hidden], .mo [hidden] { display: none !important; }

@@ -41,7 +41,7 @@ async function loadStats(db, settings, period) {
   // Première page vue de chaque visite (un visiteur, un jour) : provenance, pays, appareil
   const firstHits = `SELECT * FROM stats_hits WHERE id IN (SELECT min(id) FROM stats_hits WHERE ${between} GROUP BY day, visitor)`;
   const [ordersRes, byDayRes, prevVisitsRes, funnelRes, viewsRes, refRes, ctryRes, devRes, lowRes] = await db.batch([
-    db.prepare(`SELECT id, country, total_cents, refunded_cents, coalesce(paid_at, created_at) at FROM orders
+    db.prepare(`SELECT id, country, source, total_cents, refunded_cents, coalesce(paid_at, created_at) at FROM orders
       WHERE status IN ${PAID} ${testOk ? '' : 'AND test_mode = 0'} AND coalesce(paid_at, created_at) >= datetime(?, '-1 day')`).bind(prevStart),
     db.prepare(`SELECT day, count(*) views, count(DISTINCT visitor) visits FROM stats_hits WHERE ${between} GROUP BY day`).bind(start, today),
     db.prepare(`SELECT count(DISTINCT day || visitor) visits FROM stats_hits WHERE ${between}`).bind(prevStart, prevEnd),
@@ -115,11 +115,14 @@ async function loadStats(db, settings, period) {
   const prevVisits = prevVisitsRes.results[0]?.visits || 0;
   const funnel = Object.fromEntries(funnelRes.results.map((r) => [r.kind, r.n]));
   const dev = Object.fromEntries(devRes.results.map((r) => [r.device, r.n]));
+  const web = (list) => list.filter((o) => o.source !== 'manual');
   const k = {
     revenue: sum(cur), prevRevenue: sum(prev), orders: cur.length, prevOrders: prev.length,
     visits, prevVisits,
     aov: cur.length ? sum(cur) / cur.length : 0, prevAov: prev.length ? sum(prev) / prev.length : 0,
-    conv: visits ? (cur.length / visits) * 100 : 0, prevConv: prevVisits ? (prev.length / prevVisits) * 100 : 0,
+    // conversion : seules les commandes passées sur le site (une vente manuelle ne vient pas d'une visite)
+    webOrders: web(cur).length,
+    conv: visits ? (web(cur).length / visits) * 100 : 0, prevConv: prevVisits ? (web(prev).length / prevVisits) * 100 : 0,
     mobile: (dev.mobile || 0) + (dev.desktop || 0) ? ((dev.mobile || 0) / ((dev.mobile || 0) + (dev.desktop || 0))) * 100 : 0,
     low: lowRes.results[0]?.n || 0,
   };
@@ -188,7 +191,7 @@ const FUNNEL = [['all', 'Visites'], ['product', 'Ont regardé un produit'], ['ca
 const statsView = (st, period, live) => {
   const { k } = st;
   const label = PERIODS.find(([v]) => v === period)[1];
-  const f = { ...st.funnel, all: k.visits, orders: k.orders };
+  const f = { ...st.funnel, all: k.visits, orders: k.webOrders };
   const maxSrc = Math.max(1, ...st.sources.map((s) => s.n));
   return html`
   <header class="ph"><div><h1>Statistiques</h1><p class="muted">Visites comptées sans cookie, ventes payées${st.testOk ? ' (commandes de test comprises tant que la boutique est en mode test)' : ''}.</p></div>
@@ -208,7 +211,7 @@ const statsView = (st, period, live) => {
       ${kpi('Commandes', num(k.orders), delta(k.orders, k.prevOrders))}
       ${kpi('Panier moyen', eur(k.aov), delta(k.aov, k.prevAov, true), 'Montant moyen d\'une commande')}
       ${kpi('Visites', num(k.visits), delta(k.visits, k.prevVisits), 'Une personne est comptée une fois par jour')}
-      ${kpi('Taux de conversion', pct(k.conv), delta(k.conv, k.prevConv), 'Commandes ÷ visites')}
+      ${kpi('Taux de conversion', pct(k.conv), delta(k.conv, k.prevConv), 'Commandes sur le site ÷ visites')}
       ${kpi('Sur téléphone', pct(k.mobile), html`<span class="kpi-d">des visites</span>`)}
     </div>
     <section class="card chart-card"><h2>Ventes</h2>${barChart(st.series, (s) => s.sales / 100, (v) => eur(v * 100), (v) => `${num(v)} €`)}</section>
@@ -248,7 +251,7 @@ const statsView = (st, period, live) => {
   </div>
   <div class="chart-tip" data-chart-tip hidden></div>
   <script src="/admin-assets/globe-data.js?v=1" defer></script>
-  <script src="/admin-assets/stats.js?v=3" defer></script>`;
+  <script src="/admin-assets/stats.js?v=4" defer></script>`;
 };
 
 // Visiteurs pour le globe : en ligne (5 min) et dernières 24 h

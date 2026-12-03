@@ -13,6 +13,7 @@ import { customerRoutes } from './customers.js';
 import { offerRoutes } from './offers.js';
 import { domainRoutes } from './domain.js';
 import { statsRoutes } from './stats.js';
+import { manualOrderRoutes } from './manual.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
@@ -60,6 +61,8 @@ const FLASH = {
   status: 'Statut mis à jour.',
   shipped: 'Commande marquée expédiée.',
   refunded: 'Remboursement envoyé à SumUp.',
+  refunded_manual: 'Remboursement enregistré. Pense à rendre l\'argent au client par le même moyen que son paiement.',
+  manual: 'Commande créée. Le stock a été mis à jour.',
   note: 'Note ajoutée.',
   cancelled: 'Commande annulée, stock remis.',
   deleted: 'Message supprimé.',
@@ -193,12 +196,13 @@ admin.get('/orders/export.csv', async (c) => {
   ).bind(mod, month).all();
   const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
   const cell = (v) => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-[^0-9]/.test(s)) s = `'${s}`; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Transaction SumUp', 'Test']];
+  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Transaction SumUp', 'Test']];
   for (const o of results) {
     const d = new Date(o.paid_at.replace(' ', 'T') + 'Z');
     rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
       n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
-      n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status, o.sumup_transaction_code || '', o.test_mode ? 'oui' : '']);
+      n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status,
+      o.source === 'manual' ? 'Commande manuelle' : 'Site', o.source === 'manual' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.test_mode ? 'oui' : '']);
   }
   const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
   return c.body(csv, 200, {
@@ -224,7 +228,7 @@ admin.get('/orders/:id{[0-9]+}', async (c) => {
   ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || order.source === 'manual' }),
   });
 });
 
@@ -281,7 +285,8 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   const refundable = order.total_cents - (order.refunded_cents || 0);
   const amount = Math.round(parseFloat(String(f.amount || '').replace(/\s|€/g, '').replace(',', '.')) * 100);
   const fail = (msg) => back(c, order.id, 'err=' + encodeURIComponent(msg));
-  if (!order.sumup_transaction_id || ['pending', 'refunded'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
+  const manual = order.source === 'manual';
+  if ((!order.sumup_transaction_id && !manual) || ['pending', 'refunded', 'cancelled'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
   // Articles choisis (jamais plus que ce qui reste à rembourser)
   const picked = [];
   for (const i of order.items) {
@@ -294,7 +299,8 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   if (!Number.isFinite(amount) || amount <= 0) return fail('Montant invalide.');
   if (amount > refundable) return fail(`Le montant dépasse ce qui reste remboursable (${(refundable / 100).toFixed(2).replace('.', ',')} €).`);
   const full = amount === refundable;
-  try {
+  // Commande manuelle : payée hors site, le remboursement est seulement enregistré ici
+  if (!manual) try {
     // Remboursement total sans montant : SumUp rembourse tout ce qui reste
     await refundTransaction(c.env, order.sumup_transaction_id, full && !order.refunded_cents ? undefined : amount);
   } catch (e) {
@@ -310,8 +316,8 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
     ...(restock ? picked.filter((i) => i.variant_id).map((i) => db.prepare('UPDATE variants SET stock = stock + ? WHERE id = ?').bind(i.q, i.variant_id)) : []),
   ]);
   const what = [...picked.map((i) => `${i.q} × ${i.name}${i.variant_label ? ` (${i.variant_label})` : ''}`), ...(shipping ? ['livraison'] : [])].join(', ');
-  await addEvent(db, order.id, 'refund', `Remboursement de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
-  return back(c, order.id, 'ok=refunded');
+  await addEvent(db, order.id, 'refund', `Remboursement${manual ? ' hors site' : ''} de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
+  return back(c, order.id, manual ? 'ok=refunded_manual' : 'ok=refunded');
 });
 
 // ---------- Messages ----------
@@ -339,6 +345,7 @@ customerRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);
+manualOrderRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

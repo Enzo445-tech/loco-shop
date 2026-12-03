@@ -7,7 +7,7 @@ import { RET_STATUS } from './returns.js';
 import { returnNumber } from '../returns.js';
 
 // Commandes qui comptent dans « total dépensé » (montant net, remboursements déduits)
-const SPENT = "status IN ('paid','preparing','shipped','delivered','refunded')";
+const SPENT = "status IN ('paid','preparing','shipped','delivered','refunded') AND email != ''";
 const WHEN = 'coalesce(paid_at, created_at)';
 const SORTS = {
   recent: ['Dernière commande', 'last_at DESC'],

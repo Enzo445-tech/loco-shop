@@ -119,10 +119,13 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - L'icône du panier ouvre un **panier coulissant** à droite (`[data-drawer]` dans `src/views/layout.js`, `openDrawer`/`closeDrawer` + `renderCart(root)` dans `public/js/site.js`, styles `.drawer` en fin de `site.css`). Il s'ouvre aussi après « Add to cart ». Fermeture : croix, Échap, clic sur le fond. Sur téléphone il prend 88 % de la largeur. La page `/cart` existe toujours (lien « View cart », et sans JavaScript).
    - Globe des statistiques : suit la souris (1 px = 1 px de surface), garde son **élan** quand on le lâche, frottement d'environ 1 s, petit rebond aux pôles, rotation automatique qui reprend en douceur (`public/js/stats.js`).
 
+18. **Commande manuelle** (A.4, `src/admin/manual.js`, bouton « Créer une commande » dans Commandes, `/admin/orders/new`) : migration 0013 (`orders.source` = `web`/`manual`, `orders.payment_method`). Articles cherchés dans le catalogue (chargé via `/admin/orders/new/data`, avec les clients existants pour pré-remplir), prix unitaire modifiable, remise €, livraison (colis : mode + prix, statut « Payée » à expédier ensuite ; main propre : pas d'adresse, statut « Livrée »), moyen de paiement (`PAYMENT_METHODS`), date de paiement (passée possible), note interne, case « Commande d'essai » tant que le mode test est actif. Envoi en JSON ; refus si stock insuffisant ; le stock baisse aussitôt. E-mail facultatif (sans e-mail : pas dans Clients, `SPENT` exclut `email = ''`). Remboursement d'une commande manuelle : seulement enregistré (pas d'appel SumUp). Stats : ventes comprises, mais conversion et parcours = commandes du site seulement. Export CSV : colonnes Canal et Paiement.
+   - Globe : ne tourne que tant que le bouton reste enfoncé (fin du glissé aussi sur `pointerup` de la fenêtre, `lostpointercapture`, `blur`, ou `buttons = 0`).
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0012 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0013 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites : statistiques avec globe (point 15), audit et tests de sécurité (point 16).
-- **Prochaine étape prévue : A.4 « Commande manuelle »** (voir feuille de route). Lui demander d'abord si elle veut toujours commencer par ça.
+- **Prochaine étape prévue : B (e-mails)**. Partie A terminée (sauf retours éventuels sur l'éditeur).
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :
   - vérifier la carte Sécurité (Réglages → Paramètres) : si « mot de passe trop court », remplacer le secret `ADMIN_PASSWORD` dans Cloudflare par une phrase de 12 caractères ou plus ;
   - activer la validation en deux étapes sur Cloudflare et GitHub ;
@@ -142,7 +145,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
 2. ~~Prix barré, dupliquer un produit, stock rapide~~ — fait (voir points 12 et 14).
 3. ~~Statistiques~~ — fait (voir point 15).
-4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.
+4. ~~Commande manuelle~~ — fait (voir point 18).
 5. Retours éventuels sur l'éditeur visuel après ses essais.
 
 **Poids et expédition (à traiter avec l'étape 4) :**

@@ -50,7 +50,7 @@ document.querySelectorAll('form[data-refund]').forEach((f) => {
   const max = Number(f.dataset.max);
   const fmt = (c) => (c / 100).toFixed(2).replace('.', ',');
   const parse = () => Math.round(parseFloat(amount.value.replace(/\s|€/g, '').replace(',', '.')) * 100);
-  const check = () => { const v = parse(); submit.disabled = !(v > 0 && v <= max); submit.textContent = v > 0 ? `Rembourser ${fmt(Math.min(v, max))} € via SumUp` : 'Rembourser via SumUp'; };
+  const check = () => { const v = parse(); submit.disabled = !(v > 0 && v <= max); const manual = f.hasAttribute('data-manual'); submit.textContent = manual ? (v > 0 ? `Enregistrer le remboursement de ${fmt(Math.min(v, max))} €` : 'Enregistrer le remboursement') : v > 0 ? `Rembourser ${fmt(Math.min(v, max))} € via SumUp` : 'Rembourser via SumUp'; };
   const recalc = () => {
     let c = 0;
     f.querySelectorAll('select[data-price]').forEach((s) => { c += Number(s.value) * Number(s.dataset.price) * ratio; });
@@ -506,4 +506,158 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
   low.addEventListener('change', filter);
   form.addEventListener('submit', () => { dirty = false; });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+})();
+
+// ---------- Commande manuelle : recherche d'articles, lignes, totaux, client existant ----------
+(() => {
+  const form = document.querySelector('[data-manual-order]');
+  if (!form) return;
+  const $ = (s) => form.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+  const toCents = (v) => { const n = Math.round(parseFloat(String(v || '').replace(/\s|€/g, '').replace(',', '.')) * 100); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const fmtInput = (c) => (c / 100).toFixed(2).replace('.', ',');
+  const img = (k) => (k ? `/media/${k.split('/').map(encodeURIComponent).join('/')}` : '');
+  const errBox = document.querySelector('[data-mo-error]');
+  const search = $('[data-mo-search]');
+  const results = $('[data-mo-results]');
+  const table = $('[data-mo-lines]');
+  const tbody = table.querySelector('tbody');
+  let variants = []; let customers = []; const lines = []; let hl = -1;
+
+  fetch('/admin/orders/new/data', { headers: { accept: 'application/json' } }).then((r) => r.json()).then((d) => {
+    variants = d.variants.map((v) => ({ ...v, label: [v.size, v.color].filter(Boolean).join(' / '), text: `${v.name} ${v.size} ${v.color} ${v.sku}`.toLowerCase() }));
+    customers = d.customers;
+    const list = $('[data-mo-customer-list]');
+    list.innerHTML = customers.map((c, i) => `<option value="${esc(`${c.first_name} ${c.last_name} — ${c.email}`)}" data-i="${i}"></option>`).join('');
+  }).catch(() => showError('Impossible de charger les produits. Recharge la page.'));
+
+  function showError(msg) {
+    errBox.textContent = msg; errBox.hidden = !msg;
+    if (msg) errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // ----- Recherche d'un article -----
+  function showResults() {
+    const q = search.value.trim().toLowerCase();
+    if (!q) { results.hidden = true; return; }
+    const words = q.split(/\s+/);
+    const found = variants.filter((v) => words.every((w) => v.text.includes(w))).slice(0, 8);
+    hl = found.length ? 0 : -1;
+    results.innerHTML = found.length ? found.map((v, i) => `<li data-v="${v.id}" class="${i === 0 ? 'hl' : ''}">
+      ${v.image_key ? `<img src="${img(v.image_key)}" alt="" width="36" height="36">` : '<span class="noimg"></span>'}
+      <span class="mo-r-name"><b>${esc(v.name)}</b>${v.label ? `<small>${esc(v.label)}</small>` : ''}</span>
+      <span class="mo-r-stock ${v.stock <= 0 ? 'neg' : ''}">${v.stock <= 0 ? 'Épuisé' : `${v.stock} en stock`}</span>
+      <span class="mo-r-price">${eur(v.price)}</span></li>`).join('') : '<li class="none">Aucun produit trouvé.</li>';
+    results.hidden = false;
+  }
+  function pick(id) {
+    const v = variants.find((x) => x.id === Number(id));
+    if (!v) return;
+    const line = lines.find((l) => l.v === v.id);
+    if (line) line.q = Math.min(999, line.q + 1); else lines.push({ v: v.id, q: 1, p: v.price });
+    search.value = ''; results.hidden = true;
+    render();
+    search.focus();
+  }
+  search.addEventListener('input', showResults);
+  search.addEventListener('focus', showResults);
+  search.addEventListener('keydown', (e) => {
+    const items = [...results.querySelectorAll('li[data-v]')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!items.length) return;
+      hl = (hl + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items.forEach((li, i) => li.classList.toggle('hl', i === hl));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (items[hl]) pick(items[hl].dataset.v);
+    } else if (e.key === 'Escape') results.hidden = true;
+  });
+  results.addEventListener('mousedown', (e) => { const li = e.target.closest('li[data-v]'); if (li) { e.preventDefault(); pick(li.dataset.v); } });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.mo-pick')) results.hidden = true; });
+
+  // ----- Lignes de la commande -----
+  function render() {
+    table.hidden = !lines.length;
+    $('[data-mo-empty]').hidden = lines.length > 0;
+    tbody.innerHTML = lines.map((l, i) => {
+      const v = variants.find((x) => x.id === l.v);
+      const over = l.q > v.stock;
+      return `<tr data-i="${i}">
+        <td class="thumb">${v.image_key ? `<img src="${img(v.image_key)}" alt="" width="40" height="40">` : '<span class="noimg"></span>'}</td>
+        <td><b>${esc(v.name)}</b>${v.label ? `<br><small class="muted">${esc(v.label)}</small>` : ''}
+          <br><small class="${over ? 'neg' : 'muted'}">${over ? `Stock insuffisant : il en reste ${Math.max(0, v.stock)}` : `${v.stock} en stock`}</small></td>
+        <td class="r"><input type="number" class="num" min="1" max="999" value="${l.q}" data-q aria-label="Quantité"></td>
+        <td class="r"><input class="num mo-price" inputmode="decimal" value="${fmtInput(l.p)}" data-p aria-label="Prix unitaire en euros"> €</td>
+        <td class="r"><b data-lt>${eur(l.p * l.q)}</b></td>
+        <td class="r"><button type="button" class="iconbtn del" data-del aria-label="Retirer" title="Retirer">${svgIcon('trash')}</button></td>
+      </tr>`;
+    }).join('');
+    totals();
+  }
+  tbody.addEventListener('input', (e) => {
+    const tr = e.target.closest('tr'); const l = lines[Number(tr.dataset.i)];
+    if (e.target.matches('[data-q]')) l.q = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+    if (e.target.matches('[data-p]')) l.p = toCents(e.target.value);
+    tr.querySelector('[data-lt]').textContent = eur(l.p * l.q);
+    totals();
+  });
+  tbody.addEventListener('change', (e) => { if (e.target.matches('[data-q], [data-p]')) render(); });
+  tbody.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-del]')) return;
+    lines.splice(Number(e.target.closest('tr').dataset.i), 1);
+    render();
+  });
+
+  // ----- Livraison : colis ou main propre -----
+  const hand = () => form.querySelector('[name=delivery]:checked').value === 'hand';
+  function deliveryUi() {
+    $('[data-mo-ship]').hidden = hand();
+    $('[data-mo-hand]').hidden = !hand();
+    $('[data-mo-address]').hidden = hand();
+    totals();
+  }
+  form.querySelectorAll('[name=delivery]').forEach((r) => r.addEventListener('change', deliveryUi));
+  form.querySelectorAll('[data-mo-money]').forEach((i) => i.addEventListener('input', totals));
+
+  function totals() {
+    const sub = lines.reduce((s, l) => s + l.p * l.q, 0);
+    const disc = Math.min(sub, toCents(form.discount.value));
+    const ship = hand() ? 0 : toCents(form.shipping.value);
+    $('[data-mo-subtotal]').textContent = eur(sub);
+    $('[data-mo-discount]').textContent = disc ? `−${eur(disc)}` : '—';
+    $('[data-mo-shipping]').textContent = hand() ? 'Main propre' : ship ? eur(ship) : 'Gratuite';
+    $('[data-mo-total]').textContent = eur(sub - disc + ship);
+  }
+
+  // ----- Client existant : remplit les champs -----
+  $('[data-mo-customer]').addEventListener('input', (e) => {
+    const opt = [...$('[data-mo-customer-list]').options].find((o) => o.value === e.target.value);
+    if (!opt) return;
+    const c = customers[Number(opt.dataset.i)];
+    for (const k of ['first_name', 'last_name', 'email', 'phone', 'address1', 'address2', 'postal_code', 'city']) form[k].value = c[k] || '';
+    if (c.country) form.country.value = c.country;
+  });
+
+  // ----- Envoi -----
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const btn = $('[data-mo-submit]');
+    if (btn.disabled) return;
+    if (!lines.length) return showError('Ajoute au moins un article.');
+    const data = Object.fromEntries(new FormData(form));
+    data.items = lines.map((l) => ({ v: l.v, q: l.q, p: l.p }));
+    data.test = Boolean(form.test?.checked);
+    btn.disabled = true; btn.classList.add('busy');
+    try {
+      const r = await fetch('/admin/orders/new', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.url) { location.href = d.url; return; }
+      showError(d.error || "La commande n'a pas pu être créée. Réessaie.");
+    } catch { showError('Connexion perdue. Vérifie Internet et réessaie.'); }
+    btn.disabled = false; btn.classList.remove('busy');
+  }, true);
+  deliveryUi();
+  render();
 })();

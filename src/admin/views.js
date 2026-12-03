@@ -96,8 +96,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=22">
-<script src="/admin-assets/admin.js?v=12" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=23">
+<script src="/admin-assets/admin.js?v=13" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -141,7 +141,7 @@ ${iconScript}
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=22"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=23"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -216,11 +216,14 @@ export const ORDER_TABS = {
 export const ordersView = ({ orders, tab, q, counts, months }) => html`
   <header class="ph">
     <h1>Commandes</h1>
+    <div class="ph-actions">
     <form class="ph-actions" method="get" action="/admin/orders/export.csv">
       <label class="export"><span>Export compta</span>
         <select name="month">${months.map((m) => html`<option value="${m.value}">${m.label}</option>`)}</select></label>
       <button class="btn" type="submit">${icon('download')}Télécharger</button>
     </form>
+    <a class="btn primary" href="/admin/orders/new">${icon('plus')}Créer une commande</a>
+    </div>
   </header>
   <nav class="tabs">
     ${Object.entries(ORDER_TABS).map(([k, [label]]) => html`<a href="/admin/orders?tab=${k}" class="${tab === k ? 'on' : ''}">${label}${counts[k] ? html` <b>${counts[k]}</b>` : ''}</a>`)}
@@ -234,10 +237,10 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
     ${orders.length ? html`<table class="tbl big">
       <thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Pays</th><th class="r">Articles</th><th class="r">Total</th><th>Statut</th></tr></thead>
       <tbody>${orders.map((o) => html`<tr data-href="/admin/orders/${o.id}">
-        <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}</td>
+        <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.source === 'manual' ? html` <span class="badge b-grey" title="Commande créée dans l'admin, payée hors site">manuelle</span>` : ''}${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}</td>
         <td>${dt(o.paid_at || o.created_at)}</td>
         <td>${o.first_name} ${o.last_name}<br><small class="muted">${o.email}</small></td>
-        <td>${o.country}</td>
+        <td>${o.country || '—'}</td>
         <td class="r">${o.qty}</td>
         <td class="r">${eur(o.total_cents)}${o.refunded_cents ? html`<br><small class="neg">−${eur(o.refunded_cents)}</small>` : ''}</td>
         <td>${badge(o.status)}</td></tr>`)}</tbody></table>`
@@ -254,12 +257,13 @@ const NEXT = {
 
 export const orderDetailView = ({ order: o, events, returnsCard = '', countryName, canRefund }) => {
   const refundable = o.total_cents - (o.refunded_cents || 0);
-  const addr = [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n');
+  const manual = o.source === 'manual';
+  const addr = o.address1 ? [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n') : '';
   return html`
   <header class="ph">
     <div><a class="back" href="/admin/orders">${icon('back')}Commandes</a>
-      <h1>${o.number} ${badge(o.status)} ${o.test_mode ? html`<span class="badge b-yellow">test</span>` : ''}</h1>
-      <p class="muted">${o.paid_at ? html`Payée le ${dt(o.paid_at)}` : html`Créée le ${dt(o.created_at)} — jamais payée`}</p></div>
+      <h1>${o.number} ${badge(o.status)} ${manual ? html`<span class="badge b-grey">Commande manuelle</span>` : ''} ${o.test_mode ? html`<span class="badge b-yellow">test</span>` : ''}</h1>
+      <p class="muted">${o.paid_at ? html`Payée le ${dt(o.paid_at)}${manual ? ` — hors site (${o.payment_method})` : ''}` : html`Créée le ${dt(o.created_at)} — jamais payée`}</p></div>
   </header>
   ${o.stock_issue ? html`<div class="flash err">Attention : un article n'était plus en stock au moment du paiement. Vérifie le stock ou contacte le client.</div>` : ''}
   <div class="cols wide">
@@ -284,8 +288,8 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
         <h2>Historique</h2>
         <ul class="timeline">
           ${events.map((e) => html`<li><time>${dt(e.created_at)}</time><span>${e.detail}</span></li>`)}
-          ${o.paid_at ? html`<li><time>${dt(o.paid_at)}</time><span>Paiement reçu (SumUp${o.sumup_transaction_code ? ` · ${o.sumup_transaction_code}` : ''})</span></li>` : ''}
-          <li><time>${dt(o.created_at)}</time><span>Commande créée sur le site</span></li>
+          ${o.paid_at && !manual ? html`<li><time>${dt(o.paid_at)}</time><span>Paiement reçu (SumUp${o.sumup_transaction_code ? ` · ${o.sumup_transaction_code}` : ''})</span></li>` : ''}
+          ${manual ? '' : html`<li><time>${dt(o.created_at)}</time><span>Commande créée sur le site</span></li>`}
         </ul>
         <form method="post" action="/admin/orders/${o.id}/note" class="row-form">
           <input name="note" maxlength="500" placeholder="Ajouter une note interne (visible seulement ici)…" aria-label="Note interne">
@@ -297,17 +301,17 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
     <div>
       <section class="card">
         <h2>Client</h2>
-        <p><b>${o.first_name} ${o.last_name}</b><br><a href="mailto:${o.email}">${o.email}</a>${o.phone ? html`<br>${o.phone}` : ''}</p>
-        <h3>Adresse de livraison</h3>
-        <pre class="addr">${addr}</pre>
-        <div class="row-actions"><button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>
-          ${o.status !== 'pending' ? html`<a class="btn small" href="/admin/customers/view?email=${encodeURIComponent(o.email.trim().toLowerCase())}">${icon('customers')}Fiche client</a>` : ''}</div>
+        <p><b>${o.first_name} ${o.last_name}</b>${o.email ? html`<br><a href="mailto:${o.email}">${o.email}</a>` : html`<br><span class="muted">Pas d'e-mail</span>`}${o.phone ? html`<br>${o.phone}` : ''}</p>
+        ${addr ? html`<h3>Adresse de livraison</h3>
+        <pre class="addr">${addr}</pre>` : html`<p class="muted">${o.shipping_method || "Pas d'adresse de livraison"}</p>`}
+        <div class="row-actions">${addr ? html`<button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>` : ''}
+          ${o.status !== 'pending' && o.email ? html`<a class="btn small" href="/admin/customers/view?email=${encodeURIComponent(o.email.trim().toLowerCase())}">${icon('customers')}Fiche client</a>` : ''}</div>
         ${o.weight_g ? html`<p class="muted">Poids des articles (sans emballage ni cadeau) : ${o.weight_g} g</p>` : ''}
       </section>
 
       ${returnsCard}
 
-      ${o.status !== 'pending' && o.status !== 'cancelled' && o.status !== 'refunded' ? html`
+      ${o.status !== 'pending' && o.status !== 'cancelled' && o.status !== 'refunded' && ((NEXT[o.status] || []).length || o.tracking_number) ? html`
       <section class="card">
         <h2>Statut</h2>
         <div class="btn-col">
@@ -327,10 +331,10 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
         ${o.tracking_number ? html`<p>Suivi : <a href="${o.tracking_url}" target="_blank" rel="noopener">${o.tracking_number}</a></p>` : ''}
       </section>` : ''}
 
-      ${canRefund && refundable > 0 && o.sumup_transaction_id ? html`
+      ${canRefund && refundable > 0 && (o.sumup_transaction_id || manual) && o.status !== 'cancelled' ? html`
       <section class="card">
         <h2>Remboursement</h2>
-        <p class="hint">Tu choisis les articles à rembourser dans la fenêtre qui s'ouvre. Reste remboursable : <b>${eur(refundable)}</b>.</p>
+        <p class="hint">Tu choisis les articles à rembourser dans la fenêtre qui s'ouvre. Reste remboursable : <b>${eur(refundable)}</b>.${manual ? " Commande payée hors site : le remboursement est seulement enregistré ici, tu rends l'argent toi-même au client." : ''}</p>
         <button type="button" class="btn danger" data-open="refund-dlg">Rembourser…</button>
       </section>
       ${refundDialog(o, refundable)}` : ''}
@@ -352,8 +356,8 @@ function refundDialog(o, refundable) {
   const ratio = o.subtotal_cents ? (o.subtotal_cents - (o.discount_cents || 0)) / o.subtotal_cents : 1;
   return html`
   <dialog id="refund-dlg" class="dlg">
-    <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}"
-      data-confirm="Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client.">
+    <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}" ${o.source === 'manual' ? raw('data-manual') : ''}
+      data-confirm="${o.source === 'manual' ? "Enregistrer ce remboursement ? (commande payée hors site : rien n'est envoyé à SumUp)" : "Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client."}">
       <header><h2>Rembourser ${o.number}</h2><button type="button" class="x" data-close aria-label="Fermer">${icon('x')}</button></header>
       <table class="tbl">
         <thead><tr><th></th><th>Article</th><th class="r">Prix</th><th class="r">Quantité à rembourser</th></tr></thead>
@@ -373,7 +377,7 @@ function refundDialog(o, refundable) {
           <input name="amount" inputmode="decimal" value="0,00" required data-amount></label>
         <p class="hint">Maximum : ${eur(refundable)}</p>
       </div>
-      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>Rembourser via SumUp</button></footer>
+      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>${o.source === 'manual' ? 'Enregistrer le remboursement' : 'Rembourser via SumUp'}</button></footer>
     </form>
   </dialog>`;
 }
