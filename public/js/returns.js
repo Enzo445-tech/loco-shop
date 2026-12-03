@@ -26,6 +26,27 @@
     return data;
   }
 
+  // Délai de retour dépassé : encadré explicatif, pas de formulaire
+  const expiredBox = $('[data-ret-expired]');
+  function showExpired(x) {
+    const when = x.basis === 'delivered'
+      ? `Your order was delivered on <strong>${esc(x.since)}</strong>.`
+      : `Your order was shipped on <strong>${esc(x.since)}</strong>; we count the usual delivery time before the ${x.days} days start.`;
+    expiredBox.innerHTML = `
+      <h2>The return period for order ${esc(x.number)} is over</h2>
+      <p>Returns and exchanges can be requested within <strong>${x.days} days of receiving your order</strong>. ${when}</p>
+      <p>The last day to request a return ${x.extended ? '(extended holiday returns) ' : ''}was <strong>${esc(x.deadline)}</strong>, so we can no longer accept a return request for this order.</p>
+      <p class="muted">If your item is defective, damaged or not the one you ordered, please <a href="/contact">contact us</a>: this does not affect your legal rights.</p>
+      <button type="button" class="link" data-ret-again>Check another order</button>`;
+    findForm.hidden = true;
+    expiredBox.hidden = false;
+    expiredBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('[data-ret-again]', expiredBox).addEventListener('click', () => {
+      expiredBox.hidden = true; findForm.hidden = false; findForm.number.value = ''; findForm.number.focus();
+      if (window.turnstile && findForm.querySelector('.cf-turnstile')) window.turnstile.reset(findForm.querySelector('.cf-turnstile'));
+    });
+  }
+
   // ---------- 1. Retrouver la commande ----------
   findForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -41,6 +62,7 @@
       const data = await post('/api/returns/lookup', {
         number: findForm.number.value, email: findForm.email.value, website: findForm.website.value, captcha: captcha ? captcha.value : '',
       });
+      if (data.expired) { showExpired(data.expired); btn.disabled = false; return; }
       token = data.token;
       $('[data-ret-order]').innerHTML = `Order <strong>${esc(data.order.number)}</strong>. Hi ${esc(data.order.name)}, choose what you want to return.`;
       $('[data-ret-items]').innerHTML = data.items.map((it) => `

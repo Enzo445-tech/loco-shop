@@ -33,3 +33,34 @@ export const REJECT_REASONS = {
   no_defect: ['Aucun défaut constaté', 'We could not find the problem described on the item.'],
   other: ['Autre (seulement ton message)', ''],
 };
+
+// ---------- Date limite de retour d'une commande ----------
+// Point de départ = la réception : date « Livrée » si elle est connue, sinon date d'expédition + TRANSIT_DAYS
+// (temps d'acheminement maximum). Pas encore expédiée : pas de limite.
+// Prolongation des fêtes (Réglages → Paramètres) : commandes passées à partir de « from » retournables jusqu'au « until ».
+export const TRANSIT_DAYS = 7;
+const parisDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
+const utc = (s) => (s ? new Date(String(s).replace(' ', 'T') + (String(s).endsWith('Z') ? '' : 'Z')) : null);
+const addDays = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+export const returnExtension = (s = {}) => ({
+  on: (s.return_ext_on ?? '1') === '1',
+  from: /^\d{4}-\d{2}-\d{2}$/.test(s.return_ext_from || '') ? s.return_ext_from : '2026-11-30',
+  until: /^\d{4}-\d{2}-\d{2}$/.test(s.return_ext_until || '') ? s.return_ext_until : '2027-01-08',
+});
+
+// → { deadline: 'AAAA-MM-JJ' | null, basis: 'delivered' | 'shipped' | 'pending', since: 'AAAA-MM-JJ' | null, extended, expired }
+export function returnDeadline(order, settings, now = new Date()) {
+  const delivered = utc(order.delivered_at);
+  const shipped = utc(order.shipped_at);
+  let basis = 'pending', since = null, deadline = null;
+  if (delivered) { basis = 'delivered'; since = parisDay(delivered); deadline = addDays(since, RETURN_WINDOW_DAYS); }
+  else if (shipped) { basis = 'shipped'; since = parisDay(shipped); deadline = addDays(since, TRANSIT_DAYS + RETURN_WINDOW_DAYS); }
+  let extended = false;
+  const ext = returnExtension(settings);
+  const placed = utc(order.created_at);
+  if (deadline && ext.on && placed && parisDay(placed) >= ext.from && ext.until > deadline) { deadline = ext.until; extended = true; }
+  return { deadline, basis, since, extended, expired: Boolean(deadline) && parisDay(now) > deadline };
+}
+
+export const longDate = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

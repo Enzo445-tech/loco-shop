@@ -221,6 +221,13 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .rich a { text-decoration: underline; }
 .rich strong, .rich b { font-weight: 700; }
 
+/* Retours : délai dépassé */
+.ret-expired { border: 1px solid var(--fg); padding: 22px 20px; margin: 8px 0 24px; max-width: 620px; }
+.ret-expired h2 { margin: 0 0 14px; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.ret-expired p { margin: 0 0 12px; line-height: 1.6; font-size: 15px; }
+.ret-expired a { text-decoration: underline; }
+.ret-expired .link { margin-top: 6px; text-decoration: underline; font: 14px var(--mono); color: var(--fg); }
+
 /* FAQ : questions dépliables */
 .faq-intro { color: var(--muted); margin-bottom: 32px; }
 .faq-intro p { margin: 0 0 8px; }

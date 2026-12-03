@@ -428,6 +428,7 @@ export const returnsView = ({ reasons, maxPhotos, siteKey }) => html`
       <p class="notice err" role="alert" data-ret-error hidden></p>
       <button class="btn btn-light" type="submit">Find my order</button>
     </form>
+    <div class="ret-expired" role="alert" data-ret-expired hidden></div>
 
     <form class="form co-form ret-form" data-ret-form novalidate hidden>
       <p class="ret-order" data-ret-order></p>

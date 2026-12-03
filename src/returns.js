@@ -1,6 +1,8 @@
 // Demandes de retour (page /returns) : recherche de la commande, envoi des photos / vidéo, enregistrement
 import { notifyReturn } from './email.js';
 import { readToken, signToken } from './admin/auth.js';
+import { getSettings } from './db.js';
+import { longDate, RETURN_WINDOW_DAYS, returnDeadline } from './legal.js';
 
 export const REASONS = [
   'Too small', 'Too big', 'Not as pictured or described', 'Damaged or defective',
@@ -43,11 +45,19 @@ export async function lookupOrder(env, body) {
   const number = cleanNumber(body.number);
   const email = String(body.email || '').trim().toLowerCase();
   if (!number || !email) throw new ReturnError('Please enter your order number and email address.');
-  const order = await env.DB.prepare(`SELECT id, number, email, first_name, last_name, status FROM orders WHERE number = ? AND lower(email) = ?`)
-    .bind(number, email).first();
+  const order = await env.DB.prepare(`SELECT id, number, email, first_name, last_name, status, created_at, shipped_at, delivered_at
+    FROM orders WHERE number = ? AND lower(email) = ?`).bind(number, email).first();
   if (!order) throw new ReturnError('We could not find an order with this number and email address. Please check both and try again.');
   if (!['paid', 'preparing', 'shipped', 'delivered'].includes(order.status)) {
     throw new ReturnError('This order cannot be returned online. Please contact us and we will help you.');
+  }
+  // Délai dépassé : pas de jeton, le formulaire affiche un encadré qui explique pourquoi
+  const dl = returnDeadline(order, await getSettings(env.DB));
+  if (dl.expired) {
+    return { expired: {
+      number: order.number, name: order.first_name, days: RETURN_WINDOW_DAYS, basis: dl.basis,
+      since: longDate(dl.since), deadline: longDate(dl.deadline), extended: dl.extended,
+    } };
   }
   const items = await returnableItems(env.DB, order.id);
   if (!items.some((i) => i.max > 0)) throw new ReturnError('A return has already been requested for every item of this order. Please contact us if you need help.');
@@ -85,8 +95,11 @@ const str = (v, n) => String(v ?? '').trim().slice(0, n);
 export async function createReturn(env, body) {
   const db = env.DB;
   const orderId = await orderFromToken(env, body.token);
-  const order = await db.prepare('SELECT id, number, email, first_name, last_name FROM orders WHERE id = ?').bind(orderId).first();
+  const order = await db.prepare('SELECT id, number, email, first_name, last_name, created_at, shipped_at, delivered_at FROM orders WHERE id = ?').bind(orderId).first();
   if (!order) throw new ReturnError('Order not found.');
+  if (returnDeadline(order, await getSettings(db)).expired) {
+    throw new ReturnError(`The ${RETURN_WINDOW_DAYS}-day return period for this order is over, so we can no longer accept a return request online.`);
+  }
 
   const available = new Map((await returnableItems(db, orderId)).map((i) => [i.id, i]));
   const items = [];

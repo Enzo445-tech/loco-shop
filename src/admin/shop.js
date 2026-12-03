@@ -1,4 +1,5 @@
 // Admin : onglet « Boutique » — apparence, diaporama, pages, codes promo, livraison, sauvegardes
+import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { cleanMethods, COUNTRIES, countriesOfZone, packagingWeight, shippingMethods, shippingRates, ZONES } from '../shipping.js';
@@ -319,6 +320,16 @@ const generalView = (s, sec) => html`
       </div>
       <p class="hint">En cas de doute, regarde ton dernier avis de situation ou demande à ton comptable : la franchise s'arrête si ton chiffre d'affaires dépasse le seuil légal.</p>
     </section>
+    <section class="card">
+      <h2>Délai de retour</h2>
+      <p class="hint">Le client a <b>${RETURN_WINDOW_DAYS} jours à partir de la réception</b> pour demander un retour. La réception = la date où tu passes la commande « Livrée » ; sinon, la date d'expédition + ${TRANSIT_DAYS} jours d'acheminement. Une fois le délai passé, le formulaire de retour affiche un encadré qui explique que ce n'est plus possible.</p>
+      <label class="check"><input type="checkbox" name="return_ext_on" value="1" ${checked(returnExtension(s).on)}> Prolongation des retours (fêtes de fin d'année)</label>
+      <div class="grid2">
+        <label class="fld"><span>Pour les commandes passées à partir du</span><input type="date" name="return_ext_from" value="${returnExtension(s).from}"></label>
+        <label class="fld"><span>Retour possible jusqu'au</span><input type="date" name="return_ext_until" value="${returnExtension(s).until}"></label>
+      </div>
+      <p class="hint">Le délai le plus long des deux s'applique. Pense à mettre la page « Holiday Returns » d'accord avec ces dates.</p>
+    </section>
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>
   ${securityCard(sec)}`;
@@ -349,6 +360,10 @@ export function shopRoutes(admin, page) {
       out.favicon_key = validKey(one('favicon_key'));
     } else if (section === 'general') {
       out.vat_mode = one('vat_mode') === 'franchise' ? 'franchise' : 'vat';
+      const day = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(one(k)) ? one(k) : '');
+      out.return_ext_on = f.return_ext_on ? '1' : '0';
+      if (day('return_ext_from')) out.return_ext_from = day('return_ext_from');
+      if (day('return_ext_until')) out.return_ext_until = day('return_ext_until');
     } else if (section === 'shipping') {
       let methods = [];
       try { methods = cleanMethods(JSON.parse(one('shipping_methods') || '[]')); } catch { /* vide */ }

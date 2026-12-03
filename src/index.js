@@ -264,7 +264,7 @@ app.post('/contact', async (c) => {
 app.get('/returns', (c) => c.html(layout(c, {
   title: 'Returns', description: 'Request a return or an exchange for your LOCO Clothings order.',
   body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS, siteKey: turnstileKey(c.env) }),
-  scripts: ['/js/returns.js?v=3', ...(turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [])],
+  scripts: ['/js/returns.js?v=4', ...(turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [])],
 })));
 const returnsApi = (fn) => async (c) => {
   try { return c.json(await fn(c)); } catch (e) {
