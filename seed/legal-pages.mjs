@@ -71,7 +71,7 @@ export const PRIVACY = `
 <ul>
 <li><strong>Cloudflare</strong> (Cloudflare, Inc.): our technical host. Cloudflare runs the website (Cloudflare Workers), stores our database of orders, customers, messages and return requests (Cloudflare D1), stores files such as product photos, return videos and photos, and our daily backups (Cloudflare R2), protects the website against attacks, and checks that our forms are not sent by robots (Cloudflare Turnstile).</li>
 <li><strong>SumUp</strong>: secure payment processing. You enter your card details directly on SumUp's payment form; SumUp also receives the amount and our order reference.</li>
-<li><strong>Boxtal</strong> (Boxtal SAS, France): our shipping platform. We use it to find pickup points near the postal code you enter at checkout and to buy shipping labels. It receives the information needed to ship your parcel (name, address or pickup point, phone number and email) and passes it to the carrier.</li>
+<li><strong>Sendcloud</strong> (Sendcloud B.V., Netherlands): our shipping platform. We use it to find pickup points near the postal code you enter at checkout and to buy shipping labels. It receives the information needed to ship your parcel (name, address or pickup point, phone number and email) and passes it to the carrier.</li>
 <li><strong>Carriers</strong>: <strong>Mondial Relay</strong> (pickup point delivery) and <strong>Colissimo</strong> (La Poste, home delivery) receive the same information to deliver your parcel and to notify you by email or text message when it is on its way or ready to collect.</li>
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
 </ul>
@@ -82,7 +82,7 @@ export const PRIVACY = `
 <p>We may also disclose data if required by law or by a court or administrative authority.</p>
 
 <h2>Transfers outside the European Union</h2>
-<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States and may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses. OpenStreetMap is based in the United Kingdom, which the European Commission recognises as offering an adequate level of data protection. Boxtal, Mondial Relay and Colissimo are based in France.</p>
+<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States and may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses. OpenStreetMap is based in the United Kingdom, which the European Commission recognises as offering an adequate level of data protection. Sendcloud is based in the Netherlands, and Mondial Relay and Colissimo are based in France.</p>
 
 <h2>Security</h2>
 <p>Our website is only accessible over a secure connection (HTTPS). Access to our shop management is protected by a password and limited to LOCO Clothings. Return videos and photos are stored privately and are never publicly accessible. Backups are encrypted by our host and kept for 30 days.</p>

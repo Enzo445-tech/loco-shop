@@ -4,7 +4,7 @@ import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSe
 import {
   adminLayout, placeholderView, dashboardView, loginView, messagesView, orderDetailView, ordersView, ORDER_TABS, STATUS,
 } from './views.js';
-import { COUNTRIES } from '../orders.js';
+import { COUNTRIES, orderNumber } from '../orders.js';
 import { productRoutes } from './products.js';
 import { shopRoutes } from './shop.js';
 import { menuRoutes } from './menus.js';
@@ -19,7 +19,7 @@ import { notifyOrder } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
-import { boxtalConfigured, boxtalReasonFr, cancelShippingOrder, createShippingOrder, intlPhone, shippingDocuments, shippingTracking } from '../boxtal.js';
+import { cancelParcel, createParcel, getParcel, intlPhone, labelPdf, pickMethod, relayPoints, sendcloudConfigured, sendcloudReasonFr, serviceCode, shippingMethods } from '../sendcloud.js';
 import { pickupOf, shippingProfile } from '../shipping.js';
 import { getSettings } from '../db.js';
 
@@ -75,9 +75,9 @@ const later = (c, p) => { try { c.executionCtx.waitUntil(p); } catch { return p;
 const FLASH = {
   status: 'Statut mis à jour.',
   shipped: 'Commande marquée expédiée.',
-  label: 'Étiquette créée chez Boxtal. Télécharge-la et imprime-la.',
+  label: 'Étiquette créée chez Sendcloud. Télécharge-la et imprime-la.',
   tracking: 'Numéro de suivi récupéré.',
-  label_cancelled: 'Étiquette annulée chez Boxtal.',
+  label_cancelled: 'Étiquette annulée chez Sendcloud.',
   refunded: 'Remboursement envoyé à SumUp.',
   refunded_manual: 'Remboursement enregistré. Pense à rendre l\'argent au client par le même moyen que son paiement.',
   manual: 'Commande créée. Le stock a été mis à jour.',
@@ -275,9 +275,9 @@ export function trackingUrl(carrier, number, postal = '') {
   if (carrier === 'mondialrelay') return `https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=${encodeURIComponent(number)}&codePostal=${encodeURIComponent(postal)}`;
   return null;
 }
-const carrierOf = (code) => ({ MONR: 'mondialrelay', POFR: 'colissimo' }[String(code || '').split('-')[0]] || 'other');
+const carrierOf = (code) => ({ MR: 'mondialrelay', MONR: 'mondialrelay', COL: 'colissimo', POFR: 'colissimo' }[String(code || '').split('-')[0]] || 'other');
 
-// ---------- Étiquette Boxtal ----------
+// ---------- Étiquette Sendcloud ----------
 // Ce qu'il faut pour la carte « Étiquette » de la fiche commande
 async function labelInfo(c, o) {
   if (!o.shipping_carrier || o.source === 'manual' || ['pending', 'cancelled', 'refunded'].includes(o.status)) return null;
@@ -285,14 +285,17 @@ async function labelInfo(c, o) {
   const ids = o.items.map((i) => i.product_id).filter(Boolean);
   const packs = ids.length ? (await c.env.DB.prepare(`SELECT ship_pack_g FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
   const weight = o.items.reduce((t, i) => t + (i.weight_g || 0) * i.quantity, 0) + Math.max(0, ...packs.map((p) => p.ship_pack_g || 0));
-  const op = o.shipping_carrier.split('-')[0];
   const missing = [];
-  if (!boxtalConfigured(c.env)) missing.push('les clés Boxtal');
-  if (!s.ship_from_first || !s.ship_from_last || !s.ship_from_street || !s.ship_from_postal || !s.ship_from_city) missing.push('ton nom et ton adresse complète');
-  if (!intlPhone(s.ship_from_phone)) missing.push('ton téléphone');
-  if (!s.ship_from_email) missing.push('ton e-mail');
-  if (op === 'MONR' && !s.ship_dropoff_monr) missing.push('ton point relais de dépôt Mondial Relay');
+  if (!sendcloudConfigured(c.env)) missing.push('les clés Sendcloud');
+  if (!serviceCode(o.shipping_carrier)) missing.push('un transporteur Sendcloud pour ce mode de livraison');
   return { weight: weight || 100, box: shippingProfile(s).box, missing, phone: o.phone || '', carrierLabel: o.shipping_method, cost: o.label_cost_cents };
+}
+
+// Numéro Sendcloud du point relais choisi (les commandes d'avant Sendcloud n'ont que le code Mondial Relay)
+async function servicePointId(env, o, pp) {
+  if (pp.id) return pp.id;
+  const points = await relayPoints(env, { country: pp.country || o.country, postalCode: pp.postalCode, city: pp.city, street: pp.address, code: o.shipping_carrier });
+  return points.find((p) => p.code === pp.code)?.id || '';
 }
 
 admin.post('/orders/:id{[0-9]+}/label', async (c) => {
@@ -300,92 +303,97 @@ admin.post('/orders/:id{[0-9]+}/label', async (c) => {
   const o = await loadOrder(db, c.req.param('id'));
   if (!o) return c.notFound();
   const fail = (msg) => back(c, o.id, 'err=' + encodeURIComponent(msg));
-  if (o.boxtal_order_id) return fail('Cette commande a déjà une étiquette.');
+  if (o.label_id) return fail('Cette commande a déjà une étiquette.');
   const info = await labelInfo(c, o);
   if (!info) return fail('Pas d\'étiquette possible pour cette commande.');
-  if (info.missing.length) return fail(`Il manque : ${info.missing.join(', ')} (Réglages → Paramètres).`);
-  const s = await getSettings(db);
+  if (info.missing.length) return fail(`Il manque : ${info.missing.join(', ')}.`);
   const f = await c.req.parseBody();
   const num = (k, d, max) => Math.min(max, Math.max(1, parseInt(f[k], 10) || d));
   const weightG = num('weight_g', info.weight, 30000);
   const phone = intlPhone(f.phone || o.phone, o.country);
   if (!phone) return fail('Le téléphone du client est obligatoire pour l\'étiquette (format 06…, ou +32…).');
   if (phone !== intlPhone(o.phone, o.country)) await db.prepare('UPDATE orders SET phone = ? WHERE id = ?').bind(String(f.phone).slice(0, 40), o.id).run();
-  const pp = pickupOf(o);
-  const op = o.shipping_carrier.split('-')[0];
-  let dropoff = null;
-  try { dropoff = op === 'MONR' ? JSON.parse(s.ship_dropoff_monr || 'null') : null; } catch { dropoff = null; }
-  const shipment = {
-    externalId: `LOCO-${o.id}`,
-    packages: [{
-      type: 'PARCEL', weight: Math.round(weightG) / 1000,
-      length: num('l', info.box.l, 150), width: num('w', info.box.w, 150), height: num('h', info.box.h, 150),
-      value: { value: Math.max(1, Math.round((o.subtotal_cents - (o.discount_cents || 0)) / 100)), currency: 'EUR' },
-      externalId: `LOCO-${o.id}-1`,
-    }],
-    fromAddress: {
-      type: 'BUSINESS',
-      contact: { firstName: s.ship_from_first, lastName: s.ship_from_last, email: s.ship_from_email, phone: intlPhone(s.ship_from_phone), ...(s.ship_from_company ? { company: s.ship_from_company } : {}) },
-      location: { street: s.ship_from_street, city: s.ship_from_city, postalCode: s.ship_from_postal, countryIsoCode: 'FR' },
-    },
-    toAddress: {
-      type: 'RESIDENTIAL',
-      contact: { firstName: o.first_name, lastName: o.last_name, email: o.email, phone },
-      location: { street: [o.address1, o.address2].filter(Boolean).join(', ').slice(0, 140), city: o.city, postalCode: o.postal_code, countryIsoCode: o.country },
-    },
-    ...(pp ? { pickupPointCode: pp.code } : {}),
-    ...(dropoff?.code ? { dropOffPointCode: dropoff.code } : {}),
+  let method; let spId = '';
+  try {
+    method = pickMethod(await shippingMethods(c.env), o.shipping_carrier, o.country, weightG);
+    const pp = pickupOf(o);
+    if (pp) {
+      spId = await servicePointId(c.env, o, pp);
+      if (!spId) return fail('Le point relais choisi par le client n\'existe plus chez Sendcloud. Contacte le client pour en choisir un autre.');
+    }
+  } catch (e) { return fail(sendcloudReasonFr(e.message)); }
+  if (!method) return fail(`Sendcloud ne propose pas ce transporteur vers ce pays pour un colis de ${weightG} g.`);
+  const parcel = {
+    name: `${o.first_name} ${o.last_name}`.trim().slice(0, 70),
+    address: [o.address1, o.address2].filter(Boolean).join(', ').slice(0, 140),
+    house_number: '',
+    city: o.city,
+    postal_code: o.postal_code,
+    country: o.country,
+    telephone: phone,
+    email: o.email,
+    weight: (Math.round(weightG) / 1000).toFixed(3),
+    length: String(num('l', info.box.l, 150)), width: String(num('w', info.box.w, 150)), height: String(num('h', info.box.h, 150)),
+    order_number: orderNumber(o.id),
+    total_order_value: ((o.subtotal_cents - (o.discount_cents || 0)) / 100).toFixed(2),
+    total_order_value_currency: 'EUR',
+    shipment: { id: method.id },
+    apply_shipping_rules: false,
+    quantity: 1,
+    ...(spId ? { to_service_point: Number(spId) } : {}),
   };
   let res;
   try {
-    res = await createShippingOrder(c.env, { shippingOfferCode: o.shipping_carrier, labelType: String(f.format) === 'PDF_10x15' ? 'PDF_10x15' : 'PDF_A4', shipment });
+    res = await createParcel(c.env, parcel);
   } catch (e) {
-    const why = e.message === 'error' ? `Boxtal a refusé l'étiquette${e.status ? ` (code ${e.status})` : ''}${e.code ? ` : ${e.code}` : ''}. Vérifie qu'une adresse d'expéditeur et un moyen de paiement sont bien enregistrés dans ton compte Boxtal.` : boxtalReasonFr(e.message);
-    await addEvent(db, o.id, 'note', `Étiquette Boxtal refusée${e.code ? ` (${e.code})` : ''}`);
+    const why = e.message === 'error' ? `Sendcloud a refusé l'étiquette${e.status ? ` (code ${e.status})` : ''}${e.code ? ` : ${e.code}` : ''}. Vérifie ton adresse d'expédition et ton moyen de paiement dans Sendcloud.` : sendcloudReasonFr(e.message);
+    await addEvent(db, o.id, 'note', `Étiquette Sendcloud refusée${e.code ? ` (${e.code.slice(0, 120)})` : ''}`);
     return fail(why);
   }
-  await db.prepare("UPDATE orders SET boxtal_order_id = ?, label_cost_cents = ?, carrier = ?, updated_at = datetime('now') WHERE id = ?")
-    .bind(res.id, res.priceHt, carrierOf(o.shipping_carrier), o.id).run();
-  await addEvent(db, o.id, 'note', `Étiquette Boxtal créée${res.priceHt != null ? ` (${(res.priceHt / 100).toFixed(2).replace('.', ',')} € HT)` : ''}`);
+  const url = res.trackingUrl || trackingUrl(carrierOf(o.shipping_carrier), res.tracking, o.postal_code) || '';
+  await db.prepare("UPDATE orders SET label_id = ?, label_cost_cents = ?, carrier = ?, tracking_number = ?, tracking_url = ?, updated_at = datetime('now') WHERE id = ?")
+    .bind(res.id, method.ht, carrierOf(o.shipping_carrier), res.tracking.slice(0, 40), res.tracking ? url : '', o.id).run();
+  await addEvent(db, o.id, 'note', `Étiquette Sendcloud créée : ${method.name} (${(method.ht / 100).toFixed(2).replace('.', ',')} € HT)${res.tracking ? `, suivi ${res.tracking}` : ''}`);
   return back(c, o.id, 'ok=label');
 });
 
-// Télécharger l'étiquette : on redemande le lien à Boxtal à chaque fois (il peut expirer)
+// Télécharger l'étiquette (PDF demandé à Sendcloud à chaque fois)
 admin.get('/orders/:id{[0-9]+}/label.pdf', async (c) => {
-  const o = await c.env.DB.prepare('SELECT id, boxtal_order_id FROM orders WHERE id = ?').bind(Number(c.req.param('id'))).first();
-  if (!o?.boxtal_order_id) return c.notFound();
+  const o = await c.env.DB.prepare('SELECT id, label_id FROM orders WHERE id = ?').bind(Number(c.req.param('id'))).first();
+  if (!o?.label_id) return c.notFound();
+  const format = c.req.query('format') === 'a6' ? 'a6' : 'a4';
   try {
-    const docs = await shippingDocuments(c.env, o.boxtal_order_id);
-    const doc = docs.find((d) => d.type === 'LABEL') || docs[0];
-    if (doc && /^https:\/\//.test(doc.url)) return c.redirect(doc.url, 302);
-    return back(c, o.id, 'err=' + encodeURIComponent('L\'étiquette est encore en préparation chez Boxtal. Réessaie dans une minute.'));
-  } catch (e) { return back(c, o.id, 'err=' + encodeURIComponent(boxtalReasonFr(e.message))); }
+    const res = await labelPdf(c.env, o.label_id, format);
+    return new Response(res.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="etiquette-${orderNumber(o.id).replace('#', '')}.pdf"`, 'cache-control': 'no-store' } });
+  } catch (e) {
+    return back(c, o.id, 'err=' + encodeURIComponent(e.message === 'error' ? 'L\'étiquette est encore en préparation chez Sendcloud. Réessaie dans une minute.' : sendcloudReasonFr(e.message)));
+  }
 });
 
-// Récupérer le numéro de suivi chez Boxtal
+// Récupérer le numéro de suivi chez Sendcloud
 admin.post('/orders/:id{[0-9]+}/label/refresh', async (c) => {
   const db = c.env.DB;
   const o = await loadOrder(db, c.req.param('id'));
-  if (!o?.boxtal_order_id) return c.notFound();
+  if (!o?.label_id) return c.notFound();
   let t;
-  try { t = await shippingTracking(c.env, o.boxtal_order_id); } catch (e) { return back(c, o.id, 'err=' + encodeURIComponent(boxtalReasonFr(e.message))); }
-  if (!t?.number) return back(c, o.id, 'err=' + encodeURIComponent('Pas encore de numéro de suivi chez Boxtal. Il arrive en général peu après la création de l\'étiquette.'));
-  const url = /^https:\/\//.test(t.url) ? t.url : trackingUrl(carrierOf(o.shipping_carrier), t.number, o.postal_code);
-  await db.prepare("UPDATE orders SET tracking_number = ?, tracking_url = ?, updated_at = datetime('now') WHERE id = ?").bind(t.number.slice(0, 40), url || '', o.id).run();
-  if (t.number !== o.tracking_number) await addEvent(db, o.id, 'note', `Numéro de suivi : ${t.number}`);
+  try { t = await getParcel(c.env, o.label_id); } catch (e) { return back(c, o.id, 'err=' + encodeURIComponent(sendcloudReasonFr(e.message))); }
+  if (!t.tracking) return back(c, o.id, 'err=' + encodeURIComponent('Pas encore de numéro de suivi chez Sendcloud. Il arrive en général peu après la création de l\'étiquette.'));
+  const url = t.trackingUrl || trackingUrl(carrierOf(o.shipping_carrier), t.tracking, o.postal_code);
+  await db.prepare("UPDATE orders SET tracking_number = ?, tracking_url = ?, updated_at = datetime('now') WHERE id = ?").bind(t.tracking.slice(0, 40), url || '', o.id).run();
+  if (t.tracking !== o.tracking_number) await addEvent(db, o.id, 'note', `Numéro de suivi : ${t.tracking}`);
   return back(c, o.id, 'ok=tracking');
 });
 
 admin.post('/orders/:id{[0-9]+}/label/cancel', async (c) => {
   const db = c.env.DB;
   const o = await loadOrder(db, c.req.param('id'));
-  if (!o?.boxtal_order_id) return c.notFound();
+  if (!o?.label_id) return c.notFound();
   if (o.status === 'shipped' || o.status === 'delivered') return back(c, o.id, 'err=' + encodeURIComponent('Le colis est déjà expédié : l\'étiquette ne peut plus être annulée ici.'));
-  try { await cancelShippingOrder(c.env, o.boxtal_order_id); } catch (e) {
-    return back(c, o.id, 'err=' + encodeURIComponent(e.message === 'error' ? `Boxtal refuse l'annulation${e.code ? ` (${e.code})` : ''} : le colis est peut-être déjà pris en charge.` : boxtalReasonFr(e.message)));
+  try { await cancelParcel(c.env, o.label_id); } catch (e) {
+    return back(c, o.id, 'err=' + encodeURIComponent(e.message === 'error' ? `Sendcloud refuse l'annulation${e.code ? ` (${e.code})` : ''} : le colis est peut-être déjà pris en charge.` : sendcloudReasonFr(e.message)));
   }
-  await db.prepare("UPDATE orders SET boxtal_order_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = '', updated_at = datetime('now') WHERE id = ?").bind(o.id).run();
-  await addEvent(db, o.id, 'note', 'Étiquette Boxtal annulée');
+  await db.prepare("UPDATE orders SET label_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = '', updated_at = datetime('now') WHERE id = ?").bind(o.id).run();
+  await addEvent(db, o.id, 'note', 'Étiquette Sendcloud annulée (remboursée par Sendcloud si le colis n\'a pas été pris en charge)');
   return back(c, o.id, 'ok=label_cancelled');
 });
 
@@ -396,7 +404,7 @@ admin.post('/orders/:id{[0-9]+}/ship', async (c) => {
   const f = await c.req.parseBody();
   const carrier = ['mondialrelay', 'colissimo', 'laposte', 'other'].includes(f.carrier) ? f.carrier : 'other';
   const tracking = String(f.tracking_number || '').replace(/\s+/g, '').toUpperCase().slice(0, 40);
-  // Numéro venu de Boxtal : on garde son lien de suivi
+  // Numéro venu de Sendcloud : on garde son lien de suivi
   const url = tracking && tracking === order.tracking_number && order.tracking_url ? order.tracking_url : trackingUrl(carrier, tracking, order.postal_code);
   if (!['paid', 'preparing'].includes(order.status)) return back(c, order.id, 'err=' + encodeURIComponent('Cette commande ne peut pas être expédiée.'));
   await db.prepare(`UPDATE orders SET status = 'shipped', shipped_at = datetime('now'), updated_at = datetime('now'),

@@ -348,9 +348,8 @@ if (menusForm) {
   const out = form.querySelector('[name=shipping_profile]');
   const regions = JSON.parse(root.dataset.countries); // [{ id, name, list: [[code, nom]] }]
   const names = Object.fromEntries(regions.flatMap((r) => r.list));
-  const boxtal = root.dataset.boxtal === '1';
-  const hasFrom = root.dataset.from === '1';
-  const REF = (root.dataset.ref || 'FR').split(','); // pays avec grille Boxtal
+  const api = root.dataset.api === '1'; // Sendcloud relié
+  const REF = Object.keys(names); // tous les pays : Sendcloud donne un prix par pays
   const PREF = ['FR', 'BE', 'DE', 'NL', 'ES', 'IT', 'LU', 'PT', 'GB', 'CH', 'US']; // pays montré en premier
   const profile = JSON.parse(out.value || '{}');
   const ic = (n) => window.iconEl(n);
@@ -371,25 +370,23 @@ if (menusForm) {
   const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const flag = (code) => el('img', { class: 'flag', src: `/media/flags/${code.toLowerCase()}.svg`, alt: '', width: 20, height: 15, loading: 'lazy' });
 
-  // Transporteurs proposés (codes d'offre Boxtal) ; « custom » = tarif perso sans Boxtal
+  // Transporteurs proposés (services Sendcloud, voir SERVICES dans src/sendcloud.js) ; code vide = tarif perso
   const CATALOG = [
-    { code: 'MONR-CpourToi', op: 'MONR', brand: 'Mondial Relay', kind: 'Point relais', pickup: true, name: 'Mondial Relay pickup point', description: 'Delivered to a Mondial Relay pickup point near you.' },
-    { code: 'MONR-DomicileFrance', op: 'MONR', brand: 'Mondial Relay', kind: 'Domicile', pickup: false, name: 'Mondial Relay home delivery', description: 'Delivered to your door.' },
-    { code: 'POFR-ColissimoAccess', op: 'POFR', brand: 'Colissimo', kind: 'Domicile', pickup: false, name: 'Colissimo', description: 'Tracked parcel, delivered to your letterbox.' },
-    { code: 'POFR-ColissimoExpert', op: 'POFR', brand: 'Colissimo', kind: 'Domicile avec signature', pickup: false, name: 'Colissimo signature', description: 'Tracked parcel, delivered against signature.' },
-    { code: 'POFR-ColissimoPickupStation', op: 'POFR', brand: 'Colissimo', kind: 'Point retrait', pickup: true, name: 'Colissimo pickup point', description: 'Delivered to a post office or pickup point.' },
-    { code: 'CHRP-ChronoShoptoShop', op: 'CHRP', brand: 'Chronopost', kind: 'Point relais', pickup: true, name: 'Chronopost Shop2Shop', description: 'Delivered to a Chronopost pickup point.' },
-    { code: 'CHRP-Chrono18', op: 'CHRP', brand: 'Chronopost', kind: 'Express domicile', pickup: false, name: 'Chronopost express', description: 'Express delivery to your door.' },
-    { code: 'SOGP-RelaisColis', op: 'SOGP', brand: 'Relais Colis', kind: 'Point relais', pickup: true, name: 'Relais Colis', description: 'Delivered to a Relais Colis pickup point.' },
-    { code: 'UPSE-Standard', op: 'UPSE', brand: 'UPS', kind: 'Domicile', pickup: false, name: 'UPS Standard', description: 'Tracked delivery to your door.' },
+    { code: 'MR-relay', op: 'MR', brand: 'Mondial Relay', kind: 'Point relais', pickup: true, name: 'Mondial Relay pickup point', description: 'Delivered to a Mondial Relay pickup point near you.' },
+    { code: 'MR-locker', op: 'MR', brand: 'Mondial Relay', kind: 'Locker', pickup: true, name: 'Mondial Relay locker', description: 'Delivered to a Mondial Relay locker near you, open long hours.' },
+    { code: 'MR-home', op: 'MR', brand: 'Mondial Relay', kind: 'Domicile', pickup: false, name: 'Mondial Relay home delivery', description: 'Delivered to your door.' },
+    { code: 'COL-home', op: 'COL', brand: 'Colissimo', kind: 'Domicile', pickup: false, name: 'Colissimo', description: 'Tracked parcel, delivered to your letterbox.' },
+    { code: 'COL-sign', op: 'COL', brand: 'Colissimo', kind: 'Domicile avec signature', pickup: false, name: 'Colissimo signature', description: 'Tracked parcel, delivered against signature.' },
     { code: '', op: '', brand: 'Autre', kind: 'Tarif personnalisé', pickup: false, name: '', description: '' },
   ];
-  const catOf = (code) => CATALOG.find((x) => x.code === (code || ''));
-  const COLORS = { MONR: '#c8102e', POFR: '#ffcc00', CHRP: '#004b93', SOGP: '#e30613', UPSE: '#351c15', '': '#6b6b6b' };
+  const LEGACY = { 'MONR-CpourToi': 'MR-relay', 'MONR-DomicileFrance': 'MR-home', 'POFR-ColissimoAccess': 'COL-home', 'POFR-ColissimoExpert': 'COL-sign' }; // anciens codes Boxtal
+  const catOf = (code) => CATALOG.find((x) => x.code === (LEGACY[code] || code || ''));
+  const COLORS = { MR: '#c8102e', COL: '#ffcc00', '': '#6b6b6b' };
+  const SLUG = { MR: 'mondial_relay', COL: 'colissimo' };
   const logo = (op, brand) => {
     const box = el('span', { class: 'clogo', style: `--c:${COLORS[op] || '#6b6b6b'}` }, op ? el('span', {}, brand.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()) : ic('shipping'));
-    if (op) {
-      const img = el('img', { src: `https://resource.boxtal.com/images/carriers/${op.toLowerCase()}.png`, alt: '', loading: 'lazy' });
+    if (SLUG[op]) {
+      const img = el('img', { src: `https://cdn.sendcloud.com/global-media/${SLUG[op]}/img/logo.svg`, alt: '', loading: 'lazy' });
       img.onload = () => box.classList.add('has-img'); img.onerror = () => img.remove();
       box.prepend(img);
     }
@@ -402,7 +399,7 @@ if (menusForm) {
   for (const z of profile.zones || []) {
     for (const r of z.rates || []) {
       let c = carriers.find((x) => x.zone === z.id && x.name.trim().toLowerCase() === (r.name || '').trim().toLowerCase());
-      if (!c) carriers.push(c = { id: uid('c'), zone: z.id, name: r.name, description: r.description || '', days: r.days || '', carrier: r.carrier || '', carrier_label: r.carrier_label || '', pickup: !!r.pickup, countries: r.countries || [], auto: !!r.auto, auto_minus_cents: r.auto_minus_cents || 0, auto_round: !!r.auto_round, rows: [] });
+      if (!c) carriers.push(c = { id: uid('c'), zone: z.id, name: r.name, description: r.description || '', days: r.days || '', carrier: LEGACY[r.carrier] || r.carrier || '', carrier_label: r.carrier_label || '', pickup: !!r.pickup, countries: r.countries || [], auto: !!r.auto, auto_minus_cents: r.auto_minus_cents || 0, auto_round: !!r.auto_round, rows: [] });
       c.rows.push({ id: r.id, min_g: r.min_g, max_g: r.max_g, price_cents: r.price_cents });
     }
   }
@@ -456,10 +453,10 @@ if (menusForm) {
   // ---------- 2. Fenêtre des règles ----------
   const grids = new Map();
   const grid = (to) => {
-    if (!grids.has(to)) grids.set(to, fetch(`/admin/shop/shipping/grid?to=${to}`, { headers: { Accept: 'application/json' } }).then((r) => r.json()).catch(() => ({ ok: false, message: 'Boxtal ne répond pas.' })));
+    if (!grids.has(to)) grids.set(to, fetch(`/admin/shop/shipping/grid?to=${to}`, { headers: { Accept: 'application/json' } }).then((r) => r.json()).catch(() => ({ ok: false, message: 'Sendcloud ne répond pas.' })));
     return grids.get(to);
   };
-  // Offres Boxtal vers chaque pays (colis de 250 g) : quels pays un transporteur dessert
+  // Offres Sendcloud vers chaque pays (colis de 250 g) : quels pays un transporteur dessert
   const offersCache = new Map();
   let running = 0; const queue = [];
   const pump = () => { while (running < 4 && queue.length) { const job = queue.shift(); running += 1; job().finally(() => { running -= 1; pump(); }); } };
@@ -480,7 +477,7 @@ if (menusForm) {
     const isNew = !c;
     cat = cat || catOf(c.carrier) || CATALOG[CATALOG.length - 1];
     const d = c ? { ...c, countries: [...(c.countries || [])], rows: c.rows.map((r) => ({ ...r })) } : { id: uid('c'), zone: zones[0]?.id || '', name: cat.name, description: cat.description, days: '', carrier: cat.code, carrier_label: cat.code ? `${cat.brand} — ${cat.kind}` : '', pickup: cat.pickup, countries: [], auto: false, auto_minus_cents: 0, auto_round: false, rows: [{ id: uid('r'), min_g: null, max_g: null, price_cents: null }] };
-    const canCheck = !!d.carrier && boxtal && hasFrom; // on peut demander à Boxtal quels pays sont desservis
+    const canCheck = !!d.carrier && api; // on peut demander à Sendcloud quels pays sont desservis
     const brand = cat.brand === 'Autre' ? 'Ce transporteur' : cat.brand;
     const nameIn = el('input', { value: d.name, maxlength: 60, required: true, placeholder: 'ex. Mondial Relay pickup point' });
     const descIn = el('input', { value: d.description, maxlength: 160, placeholder: 'ex. Delivered to a pickup point near you.' });
@@ -510,11 +507,11 @@ if (menusForm) {
       let summary;
       if (checking) summary = el('p', { class: 'muted cov-sum' }, el('span', { class: 'spin' }), `Vérification des pays desservis… ${done}/${list.length}`);
       else if (!canCheck) summary = el('p', { class: 'cov-sum' }, list.length === 1 ? `Livre : ${names[list[0]] || list[0]}.` : `${chosen.length} pays sur ${list.length} cochés.`);
-      else if (!yes.length && no.length === list.length) summary = el('p', { class: 'cov-sum cost-err' }, `${brand} ne livre aucun pays de cette zone avec Boxtal.`);
-      else summary = el('p', { class: 'cov-sum' }, el('b', {}, list.length === 1 ? (no.length ? `${brand} ne livre pas ${names[list[0]]} avec Boxtal.` : `Livre : ${names[list[0]] || list[0]}.`) : `${chosen.length} pays sur ${list.length}`), list.length > 1 && no.length ? el('span', { class: 'muted' }, ` · ${no.length} non desservi${no.length > 1 ? 's' : ''} par ${brand}`) : '');
+      else if (!yes.length && no.length === list.length) summary = el('p', { class: 'cov-sum cost-err' }, `${brand} ne livre aucun pays de cette zone avec Sendcloud.`);
+      else summary = el('p', { class: 'cov-sum' }, el('b', {}, list.length === 1 ? (no.length ? `${brand} ne livre pas ${names[list[0]]} avec Sendcloud.` : `Livre : ${names[list[0]] || list[0]}.`) : `${chosen.length} pays sur ${list.length}`), list.length > 1 && no.length ? el('span', { class: 'muted' }, ` · ${no.length} non desservi${no.length > 1 ? 's' : ''} par ${brand}`) : '');
       const items = [...list].sort((a, b) => (names[a] || a).localeCompare(names[b] || b, 'fr')).map((code) => {
         const off = status[code] === 'no';
-        return el('label', { class: `check country${off ? ' off' : ''}`, title: off ? `${brand} ne livre pas ce pays` : status[code] === 'unknown' ? 'Pas vérifiable avec Boxtal' : null },
+        return el('label', { class: `check country${off ? ' off' : ''}`, title: off ? `${brand} ne livre pas ce pays` : status[code] === 'unknown' ? 'Pas vérifiable avec Sendcloud' : null },
           el('input', { type: 'checkbox', checked: sel.has(code) && !off, disabled: off || checking, onchange: (e) => { if (e.target.checked) sel.add(code); else sel.delete(code); autoPick = false; renderCov(); showCost(); } }),
           flag(code), el('span', {}, names[code] || code), off ? el('small', { class: 'muted' }, 'non desservi') : '');
       });
@@ -541,7 +538,7 @@ if (menusForm) {
       }));
     };
 
-    // ---- Prix : mes règles de poids, ou automatique (Boxtal) ----
+    // ---- Prix : mes règles de poids, ou automatique (Sendcloud) ----
     const tbody = el('tbody', {});
     const rowsBox = () => tbody.replaceChildren(...d.rows.map((r, k) => el('tr', {},
       el('td', {}, el('div', { class: 'ship-w' },
@@ -558,17 +555,17 @@ if (menusForm) {
     const minusIn = el('input', { value: euros(d.auto_minus_cents || null), inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Je prends à ma charge', oninput: () => showCost() });
     const roundIn = el('input', { type: 'checkbox', checked: !!d.auto_round, onchange: () => showCost() });
     const autoBox = el('div', { class: 'auto-box' },
-      el('p', { class: 'muted' }, 'Le client paie le prix Boxtal de son pays et du poids de son colis.'),
+      el('p', { class: 'muted' }, 'Le client paie le prix Sendcloud (TTC) de son pays et du poids de son colis.'),
       el('div', { class: 'auto-grid' },
         el('label', { class: 'fld' }, el('span', {}, 'Je prends à ma charge'), el('span', { class: 'prefix' }, el('em', {}, '€'), minusIn))),
       el('label', { class: 'check' }, roundIn, el('span', {}, 'Arrondir au 0,90 € au-dessus (ex. 4,61 € → 4,90 €)')));
     const modeName = `pm${d.id}`;
     const modeIn = (v, label) => el('label', { class: 'check' }, el('input', { type: 'radio', name: modeName, value: v, checked: (v === 'auto') === !!d.auto, onchange: () => { d.auto = v === 'auto'; showMode(); showCost(); } }), el('span', {}, label));
-    const modeBox = d.carrier && boxtal ? el('div', { class: 'seg-choice' }, modeIn('rules', 'Mes prix par poids'), modeIn('auto', 'Prix automatique (Boxtal)')) : '';
+    const modeBox = d.carrier && api ? el('div', { class: 'seg-choice' }, modeIn('rules', 'Mes prix par poids'), modeIn('auto', 'Prix automatique (Sendcloud)')) : '';
     const showMode = () => { rulesBox.hidden = !!d.auto; autoBox.hidden = !d.auto; };
     showMode();
 
-    // ---- Encadré : ce que coûte l'envoi chez Boxtal ----
+    // ---- Encadré : ce que coûte l'envoi chez Sendcloud ----
     const cost = el('aside', { class: 'cost' });
     let costTo = '';
     const showCost = () => {
@@ -578,9 +575,8 @@ if (menusForm) {
       const list = z ? z.countries.filter((x) => REF.includes(x) && (sel.has(x) || !sel.size) && status[x] !== 'no') : [];
       if (!list.includes(costTo)) costTo = PREF.find((x) => list.includes(x)) || list[0] || '';
       const to = costTo;
-      cost.replaceChildren(el('p', { class: 'cost-h' }, 'Ce que ça te coûte'), el('p', { class: 'muted cost-sub' }, 'Prix Boxtal TTC'));
-      if (!boxtal) { cost.append(el('p', { class: 'muted' }, 'Boxtal n\'est pas relié.')); return; }
-      if (!hasFrom) { cost.append(el('p', { class: 'cost-err' }, 'Indique ton adresse d\'expédition dans Paramètres.')); return; }
+      cost.replaceChildren(el('p', { class: 'cost-h' }, 'Ce que ça te coûte'), el('p', { class: 'muted cost-sub' }, 'Prix Sendcloud TTC'));
+      if (!api) { cost.append(el('p', { class: 'muted' }, 'Sendcloud n\'est pas relié.')); return; }
       if (!to) { cost.append(el('p', { class: 'muted' }, 'Pas de grille pour cette zone.')); return; }
       if (list.length > 1) {
         cost.append(el('label', { class: 'cost-to' }, el('span', { class: 'muted' }, 'Vers'),
@@ -593,7 +589,7 @@ if (menusForm) {
         if (to !== costTo) return;
         if (!g.ok) { wait.replaceWith(el('p', { class: 'cost-err' }, g.message)); return; }
         const o = matchOffer(g.offers, d.carrier, d.pickup);
-        if (!o) { wait.replaceWith(el('p', { class: 'cost-err' }, `${brand} ne livre pas ${d.pickup ? 'en point relais' : 'à domicile'} vers ${names[to] || g.dest} avec Boxtal.`)); return; }
+        if (!o) { wait.replaceWith(el('p', { class: 'cost-err' }, `${brand} ne livre pas ${d.pickup ? 'en point relais' : 'à domicile'} vers ${names[to] || g.dest} avec Sendcloud.`)); return; }
         const minus = cents(minusIn.value) || 0;
         wait.replaceWith(el('table', { class: 'cost-tbl' },
           d.auto ? el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', { class: 'r' }, 'Te coûte'), el('th', { class: 'r' }, 'Client'))) : '',
@@ -1069,39 +1065,3 @@ document.querySelectorAll('form[data-reject]').forEach((f) => {
   check();
 });
 
-
-// ---------- Paramètres : point relais de dépôt Mondial Relay ----------
-(() => {
-  const box = document.querySelector('[data-dropoff-box]');
-  if (!box) return;
-  const form = box.closest('form');
-  const input = form.querySelector('[data-dropoff]');
-  const ic = (n) => window.iconEl(n);
-  const el = (tag, attrs = {}, ...kids) => {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v); }
-    kids.flat().forEach((x) => { if (x != null && x !== '') n.append(x); });
-    return n;
-  };
-  let cur = null;
-  try { cur = JSON.parse(input.value || 'null'); } catch { cur = null; }
-  const show = () => {
-    box.replaceChildren(cur
-      ? el('div', { class: 'dropoff-cur' }, ic('pin'), el('span', {}, el('b', {}, cur.name), el('small', { class: 'muted' }, cur.address)), el('button', { type: 'button', class: 'btn small', onclick: search }, 'Changer'))
-      : el('button', { type: 'button', class: 'btn small', onclick: search }, ic('search'), 'Choisir mon point relais'));
-  };
-  async function search() {
-    const pc = form.querySelector('[name=ship_from_postal]').value.trim();
-    const city = form.querySelector('[name=ship_from_city]').value.trim();
-    if (!pc) { alert('Indique d\'abord ton code postal dans cette carte.'); return; }
-    box.replaceChildren(el('p', { class: 'muted' }, 'Recherche des points relais…'));
-    let j;
-    try { j = await (await fetch(`/admin/shop/dropoff-points?postal=${encodeURIComponent(pc)}&city=${encodeURIComponent(city)}`, { headers: { Accept: 'application/json' } })).json(); } catch { j = { ok: false, message: 'Pas de réponse, réessaie.' }; }
-    if (!j.ok || !j.points?.length) { box.replaceChildren(el('p', { class: 'cost-err' }, j.message || 'Aucun point relais trouvé.'), el('button', { type: 'button', class: 'btn small', onclick: show }, 'Retour')); return; }
-    box.replaceChildren(el('ul', { class: 'dropoff-list' }, j.points.map((p) => el('li', {}, el('label', { class: 'check' },
-      el('input', { type: 'radio', name: '_dropoff', onchange: () => { cur = { code: p.code, name: p.name, address: p.address }; input.value = JSON.stringify(cur); show(); box.closest('section').classList.add('changed'); } }),
-      el('span', {}, el('b', {}, p.name), el('small', { class: 'muted' }, `${p.address}${p.distance ? ` · ${p.distance < 1000 ? `${Math.round(p.distance)} m` : `${(p.distance / 1000).toFixed(1).replace('.', ',')} km`}` : ''}`)))))),
-    el('button', { type: 'button', class: 'link', onclick: show }, 'Annuler'));
-  }
-  show();
-})();

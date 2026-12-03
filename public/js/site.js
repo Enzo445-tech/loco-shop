@@ -444,7 +444,7 @@
     use.addEventListener('click', () => {
       const p = points[sel];
       if (!p) return;
-      onPick({ code: p.code, name: p.name, address: p.address, postalCode: p.postalCode, city: p.city, country: p.country || ctx.country });
+      onPick({ code: p.code, id: p.id, name: p.name, address: p.address, postalCode: p.postalCode, city: p.city, country: p.country || ctx.country });
       close();
     });
     return {

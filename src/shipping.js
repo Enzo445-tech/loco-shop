@@ -1,6 +1,6 @@
 // Livraison, façon Shopify : des zones (un nom + des pays), chacune avec un petit tableau de tarifs
 
-import { autoPrice, boxtalConfigured, matchOffer, quote, REF_CITIES } from './boxtal.js';
+import { autoPrice, matchOffer, quote, sendcloudConfigured, serviceCode } from './sendcloud.js';
 
 // Régions « types » : servent à ranger les pays dans la fenêtre de choix et à créer les zones de départ
 export const ZONES = [
@@ -46,15 +46,15 @@ export const regionOf = (code) => LIST[code]?.[1] || null;
 //   packaging_g: 0,                         poids de l'emballage, ajouté au poids des articles
 //   zones: [{ id, name, countries: ['FR','MC'], free_over_cents: null,
 //             rates: [{ id, name, days, min_g, max_g, price_cents, carrier, carrier_label, pickup }] }],
-//   from_postal, from_city                  départ des colis (pour les devis Boxtal)
-//   box: { l, w, h }                        taille de l'emballage en cm (pour les devis Boxtal)
+//   from_postal, from_city                  (ancien, inutilisé)
+//   box: { l, w, h }                        taille de l'emballage en cm (étiquettes)
 //   service: ''                             service d'expédition connecté (aucun pour l'instant)
 // }
 // Un tarif sans poids (min_g et max_g vides) vaut pour tous les colis.
 // Plusieurs lignes au même nom = le même choix pour le client, à des poids différents
 // (ex. « Colissimo » 0–250 g 4,90 €, « Colissimo » 251–500 g 6,90 €).
 //
-// Préparé pour un service d'expédition (Boxtal, Sendcloud, Colissimo…) : le jour où on en relie un,
+// Préparé pour un service d'expédition (Sendcloud, Colissimo…) : le jour où on en relie un,
 // `service` dira lequel, et ses prix pourront s'ajouter à ceux du tableau dans methodsFor()
 // (même format de sortie). Le tableau restera la solution de secours si le service ne répond pas.
 export const SHIPPING_SERVICES = [
@@ -87,13 +87,13 @@ export function cleanProfile(p) {
         min_g: min || null,
         max_g: max,
         price_cents: int(r?.price_cents),
-        carrier: /^[A-Z0-9]{2,8}-[A-Za-z0-9]{1,60}$/.test(r?.carrier || '') ? r.carrier : '', // code d'offre Boxtal, ex. MONR-CpourToi
+        carrier: serviceCode(r?.carrier), // service Sendcloud, ex. MR-relay (anciens codes Boxtal convertis)
         carrier_label: str(r?.carrier_label, 80),
         pickup: r?.pickup === true,
         // Pays de la zone que ce transporteur dessert ([] = tous)
         countries: (Array.isArray(r?.countries) ? r.countries : []).filter((c) => LIST[c]).slice(0, 300),
-        // Prix automatique (devis Boxtal au paiement, sans prix de secours) ; price_cents vaut alors 0 et ne sert pas
-        auto: r?.auto === true && /^[A-Z0-9]{2,8}-/.test(r?.carrier || ''),
+        // Prix automatique (tarif Sendcloud au paiement, sans prix de secours) ; price_cents vaut alors 0 et ne sert pas
+        auto: r?.auto === true && Boolean(serviceCode(r?.carrier)),
         auto_minus_cents: Math.min(100000, int(r?.auto_minus_cents) || 0),
         auto_round: r?.auto_round === true,
       };
@@ -154,7 +154,7 @@ const optionId = (name) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9
 
 // Choix proposés au client pour un pays et un poids d'articles (l'emballage est ajouté ici), du moins cher au plus cher
 // [] = rien ne convient (pays hors zones, ou colis trop lourd pour tous les tarifs)
-// Avec env : les transporteurs en prix automatique demandent leur prix à Boxtal (sans réponse : non proposés)
+// Avec env : les transporteurs en prix automatique demandent leur prix à Sendcloud (sans réponse : non proposés)
 // Ligne de tarif derrière un choix du client (id = nom en minuscules), pour un pays
 export function rateFor(settings, country, methodId) {
   const zone = zoneFor(shippingProfile(settings), country);
@@ -177,7 +177,7 @@ export async function methodsFor(settings, country, weightG, subtotalCents, free
     let price = r.price_cents;
     if (r.auto) {
       const live = await livePrice(settings, profile, r, country || 'FR', w, env);
-      if (live === null) return null; // pas de prix Boxtal (offre absente ou Boxtal injoignable) : transporteur non proposé
+      if (live === null) return null; // pas de prix Sendcloud (offre absente ou Sendcloud injoignable) : transporteur non proposé
       price = live;
     }
     return { id: optionId(r.name), name: r.name, description: r.description, days: r.days, price_cents: free ? 0 : price, carrier: r.carrier, pickup: r.pickup };
@@ -185,14 +185,11 @@ export async function methodsFor(settings, country, weightG, subtotalCents, free
   return out.filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
 }
 
-// Prix Boxtal en direct : nombre (centimes), ou null (offre absente, Boxtal injoignable ou non réglé)
+// Prix Sendcloud en direct : nombre (centimes), ou null (offre absente, Sendcloud injoignable ou non réglé)
 async function livePrice(settings, profile, r, country, weightG, env) {
-  if (!env || !boxtalConfigured(env) || !REF_CITIES[country] || !settings.ship_from_postal || !settings.ship_from_city) return null;
+  if (!env || !sendcloudConfigured(env)) return null;
   try {
-    const offers = await quote(env, {
-      fromPc: settings.ship_from_postal, fromCity: settings.ship_from_city, to: country,
-      weightG: Math.max(50, Math.ceil(weightG / 50) * 50), box: profile.box, timeout: 6000,
-    });
+    const offers = await quote(env, { to: country, weightG: Math.max(50, Math.ceil(weightG / 50) * 50), timeout: 6000 });
     const o = matchOffer(offers, r.carrier, r.pickup);
     return o ? autoPrice(o.ttc, { minus: r.auto_minus_cents, round: r.auto_round }) : null;
   } catch { return null; }

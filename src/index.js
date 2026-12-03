@@ -13,7 +13,7 @@ import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startChec
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { quoteCart } from './promos.js';
 import { rateFor } from './shipping.js';
-import { relayPoints } from './boxtal.js';
+import { relayPoints, serviceCode } from './sendcloud.js';
 import { notifyMessage } from './email.js';
 import { ROBOT_MESSAGE, TURNSTILE_SCRIPT, turnstileKey, verifyTurnstile } from './turnstile.js';
 import {
@@ -333,12 +333,12 @@ app.get('/api/pickup-points', async (c) => {
   const settings = await getSettings(c.env.DB);
   const rate = rateFor(settings, country, q('method', 40));
   if (!rate?.pickup || !rate.carrier) return c.json({ error: 'This delivery option has no pickup points.' }, 400);
-  const op = rate.carrier.split('-')[0];
-  const key = [op, country, postalCode.toUpperCase(), city.toLowerCase()].join('|');
+  const code = serviceCode(rate.carrier);
+  const key = [code, country, postalCode.toUpperCase(), city.toLowerCase()].join('|');
   const hit = pointCache.get(key);
   if (hit && hit.until > Date.now()) return c.json({ points: hit.points });
   try {
-    const points = await relayPoints(c.env, { country, postalCode, city, op });
+    const points = await relayPoints(c.env, { country, postalCode, city, code });
     pointCache.set(key, { points, until: Date.now() + 3600e3 });
     if (pointCache.size > 500) pointCache.delete(pointCache.keys().next().value);
     return c.json({ points });

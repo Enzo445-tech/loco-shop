@@ -2,7 +2,7 @@
 import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { boxtalConfigured, boxtalReasonFr, GRID_WEIGHTS, quote, quoteGrid, REF_CITIES, relayPoints } from '../boxtal.js';
+import { GRID_WEIGHTS, quote, quoteGrid, sendcloudConfigured, sendcloudReasonFr } from '../sendcloud.js';
 import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
@@ -90,7 +90,7 @@ const lookView = (s) => html`
 
 // ---------- Livraison : liste de transporteurs ; chacun = nom, description, zone, règles poids → prix ----------
 // Tout est construit dans le navigateur (public/js/admin.js, [data-ship]) à partir du JSON du profil
-const shippingView = (s, { boxtal }) => {
+const shippingView = (s, { api }) => {
   const profile = shippingProfile(s);
   const countries = ZONES.map((z) => ({ id: z.id, name: z.name, list: countriesOfZone(z.id).map((code) => [code, COUNTRIES[code]]) }));
   return html`
@@ -99,7 +99,7 @@ const shippingView = (s, { boxtal }) => {
   <form method="post" action="/admin/shop/settings" class="settings" data-ship-form>
     <input type="hidden" name="section" value="shipping">
     <input type="hidden" name="shipping_profile" value="${JSON.stringify(profile)}">
-    <div data-ship data-countries="${JSON.stringify(countries)}" data-boxtal="${boxtal ? 1 : 0}" data-ref="${Object.keys(REF_CITIES).join(',')}" data-from="${s.ship_from_postal && s.ship_from_city ? 1 : 0}"></div>
+    <div data-ship data-countries="${JSON.stringify(countries)}" data-api="${api ? 1 : 0}"></div>
   </form>`;
 };
 
@@ -284,25 +284,7 @@ const generalView = (s, sec) => html`
     </section>
     <section class="card">
       <h2>Adresse d'expédition</h2>
-      <p class="hint">D'où partent tes colis. Sert à calculer les prix des transporteurs et à remplir l'expéditeur sur les étiquettes Boxtal.</p>
-      <div class="grid2">
-        <label class="fld"><span>Prénom</span><input name="ship_from_first" value="${s.ship_from_first || ''}" maxlength="40" autocomplete="given-name"></label>
-        <label class="fld"><span>Nom</span><input name="ship_from_last" value="${s.ship_from_last || ''}" maxlength="40" autocomplete="family-name"></label>
-      </div>
-      <label class="fld"><span>Nom de la boutique sur l'étiquette</span><input name="ship_from_company" value="${s.ship_from_company ?? 'LOCO Clothings'}" maxlength="60"></label>
-      <label class="fld"><span>Adresse (numéro et rue)</span><input name="ship_from_street" value="${s.ship_from_street || ''}" maxlength="100" autocomplete="address-line1" placeholder="ex. 12 rue des Lilas"></label>
-      <div class="grid2">
-        <label class="fld"><span>Code postal</span><input name="ship_from_postal" value="${s.ship_from_postal || ''}" maxlength="10" inputmode="numeric" placeholder="ex. 75011"></label>
-        <label class="fld"><span>Ville</span><input name="ship_from_city" value="${s.ship_from_city || ''}" maxlength="60" placeholder="ex. Paris"></label>
-      </div>
-      <div class="grid2">
-        <label class="fld"><span>Téléphone</span><input name="ship_from_phone" value="${s.ship_from_phone || ''}" maxlength="20" type="tel" autocomplete="tel" placeholder="ex. 06 12 34 56 78"></label>
-        <label class="fld"><span>E-mail</span><input name="ship_from_email" value="${s.ship_from_email || ''}" maxlength="120" type="email" autocomplete="email"></label>
-      </div>
-      <div class="fld"><span>Point relais où tu déposes tes colis Mondial Relay</span>
-        <input type="hidden" name="ship_dropoff_monr" value="${s.ship_dropoff_monr || ''}" data-dropoff>
-        <div class="dropoff" data-dropoff-box></div>
-        <p class="hint">Obligatoire pour les étiquettes Mondial Relay : c'est là que tu poses le colis.</p></div>
+      <p class="hint">Ton adresse d'expédition se règle dans <b>Sendcloud</b> (Paramètres → Adresses) : c'est elle qui est imprimée sur les étiquettes. Les prix des transporteurs viennent aussi de ton compte Sendcloud.</p>
     </section>
     <section class="card">
       <h2>Délai de retour</h2>
@@ -329,47 +311,30 @@ export function shopRoutes(admin, page) {
   });
   admin.get('/shop/shipping', async (c) => {
     // Produits en ligne sans poids : utile seulement si des tarifs dépendent du poids (affiché par le navigateur)
-    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { boxtal: boxtalConfigured(c.env) }) });
+    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { api: sendcloudConfigured(c.env) }) });
   });
 
-  // Boxtal : grille de prix (ce que coûte l'envoi) pour un pays de destination — lecture seule, rien n'est acheté
+  // Sendcloud : grille de prix (ce que coûte l'envoi) vers un pays — lecture seule, rien n'est acheté
   admin.get('/shop/shipping/grid', async (c) => {
-    const q = (k, n) => String(c.req.query(k) || '').slice(0, n);
-    const to = q('to', 2).toUpperCase();
-    if (!REF_CITIES[to]) return c.json({ ok: false, message: 'Pas de grille Boxtal pour ce pays.' });
-    const st = settings(c);
-    const fromPc = String(st.ship_from_postal || ''); const fromCity = String(st.ship_from_city || '');
-    if (!fromPc || !fromCity) return c.json({ ok: false, message: 'Indique ton adresse d\'expédition dans Paramètres pour voir les prix Boxtal.' });
-    const cm = (k, d) => Math.min(150, Math.max(1, parseInt(c.req.query(k), 10) || d));
+    const to = String(c.req.query('to') || '').slice(0, 2).toUpperCase();
+    if (!COUNTRIES[to]) return c.json({ ok: false, message: 'Pays inconnu.' });
     try {
-      const offers = await quoteGrid(c.env, { fromPc, fromCity, to, box: { l: cm('l', 25), w: cm('w', 18), h: cm('h', 3) } });
-      return c.json({ ok: true, dest: REF_CITIES[to][1], weights: GRID_WEIGHTS, offers });
+      const offers = await quoteGrid(c.env, { to });
+      return c.json({ ok: true, dest: COUNTRIES[to], weights: GRID_WEIGHTS, offers });
     } catch (e) {
-      return c.json({ ok: false, message: `${boxtalReasonFr(e.message)}${e.status ? ` (code ${e.status}${e.code ? `, ${e.code}` : ''})` : e.code ? ` (${e.code})` : ''}` });
+      return c.json({ ok: false, message: `${sendcloudReasonFr(e.message)}${e.status ? ` (code ${e.status})` : ''}` });
     }
   });
 
-  // Points relais Mondial Relay près de l'adresse d'expédition (choix du point de dépôt)
-  admin.get('/shop/dropoff-points', async (c) => {
-    const pc = String(c.req.query('postal') || '').replace(/[^0-9A-Za-z -]/g, '').slice(0, 10);
-    const city = String(c.req.query('city') || '').slice(0, 60);
-    if (!pc) return c.json({ ok: false, message: 'Indique le code postal.' });
-    try {
-      const points = await relayPoints(c.env, { country: 'FR', postalCode: pc, city, op: 'MONR' });
-      return c.json({ ok: true, points: points.map((p) => ({ code: p.code, name: p.name, address: `${p.address}, ${p.postalCode} ${p.city}`, distance: p.distance })) });
-    } catch (e) { return c.json({ ok: false, message: boxtalReasonFr(e.message) }); }
-  });
-
-  // Offres Boxtal vers un pays (colis de 250 g) : sert à savoir quels pays chaque transporteur dessert
+  // Offres Sendcloud vers un pays (colis de 250 g) : sert à savoir quels pays chaque transporteur dessert
   admin.get('/shop/shipping/offers', async (c) => {
     const to = String(c.req.query('to') || '').slice(0, 2).toUpperCase();
-    if (!REF_CITIES[to]) return c.json({ ok: false, unknown: true });
-    const st = settings(c);
-    if (!boxtalConfigured(c.env) || !st.ship_from_postal || !st.ship_from_city) return c.json({ ok: false });
+    if (!COUNTRIES[to]) return c.json({ ok: false, unknown: true });
+    if (!sendcloudConfigured(c.env)) return c.json({ ok: false });
     try {
-      const offers = await quote(c.env, { fromPc: st.ship_from_postal, fromCity: st.ship_from_city, to, weightG: 250, box: { l: 25, w: 18, h: 3 } });
+      const offers = await quote(c.env, { to, weightG: 250 });
       return c.json({ ok: true, offers: offers.map((o) => ({ code: o.code, pickup: o.pickup, ttc: o.ttc })) });
-    } catch (e) { return c.json({ ok: false, message: boxtalReasonFr(e.message) }); }
+    } catch (e) { return c.json({ ok: false, message: sendcloudReasonFr(e.message) }); }
   });
 
   admin.post('/shop/settings', async (c) => {
@@ -391,13 +356,6 @@ export function shopRoutes(admin, page) {
       out.return_ext_on = f.return_ext_on ? '1' : '0';
       if (day('return_ext_from')) out.return_ext_from = day('return_ext_from');
       if (day('return_ext_until')) out.return_ext_until = day('return_ext_until');
-      out.ship_from_postal = one('ship_from_postal').replace(/[^0-9A-Za-z -]/g, '').trim().slice(0, 10);
-      out.ship_from_city = one('ship_from_city').trim().slice(0, 60);
-      for (const [k, n] of [['ship_from_first', 40], ['ship_from_last', 40], ['ship_from_company', 60], ['ship_from_street', 100], ['ship_from_phone', 20], ['ship_from_email', 120]]) out[k] = one(k).replace(/[<>\u0000-\u001f]/g, ' ').trim().slice(0, n);
-      try {
-        const p = JSON.parse(one('ship_dropoff_monr') || 'null');
-        out.ship_dropoff_monr = p && /^[A-Za-z0-9_-]{1,40}$/.test(p.code) ? JSON.stringify({ code: p.code, name: String(p.name || '').slice(0, 80), address: String(p.address || '').slice(0, 160) }) : '';
-      } catch { out.ship_dropoff_monr = ''; }
     } else if (section === 'shipping') {
       const back = (msg) => c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(msg), 303);
       let profile;

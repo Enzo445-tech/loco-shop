@@ -108,7 +108,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
 <link rel="stylesheet" href="/admin-assets/admin.css?v=36">
-<script src="/admin-assets/admin.js?v=24" defer></script>
+<script src="/admin-assets/admin.js?v=25" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -372,9 +372,9 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
   </div>`;
 };
 
-// Carte « Étiquette Boxtal » : créer (payant), télécharger, suivi, annuler
+// Carte « Étiquette » (Sendcloud) : créer (payant), télécharger, suivi, annuler
 function labelCard(o, l) {
-  const done = Boolean(o.boxtal_order_id);
+  const done = Boolean(o.label_id);
   return html`
       <section class="card label-card">
         <h2>${icon('label')}Étiquette</h2>
@@ -382,22 +382,22 @@ function labelCard(o, l) {
         ${done ? html`
           <p><span class="badge b-green">Étiquette créée</span>${o.label_cost_cents != null ? html` <span class="muted">${eur(o.label_cost_cents)} HT</span>` : ''}</p>
           <div class="btn-col">
-            <a class="btn primary" href="/admin/orders/${o.id}/label.pdf" target="_blank" rel="noopener">${icon('printer')}Télécharger l'étiquette (PDF)</a>
+            <a class="btn primary" href="/admin/orders/${o.id}/label.pdf" target="_blank" rel="noopener">${icon('printer')}Étiquette sur feuille A4</a>
+            <a class="btn" href="/admin/orders/${o.id}/label.pdf?format=a6" target="_blank" rel="noopener">${icon('printer')}Étiquette 10 × 15 cm</a>
             ${o.tracking_number ? '' : html`<form method="post" action="/admin/orders/${o.id}/label/refresh"><button class="btn" type="submit">Récupérer le numéro de suivi</button></form>`}
           </div>
-          ${['paid', 'preparing'].includes(o.status) ? html`<form method="post" action="/admin/orders/${o.id}/label/cancel" data-confirm="Annuler cette étiquette chez Boxtal ? À faire seulement si le colis n'a pas été déposé."><button class="link danger" type="submit">Annuler l'étiquette</button></form>` : ''}`
+          ${['paid', 'preparing'].includes(o.status) ? html`<form method="post" action="/admin/orders/${o.id}/label/cancel" data-confirm="Annuler cette étiquette chez Sendcloud ? À faire seulement si le colis n'a pas été déposé. Sendcloud la rembourse."><button class="link danger" type="submit">Annuler l'étiquette</button></form>` : ''}`
         : l.missing.length ? html`
           <p class="hint">Pour créer l'étiquette, il manque : <b>${l.missing.join(', ')}</b>.</p>
-          <a class="btn" href="/admin/shop/general">Compléter dans Paramètres</a>`
+`
         : html`
-          <form method="post" action="/admin/orders/${o.id}/label" class="label-form" data-confirm="Créer l'étiquette ? Boxtal te facture l'envoi.">
+          <form method="post" action="/admin/orders/${o.id}/label" class="label-form" data-confirm="Créer l'étiquette ? Sendcloud te facture l'envoi.">
             <div class="grid2">
               <label class="fld"><span>Poids du colis (g)</span><input name="weight_g" value="${l.weight}" inputmode="numeric" maxlength="5"></label>
               <label class="fld"><span>Téléphone du client</span><input name="phone" value="${l.phone}" maxlength="40" type="tel" placeholder="obligatoire"></label>
             </div>
             <div class="fld"><span>Taille du colis (cm)</span><div class="dims">
               <input name="l" value="${l.box.l}" inputmode="numeric" aria-label="Longueur"><em>×</em><input name="w" value="${l.box.w}" inputmode="numeric" aria-label="Largeur"><em>×</em><input name="h" value="${l.box.h}" inputmode="numeric" aria-label="Hauteur"></div></div>
-            <label class="fld"><span>Format</span><select name="format"><option value="PDF_A4">Feuille A4</option><option value="PDF_10x15">Étiquette 10 × 15 cm</option></select></label>
             <button class="btn primary" type="submit">${icon('label')}Créer l'étiquette</button>
             <p class="hint">Poids calculé : produits + emballage d'expédition. Tu peux le corriger après avoir pesé le colis.</p>
           </form>`}
