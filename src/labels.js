@@ -252,7 +252,7 @@ export async function changeStatus(env, order, to, from = '') {
 export async function shipOrder(env, order, { carrier, tracking = '', from = '' } = {}) {
   const db = env.DB;
   if (!['paid', 'preparing'].includes(order.status)) throw new LabelError('Cette commande ne peut pas être expédiée.');
-  const c = ['mondialrelay', 'colissimo', 'laposte', 'other'].includes(carrier) ? carrier : 'other';
+  const c = ['mondialrelay', 'colissimo', 'other'].includes(carrier) ? carrier : 'other';
   const t = String(tracking || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40); // lettres, chiffres, tirets seulement
   // Numéro venu de Sendcloud : on garde son lien de suivi
   const url = t && t === order.tracking_number && order.tracking_url ? order.tracking_url : trackingUrl(c, t, order.postal_code);
