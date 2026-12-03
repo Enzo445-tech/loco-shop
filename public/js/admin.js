@@ -436,3 +436,20 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
   });
   render();
 })();
+
+// ---------- Fiche produit : part de TVA dans le prix (prix TTC), mise à jour pendant la frappe ----------
+(() => {
+  const box = document.querySelector('[data-vat]');
+  const input = document.querySelector('[name=price]');
+  if (!box || !input) return;
+  const rate = Number(box.dataset.vat) || 20;
+  const fmt = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+  const update = () => {
+    const n = Math.round(parseFloat(String(input.value).replace(/\s|€/g, '').replace(',', '.')) * 100);
+    const ok = Number.isFinite(n) && n > 0;
+    const tax = ok ? Math.round(n - n / (1 + rate / 100)) : 0;
+    box.querySelector('[data-vat-tax]').textContent = ok ? fmt(tax) : '—';
+    box.querySelector('[data-vat-ht]').textContent = ok ? fmt(n - tax) : '—';
+  };
+  input.addEventListener('input', update);
+})();

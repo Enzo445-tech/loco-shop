@@ -88,6 +88,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 12. **Prix barré et duplication** :
    - `products.compare_at_cents` (migration 0010, appliquée local + en ligne) : champ « Prix barré » à côté du prix, doit être plus élevé que le prix. Site : ancien prix barré (`wasPrice`, `salePercent` dans `src/views/layout.js`) sur les cartes + badge « -X% », et sur la fiche produit (mis à jour selon la variante choisie, `data-compare`).
    - **Étiquette sur la photo** (migration 0011 : `badge_on`, `badge_text`) : carte « Étiquette sur la photo » dans la fiche produit. Texte libre (NEW, SALE…), vide = « -X% » auto si prix barré ; décochée = aucune. « Sold out » / « Available… » restent prioritaires. `productBadge()` dans `src/views/layout.js`.
+   - **TVA** sur la fiche produit admin : encadré « Dont TVA (20 %) / Prix hors taxes » sous le prix, mis à jour pendant la frappe (prix du site = TTC). Taux fixe `VAT_RATE` dans `src/admin/products.js` (+ `[data-vat]` dans `public/js/admin.js`). Affichage seulement, ne change aucun prix.
    - Bouton « Dupliquer » sur la fiche produit admin (`POST /admin/products/:id/duplicate`) : copie masquée « (copie) », mêmes photos (partagées, `cleanupMedia` ne supprime une photo que si plus rien ne l'utilise), variantes avec stock 0 et références vides.
    - Bug corrigé : les routes `:id{[0-9]+|new}` avalaient `/delete`, `/toggle`… (Hono n'encadre pas l'alternative). Toujours écrire `{(?:[0-9]+|new)}`.
 

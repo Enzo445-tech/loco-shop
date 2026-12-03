@@ -11,6 +11,9 @@ const toCents = (v) => {
   const n = Math.round(parseFloat(s) * 100);
   return Number.isFinite(n) && n >= 0 ? n : NaN;
 };
+// TVA française : les prix du site sont TTC (TVA comprise)
+const VAT_RATE = 20;
+const vatOf = (cents) => (cents > 0 ? Math.round(cents - cents / (1 + VAT_RATE / 100)) : 0);
 const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 
 // ---------- Vues ----------
@@ -133,6 +136,10 @@ const editView = ({ p, categories, error }) => {
         <div class="grid2">
           <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
           <label class="fld"><span>Prix barré (€)</span><input name="compare_at" value="${euros(p.compare_at_cents)}" inputmode="decimal" placeholder="facultatif"></label>
+        </div>
+        <div class="vat" data-vat="${VAT_RATE}">
+          <div><span>Dont TVA (${VAT_RATE} %)</span><b data-vat-tax>${p.price_cents > 0 ? `${euros(vatOf(p.price_cents))} €` : '—'}</b></div>
+          <div><span>Prix hors taxes</span><b data-vat-ht>${p.price_cents > 0 ? `${euros(p.price_cents - vatOf(p.price_cents))} €` : '—'}</b></div>
         </div>
         <p class="hint">Le prix barré est l'ancien prix, affiché barré à côté du prix (ex. <s>20,00 €</s> 14,00 €). Laisse vide s'il n'y a pas de promotion.</p>
         <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
