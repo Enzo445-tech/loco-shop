@@ -21,7 +21,7 @@ import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
 import { pickupOf } from '../shipping.js';
-import { addEvent, cancelLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
+import { addEvent, cancelLabel, hasLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
 
 const admin = new Hono();
 
@@ -213,7 +213,7 @@ admin.get('/orders/export.csv', async (c) => {
     rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
       n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
       n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status,
-      o.source === 'manual' ? 'Commande manuelle' : 'Site', o.source === 'manual' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.shipping_method || '',
+      o.source === 'manual' ? 'Commande manuelle' : o.source === 'demo' ? 'Démo (test)' : 'Site', o.source !== 'web' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.shipping_method || '',
       (() => { const pp = pickupOf(o); return pp ? `${pp.name} (${pp.code}), ${pp.address}, ${pp.postalCode} ${pp.city}` : ''; })(), o.tracking_number || '', o.test_mode ? 'oui' : '']);
   }
   const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
@@ -232,7 +232,7 @@ admin.get('/orders/:id{[0-9]+}', async (c) => {
   ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || order.source === 'manual', label: await labelInfo(c.env, order) }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || ['manual', 'demo'].includes(order.source), label: await labelInfo(c.env, order) }),
   });
 });
 
@@ -262,8 +262,8 @@ admin.post('/orders/:id{[0-9]+}/label', labelRoute(async (c, o) => {
 
 // Télécharger l'étiquette (PDF demandé à Sendcloud à chaque fois)
 admin.get('/orders/:id{[0-9]+}/label.pdf', async (c) => {
-  const o = await c.env.DB.prepare('SELECT id, label_id FROM orders WHERE id = ?').bind(Number(c.req.param('id'))).first();
-  if (!o?.label_id) return c.notFound();
+  const o = await c.env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(Number(c.req.param('id'))).first();
+  if (!hasLabel(o)) return c.notFound();
   try { return await labelPdfResponse(c.env, o, c.req.query('format')); } catch (e) {
     if (e instanceof LabelError) return back(c, o.id, 'err=' + encodeURIComponent(e.message));
     throw e;
@@ -271,12 +271,12 @@ admin.get('/orders/:id{[0-9]+}/label.pdf', async (c) => {
 });
 
 admin.post('/orders/:id{[0-9]+}/label/refresh', labelRoute(async (c, o) => {
-  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  if (!hasLabel(o)) throw new LabelError('Pas d\'étiquette pour cette commande.');
   await refreshTracking(c.env, o);
 }, 'tracking'));
 
 admin.post('/orders/:id{[0-9]+}/label/cancel', labelRoute(async (c, o) => {
-  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  if (!hasLabel(o)) throw new LabelError('Pas d\'étiquette pour cette commande.');
   await cancelLabel(c.env, o);
 }, 'label_cancelled'));
 
@@ -301,7 +301,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   const refundable = order.total_cents - (order.refunded_cents || 0);
   const amount = Math.round(parseFloat(String(f.amount || '').replace(/\s|€/g, '').replace(',', '.')) * 100);
   const fail = (msg) => back(c, order.id, 'err=' + encodeURIComponent(msg));
-  const manual = order.source === 'manual';
+  const manual = ['manual', 'demo'].includes(order.source); // démo : remboursement seulement enregistré
   if ((!order.sumup_transaction_id && !manual) || ['pending', 'refunded', 'cancelled'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
   // Articles choisis (jamais plus que ce qui reste à rembourser)
   const picked = [];

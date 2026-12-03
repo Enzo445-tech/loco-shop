@@ -388,7 +388,7 @@ body:not(.test-mode) .test-only{display:none!important}
 .login-card .primary-button{width:100%;justify-content:center}
 .login-error{color:var(--danger)!important;font-weight:550}
 .label-ok{display:flex;align-items:center;gap:8px;margin:4px 0 8px;color:var(--ok);font-weight:650}.label-ok svg{width:20px;height:20px}
-.label-carrier{margin:2px 0 14px;font-size:17px}.label-weight{margin:0 0 2px;font-size:15px}.label-gap{color:var(--danger)!important;font-weight:550}
+.label-carrier{margin:2px 0 14px;font-size:17px}.label-weight{margin:0 0 2px;font-size:15px}.label-demo{margin:-4px 0 12px!important;padding:8px 10px;border-radius:8px;background:var(--soft)}.label-gap{color:var(--danger)!important;font-weight:550}
 .label-card .field{margin-bottom:6px}
 .label-cancel{margin-top:16px;padding-top:12px;border-top:1px solid var(--border);align-items:center}
 </style>
@@ -2077,8 +2077,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.0.2'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.1.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.1.0', 'Connexion propre à Postmark (n’ouvre plus l’admin), protections renforcées, commandes de démonstration avec étiquettes simulées, une seule étiquette achetée même en cas de double appui.'],
     ['2.0.2', 'Aucun référencement par les moteurs de recherche.'],
     ['2.0.1', 'Poids du colis calculé uniquement depuis les fiches produit (produit + emballage d’expédition) : plus de saisie ni de pesée.'],
     ['2.0.0', 'Branchée sur la boutique : catalogue et commandes viennent de l’admin, statut mis à jour dans les deux sens, étiquettes Sendcloud achetées depuis la préparation, Étiquette seule gardée ; Gmail, courrier suivi, sauvegarde manuelle, corbeille et mode test retirés.'],
@@ -2123,7 +2124,7 @@ body:not(.test-mode) .test-only{display:none!important}
   }
   function orderMatches(o, q) {
     if (!q) return true;
-    const hay = [o.number, o.customer, o.email, o.method, ...(o.address || []), ...(o.items || []).flatMap((i) => [i.sku, i.name, i.variant])].map(norm).join(' ');
+    const hay = [o.number, o.customer, o.method, ...(o.address || []), ...(o.items || []).flatMap((i) => [i.sku, i.name, i.variant])].map(norm).join(' ');
     return q.split(' ').every((w) => hay.includes(w));
   }
   const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -2133,7 +2134,7 @@ body:not(.test-mode) .test-only{display:none!important}
     return `<button class="order-card" type="button" style="--i:${i}" data-id="${esc(o.id)}">
         <div class="oc-top"><strong>${esc(o.number)}</strong><span class="pill st-${esc(o.status)}">${STATUS[o.status] || ''}</span></div>
         <div class="oc-date">${esc(fmtDate(o.date))}${o.customer ? ' · ' + esc(o.customer) : ''}</div>
-        ${o.method || o.test ? `<div class="oc-note">${esc(o.method || '')}${o.method && o.test ? ' · ' : ''}${o.test ? 'Commande test' : ''}</div>` : ''}
+        ${o.method || o.test ? `<div class="oc-note">${esc([o.method, o.demo ? 'Démo' : o.test ? 'Commande test' : ''].filter(Boolean).join(' · '))}</div>` : ''}
         ${items}
         <div class="oc-foot"><span>${n} article${n > 1 ? 's' : ''}</span>${ICO('right')}</div></button>`;
   }
@@ -2286,7 +2287,7 @@ body:not(.test-mode) .test-only{display:none!important}
   }
   const addressBlock = (o) => (o.pickup
     ? `<div class="recap-address"><b>${o.pickup.locker ? 'Locker' : 'Point relais'}</b> · ${esc(o.pickup.name)} (${esc(o.pickup.code)})\n${esc([o.pickup.address, `${o.pickup.postalCode || ''} ${o.pickup.city || ''}`.trim()].filter(Boolean).join('\n'))}<small>Client : ${esc(o.customer)}${o.phone ? ' · ' + esc(o.phone) : ''}</small></div>`
-    : `<div class="recap-address"><b>Livraison</b>${o.method ? ' · ' + esc(o.method) : ''}\n${esc((o.address || []).join('\n'))}${o.phone || o.email ? `<small>${esc([o.phone, o.email].filter(Boolean).join(' · '))}</small>` : ''}</div>`);
+    : `<div class="recap-address"><b>Livraison</b>${o.method ? ' · ' + esc(o.method) : ''}\n${esc((o.address || []).join('\n'))}${o.phone ? `<small>${esc(o.phone)}</small>` : ''}</div>`);
   const euro = (cents) => eur.format((cents || 0) / 100);
 
   /* ---------- Étape « Étiquette » : achat de l'étiquette Sendcloud du transporteur choisi par le client, puis impression ---------- */
@@ -2297,13 +2298,15 @@ body:not(.test-mode) .test-only{display:none!important}
     let card;
     if (o.labelId) {
       card = `<section class="card label-card"><h3 class="pack-h">Étiquette ${esc(o.method || 'Sendcloud')}</h3>
-        <p class="label-ok">${CHECK}<span>Étiquette achetée${o.labelCost ? ` · ${euro(o.labelCost)} HT` : ''}</span></p>
+        <p class="label-ok">${CHECK}<span>${o.demo ? 'Étiquette de démonstration' : 'Étiquette achetée'}${o.labelCost ? ` · ${euro(o.labelCost)} HT` : ''}</span></p>
         <p class="inline-note">${o.tracking ? `Suivi : <b>${esc(o.tracking)}</b>` : 'Numéro de suivi pas encore donné par Sendcloud.'}</p>
         <div class="btn-row"><button class="primary-button" type="button" data-act="label-print">${ICO('print')}${st.printedAt ? 'Réimprimer l’étiquette' : 'Imprimer l’étiquette'}</button>
         ${o.tracking ? '' : '<button class="secondary-button" type="button" data-act="label-refresh">Récupérer le suivi</button>'}</div>
-        <div class="btn-row label-cancel"><button class="text-button danger" type="button" data-act="label-cancel">Annuler l’étiquette</button><span class="inline-note">Sendcloud la rembourse si le colis n’a pas été déposé.</span></div></section>`;
+        <div class="btn-row label-cancel"><button class="text-button danger" type="button" data-act="label-cancel">Annuler l’étiquette</button><span class="inline-note">${o.demo ? 'Démonstration : rien n’est facturé.' : 'Sendcloud la rembourse si le colis n’a pas été déposé.'}</span></div></section>`;
+    } else if (o.labelPending) {
+      card = `<section class="card label-card"><h3 class="pack-h">Achat de l’étiquette en cours</h3><p class="inline-note">Une étiquette est en cours d’achat pour cette commande (depuis l’admin ou un autre appareil). Revenez à la liste et touchez « Actualiser » dans une minute.</p></section>`;
     } else if (o.canLabel) {
-      card = `<section class="card label-card"><h3 class="pack-h">Transporteur choisi par le client</h3>
+      card = `<section class="card label-card"><h3 class="pack-h">Transporteur choisi par le client</h3>${o.demo ? '<p class="inline-note label-demo">Commande de démonstration : l’étiquette est simulée, rien n’est acheté chez Sendcloud.</p>' : ''}
         <p class="label-carrier"><b>${esc(o.method || 'Sendcloud')}</b></p>
         ${gaps(o).length ? `<p class="inline-note label-gap">Poids inconnu : complétez ${esc(gaps(o).join(' et '))} dans l’admin (Produits), puis revenez à la liste des commandes et touchez « Actualiser ».</p>`
           : `<p class="label-weight">Poids du colis : <b>${fmtG(o.weight)}</b></p><p class="inline-note">Calculé depuis les fiches produit (produits + emballage d’expédition) : rien à peser.</p>`}
@@ -2436,11 +2439,11 @@ body:not(.test-mode) .test-only{display:none!important}
     if (act === 'label-buy') {
       if (gaps(o).length) { toast('Poids inconnu : complétez la fiche produit dans l’admin.', 'err'); return; }
       const w = o.weight;
-      if (!(await confirmBox({ title: 'Acheter l’étiquette ?', text: `${o.method || 'Sendcloud'} · ${fmtG(w)}. L’étiquette est achetée chez Sendcloud et facturée sur ton compte Sendcloud.`, ok: 'Acheter' }))) return;
+      if (!(await confirmBox({ title: 'Acheter l’étiquette ?', text: `${o.method || 'Sendcloud'} · ${fmtG(w)}. ${o.demo ? 'Commande de démonstration : étiquette simulée, rien n’est acheté.' : 'L’étiquette est achetée chez Sendcloud et facturée sur ton compte Sendcloud.'}`, ok: 'Acheter' }))) return;
       await labelAction(b, async () => {
         b.textContent = 'Achat en cours…';
         const r = await api(`/orders/${o.serverId}/label`, { method: 'POST' });
-        Sound.done(); toast(`Étiquette achetée${r.cost ? ' · ' + euro(r.cost) + ' HT' : ''}`);
+        Sound.done(); toast(`${r.demo ? 'Étiquette de démonstration créée' : 'Étiquette achetée'}${r.cost ? ' · ' + euro(r.cost) + ' HT' : ''}`);
         await refreshOrder(o);
       });
     }

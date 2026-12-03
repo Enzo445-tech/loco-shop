@@ -259,7 +259,7 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
     ${orders.length ? html`<table class="tbl big">
       <thead><tr><th>Commande</th><th class="m-hide">Date</th><th>Client</th><th class="m-hide">Pays</th><th class="r m-hide">Articles</th><th class="r">Total</th><th class="m-hide">Statut</th></tr></thead>
       <tbody>${orders.map((o) => html`<tr data-href="/admin/orders/${o.id}">
-        <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.source === 'manual' ? html` <span class="badge b-grey" title="Commande créée dans l'admin, payée hors site">manuelle</span>` : ''}${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}<small class="m-only muted">${dt(o.paid_at || o.created_at)}</small></td>
+        <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.source === 'manual' ? html` <span class="badge b-grey" title="Commande créée dans l'admin, payée hors site">manuelle</span>` : ''}${o.source === 'demo' ? html` <span class="badge b-grey" title="Commande de démonstration pour tester Postmark : étiquettes simulées, rien n'est acheté">démo</span>` : ''}${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}<small class="m-only muted">${dt(o.paid_at || o.created_at)}</small></td>
         <td class="m-hide">${dt(o.paid_at || o.created_at)}</td>
         <td>${o.first_name} ${o.last_name}<br><small class="muted">${o.email}</small></td>
         <td class="m-hide">${o.country || '—'}</td>
@@ -374,11 +374,12 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
 
 // Carte « Étiquette » (Sendcloud) : créer (payant), télécharger, suivi, annuler
 function labelCard(o, l) {
-  const done = Boolean(o.label_id);
+  const done = Boolean(o.label_id) && o.label_id !== 'pending';
   return html`
       <section class="card label-card">
         <h2>${icon('label')}Étiquette</h2>
         <p class="muted">${l.carrierLabel}${o.shipping_carrier ? html` · <small>${o.shipping_carrier}</small>` : ''}</p>
+        ${o.source === 'demo' ? html`<p class="hint">Commande de démonstration : l'étiquette est simulée, rien n'est acheté chez Sendcloud.</p>` : ''}
         ${done ? html`
           <p><span class="badge b-green">Étiquette créée</span>${o.label_cost_cents != null ? html` <span class="muted">${eur(o.label_cost_cents)} HT</span>` : ''}</p>
           <div class="btn-col">
@@ -411,8 +412,8 @@ function refundDialog(o, refundable) {
   const ratio = o.subtotal_cents ? (o.subtotal_cents - (o.discount_cents || 0)) / o.subtotal_cents : 1;
   return html`
   <dialog id="refund-dlg" class="dlg">
-    <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}" ${o.source === 'manual' ? raw('data-manual') : ''}
-      data-confirm="${o.source === 'manual' ? "Enregistrer ce remboursement ? (commande payée hors site : rien n'est envoyé à SumUp)" : "Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client."}">
+    <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}" ${['manual', 'demo'].includes(o.source) ? raw('data-manual') : ''}
+      data-confirm="${['manual', 'demo'].includes(o.source) ? "Enregistrer ce remboursement ? (commande payée hors site : rien n'est envoyé à SumUp)" : "Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client."}">
       <header><h2>Rembourser ${o.number}</h2><button type="button" class="x" data-close aria-label="Fermer">${icon('x')}</button></header>
       <table class="tbl">
         <thead><tr><th></th><th>Article</th><th class="r">Prix</th><th class="r">Quantité à rembourser</th></tr></thead>
@@ -432,7 +433,7 @@ function refundDialog(o, refundable) {
           <input name="amount" inputmode="decimal" value="0,00" required data-amount></label>
         <p class="hint">Maximum : ${eur(refundable)}</p>
       </div>
-      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>${o.source === 'manual' ? 'Enregistrer le remboursement' : 'Rembourser via SumUp'}</button></footer>
+      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>${['manual', 'demo'].includes(o.source) ? 'Enregistrer le remboursement' : 'Rembourser via SumUp'}</button></footer>
     </form>
   </dialog>`;
 }

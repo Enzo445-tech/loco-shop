@@ -1,8 +1,13 @@
 // Connexion à l'admin : un seul mot de passe (secret Cloudflare ADMIN_PASSWORD)
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 
-const COOKIE = 'loco_admin';
 const DAYS = 30;
+// Deux sessions séparées : l'admin (tout le site) et Postmark (seulement /postmark, clé différente).
+// Une session Postmark n'ouvre jamais l'admin, et inversement.
+const KINDS = {
+  admin: { cookie: 'loco_admin', path: '/', key: 'session' },
+  postmark: { cookie: 'loco_pm', path: '/postmark', key: 'postmark' },
+};
 const enc = new TextEncoder();
 
 async function hmac(secret, data) {
@@ -19,7 +24,7 @@ async function safeEqual(a, b) {
 
 // La clé des sessions dépend du mot de passe ET d'un numéro (session_epoch) : changer l'un ou l'autre
 // déconnecte tous les appareils
-const sessionSecret = (env, epoch) => `session:${epoch || 0}:${env.ADMIN_PASSWORD}`;
+const sessionSecret = (env, epoch, kind = 'admin') => `${KINDS[kind].key}:${epoch || 0}:${env.ADMIN_PASSWORD}`;
 async function sessionEpoch(c) {
   const s = c.get('settings');
   if (s && 'session_epoch' in s) return s.session_epoch;
@@ -42,25 +47,25 @@ export async function readToken(env, purpose, token) {
 
 export const hasPassword = (env) => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 8;
 
-export async function isLoggedIn(c) {
+export async function isLoggedIn(c, kind = 'admin') {
   if (!hasPassword(c.env)) return false;
-  const v = getCookie(c, COOKIE);
+  const v = getCookie(c, KINDS[kind].cookie);
   if (!v) return false;
   const [exp, sig] = v.split('.');
   if (!exp || !sig || Number(exp) < Date.now()) return false;
-  return safeEqual(sig, await hmac(sessionSecret(c.env, await sessionEpoch(c)), exp));
+  return safeEqual(sig, await hmac(sessionSecret(c.env, await sessionEpoch(c), kind), exp));
 }
 
-export async function startSession(c) {
+export async function startSession(c, kind = 'admin') {
   const exp = String(Date.now() + DAYS * 864e5);
-  const sig = await hmac(sessionSecret(c.env, await sessionEpoch(c)), exp);
-  setCookie(c, COOKIE, `${exp}.${sig}`, {
-    path: '/', httpOnly: true, sameSite: 'Strict', maxAge: DAYS * 86400,
+  const sig = await hmac(sessionSecret(c.env, await sessionEpoch(c), kind), exp);
+  setCookie(c, KINDS[kind].cookie, `${exp}.${sig}`, {
+    path: KINDS[kind].path, httpOnly: true, sameSite: 'Strict', maxAge: DAYS * 86400,
     secure: new URL(c.req.url).protocol === 'https:',
   });
 }
 
-export const endSession = (c) => deleteCookie(c, COOKIE, { path: '/', secure: new URL(c.req.url).protocol === 'https:' });
+export const endSession = (c, kind = 'admin') => deleteCookie(c, KINDS[kind].cookie, { path: KINDS[kind].path, secure: new URL(c.req.url).protocol === 'https:' });
 
 // Infos affichées dans Paramètres → Sécurité (jamais le mot de passe lui-même)
 export async function securityInfo(c) {

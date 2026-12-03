@@ -7,7 +7,7 @@ import { COUNTRIES, orderNumber } from './orders.js';
 import { pickupOf } from './shipping.js';
 import { sendcloudConfigured, serviceCode } from './sendcloud.js';
 import { media } from './views/layout.js';
-import { carrierOf, changeStatus, createLabel, productWeights, weighItems, weightGaps, labelPdfResponse, LabelError, loadOrder, refreshTracking, cancelLabel, shipOrder } from './labels.js';
+import { carrierOf, changeStatus, createLabel, hasLabel, productWeights, weighItems, weightGaps, labelPdfResponse, LabelError, loadOrder, refreshTracking, cancelLabel, shipOrder } from './labels.js';
 import indexHtml from '../public/postmark/index.html';
 import pdfJs from '../public/postmark/pdf.min.js';
 import pdfWorkerJs from '../public/postmark/pdf.worker.min.js';
@@ -30,11 +30,32 @@ const FILES = {
   '/apple-touch-icon.png': [appleIcon, 'image/png', 'public, max-age=86400'],
 };
 
+// Règles de sécurité de la page (CSP) : seuls nos propres scripts (empreintes SHA-256 des scripts de la page)
+// peuvent tourner, et l'appli ne peut parler qu'à la boutique (connect-src 'self') : rien ne peut partir ailleurs.
+let csp = null;
+async function pageCsp() {
+  if (csp) return csp;
+  const hashes = [];
+  for (const m of indexHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
+    if (/<script[^>]*\ssrc=/.test(m[0])) continue;
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1]));
+    hashes.push(`'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`);
+  }
+  csp = ["default-src 'none'", `script-src 'self' ${hashes.join(' ')}`, "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:", "font-src 'self' data: blob:", "connect-src 'self'", "worker-src 'self' blob:",
+    "manifest-src 'self'", "media-src 'self' data: blob:", "form-action 'self'", "frame-ancestors 'none'",
+    "base-uri 'none'", "object-src 'none'"].join('; ');
+  return csp;
+}
+
 pm.use('*', async (c, next) => {
   await next();
   c.header('x-robots-tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex');
   c.header('referrer-policy', 'no-referrer');
   c.header('x-frame-options', 'DENY');
+  c.header('cross-origin-opener-policy', 'same-origin');
+  c.header('cross-origin-resource-policy', 'same-origin');
+  c.header('content-security-policy', await pageCsp());
 });
 
 // ---------- API (JSON) ----------
@@ -45,7 +66,7 @@ api.use('*', async (c, next) => {
   c.header('cache-control', 'no-store');
   if (c.req.method !== 'GET' && !sameOrigin(c)) return fail(c, 'Requête refusée.', 403);
   if (c.req.path.endsWith('/api/login')) return next();
-  if (!(await isLoggedIn(c))) return fail(c, 'Connexion nécessaire.', 401);
+  if (!(await isLoggedIn(c, 'postmark'))) return fail(c, 'Connexion nécessaire.', 401);
   return next();
 });
 
@@ -55,11 +76,11 @@ api.post('/login', async (c) => {
   let body = {};
   try { body = await c.req.json(); } catch { /* vide */ }
   if (!(await checkPassword(c, String(body.password || '')))) return fail(c, 'Mot de passe incorrect.', 401);
-  await startSession(c);
+  await startSession(c, 'postmark');
   return c.json({ ok: true });
 });
 
-api.post('/logout', (c) => { endSession(c); return c.json({ ok: true }); });
+api.post('/logout', (c) => { endSession(c, 'postmark'); return c.json({ ok: true }); });
 
 // Variante lisible : « M / Black »
 const vLabel = (v) => [v.size, v.color].filter(Boolean).join(' / ');
@@ -100,12 +121,12 @@ api.get('/data', async (c) => {
       const country = COUNTRIES[o.country] || o.country;
       return {
         id: o.id, number: orderNumber(o.id), date: iso(o.paid_at || o.created_at), status: o.status, source: o.source,
-        test: !!o.test_mode, customer: `${o.first_name} ${o.last_name}`.trim(), email: o.email, phone: o.phone,
+        test: !!o.test_mode, customer: `${o.first_name} ${o.last_name}`.trim(), phone: o.phone,
         address: [`${o.first_name} ${o.last_name}`.trim(), o.address1, o.address2, `${o.postal_code} ${o.city}`.trim(), country].filter(Boolean),
         country: o.country, method: o.shipping_method || '', service,
         pickup: pp ? { code: pp.code, name: pp.name, address: pp.address, postalCode: pp.postalCode, city: pp.city, locker: !!pp.locker } : null,
-        weight: w.grams, weightGaps: weightGaps(w), labelId: o.label_id || '', labelCost: o.label_cost_cents, tracking: o.tracking_number || '', trackingUrl: o.tracking_url || '',
-        canLabel: !!service && ready && ['paid', 'preparing'].includes(o.status),
+        weight: w.grams, weightGaps: weightGaps(w), labelId: hasLabel(o) ? o.label_id : '', labelPending: o.label_id === 'pending', demo: o.source === 'demo', labelCost: o.label_cost_cents, tracking: o.tracking_number || '', trackingUrl: o.tracking_url || '',
+        canLabel: !!service && (ready || o.source === 'demo') && !o.label_id && ['paid', 'preparing'].includes(o.status),
         shippedAt: iso(o.shipped_at),
         items: its.map((i) => ({
           id: i.id, vid: i.variant_id, pid: i.product_id, name: i.name, variant: i.variant_label || '', sku: i.sku || '', barcode: i.barcode || '',
@@ -167,28 +188,28 @@ api.post('/orders/:id{[0-9]+}/start', orderAction(async (c, o) => {
 
 api.post('/orders/:id{[0-9]+}/label', orderAction(async (c, o) => {
   const r = await createLabel(c.env, o, { from: 'Postmark' });
-  return { tracking: r.tracking, method: r.method, cost: r.cost };
+  return { tracking: r.tracking, method: r.method, cost: r.cost, demo: !!r.demo };
 }));
 
 api.get('/orders/:id{[0-9]+}/label.pdf', orderAction(async (c, o) => {
-  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  if (!hasLabel(o)) throw new LabelError('Pas d\'étiquette pour cette commande.');
   return labelPdfResponse(c.env, o, 'a6');
 }));
 
 api.post('/orders/:id{[0-9]+}/label/refresh', orderAction(async (c, o) => {
-  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  if (!hasLabel(o)) throw new LabelError('Pas d\'étiquette pour cette commande.');
   return { tracking: await refreshTracking(c.env, o) };
 }));
 
 api.post('/orders/:id{[0-9]+}/label/cancel', orderAction(async (c, o) => {
-  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  if (!hasLabel(o)) throw new LabelError('Pas d\'étiquette pour cette commande.');
   await cancelLabel(c.env, o);
 }));
 
 // Colis parti : « Expédiée » + e-mail avec le suivi (numéro Sendcloud, ou celui saisi pour une étiquette faite autrement)
 api.post('/orders/:id{[0-9]+}/ship', orderAction(async (c, o, b) => {
-  const tracking = o.label_id ? o.tracking_number : String(b.tracking || '');
-  const carrier = o.label_id ? carrierOf(o.shipping_carrier) : (['mondialrelay', 'colissimo'].includes(b.carrier) ? b.carrier : 'other');
+  const tracking = hasLabel(o) ? o.tracking_number : String(b.tracking || '');
+  const carrier = hasLabel(o) ? carrierOf(o.shipping_carrier) : (['mondialrelay', 'colissimo'].includes(b.carrier) ? b.carrier : 'other');
   later(c, await shipOrder(c.env, o, { carrier, tracking, from: 'Postmark' }));
 }));
 

@@ -32,6 +32,9 @@ const LIMITS = [
   [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points', 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
+  // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
+  [(m, p) => m === 'POST' && p.startsWith('/postmark/api/'), 'RL_MEDIUM'],
+  [(m, p) => p.startsWith('/postmark/api/'), 'RL_LOOSE'],
 ];
 const TOO_MANY = 'Too many requests. Please wait a minute and try again.';
 app.use('*', async (c, next) => {
@@ -44,6 +47,7 @@ app.use('*', async (c, next) => {
       const { success } = await limiter.limit({ key: `${p.split('/').slice(0, 3).join('/')}:${ip}` });
       if (!success) {
         if (p === '/api/hit') return c.body(null, 204);
+        if (p.startsWith('/postmark/api/')) return c.json({ error: 'Trop de demandes d\'un coup. Patiente une minute puis réessaie.' }, 429);
         return p.startsWith('/api/') ? c.json({ error: TOO_MANY }, 429) : c.text(TOO_MANY, 429);
       }
     } catch (e) { console.error('ratelimit', e); }
@@ -52,7 +56,7 @@ app.use('*', async (c, next) => {
   const h = c.res.headers;
   try {
     h.set('x-content-type-options', 'nosniff');
-    h.set('referrer-policy', 'strict-origin-when-cross-origin');
+    if (!h.has('referrer-policy')) h.set('referrer-policy', 'strict-origin-when-cross-origin');
     h.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()');
     if (new URL(c.req.url).protocol === 'https:') h.set('strict-transport-security', 'max-age=31536000');
     // Le site ne peut pas être affiché dans le cadre d'un autre site (sauf l'aperçu de l'éditeur, même site)
