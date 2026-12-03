@@ -17,7 +17,18 @@ async function safeEqual(a, b) {
   return (await hmac(k, String(a))) === (await hmac(k, String(b)));
 }
 
-const sessionSecret = (env) => `session:${env.ADMIN_PASSWORD}`;
+// La clé des sessions dépend du mot de passe ET d'un numéro (session_epoch) : changer l'un ou l'autre
+// déconnecte tous les appareils
+const sessionSecret = (env, epoch) => `session:${epoch || 0}:${env.ADMIN_PASSWORD}`;
+async function sessionEpoch(c) {
+  const s = c.get('settings');
+  if (s && 'session_epoch' in s) return s.session_epoch;
+  const r = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'session_epoch'").first();
+  return r?.value || 0;
+}
+export async function logoutEverywhere(c) {
+  await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('session_epoch', ?)").bind(String(Date.now())).run();
+}
 
 // Jeton signé pour un usage précis (ex. « returns ») : valable jusqu'à exp (ms)
 export async function signToken(env, purpose, data, exp) {
@@ -37,19 +48,26 @@ export async function isLoggedIn(c) {
   if (!v) return false;
   const [exp, sig] = v.split('.');
   if (!exp || !sig || Number(exp) < Date.now()) return false;
-  return safeEqual(sig, await hmac(sessionSecret(c.env), exp));
+  return safeEqual(sig, await hmac(sessionSecret(c.env, await sessionEpoch(c)), exp));
 }
 
 export async function startSession(c) {
   const exp = String(Date.now() + DAYS * 864e5);
-  const sig = await hmac(sessionSecret(c.env), exp);
+  const sig = await hmac(sessionSecret(c.env, await sessionEpoch(c)), exp);
   setCookie(c, COOKIE, `${exp}.${sig}`, {
     path: '/', httpOnly: true, sameSite: 'Strict', maxAge: DAYS * 86400,
     secure: new URL(c.req.url).protocol === 'https:',
   });
 }
 
-export const endSession = (c) => deleteCookie(c, COOKIE, { path: '/' });
+export const endSession = (c) => deleteCookie(c, COOKIE, { path: '/', secure: new URL(c.req.url).protocol === 'https:' });
+
+// Infos affichées dans Paramètres → Sécurité (jamais le mot de passe lui-même)
+export async function securityInfo(c) {
+  const r = await c.env.DB.prepare("SELECT count(*) AS n, count(DISTINCT ip) AS ips FROM login_attempts WHERE at > datetime('now', '-1 day')").first();
+  const len = typeof c.env.ADMIN_PASSWORD === 'string' ? c.env.ADMIN_PASSWORD.length : 0;
+  return { strong: len >= 12, failed: r?.n || 0, ips: r?.ips || 0 };
+}
 
 const clientIp = (c) => c.req.header('cf-connecting-ip') || 'local';
 

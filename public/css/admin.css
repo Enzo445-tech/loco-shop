@@ -679,3 +679,8 @@ input[type=datetime-local], input[type=date] { width: 100%; min-width: 0; max-wi
 .stats-right { display: flex; flex-direction: column; gap: 16px; }
 .stats-right > .card { margin: 0; }
 .stats-1 { margin-bottom: 16px; }
+
+/* Paramètres → Sécurité */
+.seclist { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 10px; }
+.seclist li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.seclist li > .i { flex: none; margin-top: 2px; color: var(--muted, #616161); }

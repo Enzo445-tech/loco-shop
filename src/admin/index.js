@@ -192,7 +192,7 @@ admin.get('/orders/export.csv', async (c) => {
     `SELECT * FROM orders WHERE paid_at IS NOT NULL AND status != 'pending' AND strftime('%Y-%m', paid_at, ?) = ? ORDER BY paid_at`,
   ).bind(mod, month).all();
   const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
-  const cell = (v) => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-[^0-9]/.test(s)) s = `'${s}`; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Transaction SumUp', 'Test']];
   for (const o of results) {
     const d = new Date(o.paid_at.replace(' ', 'T') + 'Z');

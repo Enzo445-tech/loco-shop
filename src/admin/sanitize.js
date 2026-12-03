@@ -7,7 +7,10 @@ export function sanitizeHtml(input) {
   s = s.replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|iframe|object|embed|svg|math|template|noscript)[\s\S]*?<\/\1\s*>/gi, '')
     .replace(/<(script|style|iframe|object|embed|svg|math|template|noscript)\b[^>]*>/gi, '');
-  s = s.replace(/<\s*(\/?)\s*([a-zA-Z0-9]+)([^>]*)>/g, (_, close, tag, attrs) => {
+  const kept = [];
+  const keep = (t) => { kept.push(t); return `\u0000${kept.length - 1}\u0000`; };
+  s = s.replace(/\u0000/g, '');
+  s = s.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)(\s[^>]*|\/)?>/g, (_, close, tag, attrs) => keep((() => {
     let t = tag.toLowerCase();
     t = RENAME[t] || t;
     if (!ALLOWED.has(t)) return '';
@@ -20,9 +23,10 @@ export function sanitizeHtml(input) {
       return /^https?:/i.test(href) ? `<a href="${safe}" target="_blank" rel="noopener">` : `<a href="${safe}">`;
     }
     return t === 'br' ? '<br>' : `<${t}>`;
-  });
-  // Restes de balises cassées
-  s = s.replace(/<(?![a-z/])/gi, '&lt;');
+  })()));
+  // Restes de balises cassées (ex. « <img onerror=… » sans « > ») : rendus inoffensifs
+  s = s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)]);
   return s.replace(/(<p>\s*(<br>)?\s*<\/p>\s*)+$/g, '').trim();
 }
 

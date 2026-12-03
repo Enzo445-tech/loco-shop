@@ -35,3 +35,19 @@ bucket_name = "loco-shop-media"
 # Clé publique de la protection anti-robots (Cloudflare Turnstile). La clé secrète est un Secret : TURNSTILE_SECRET
 [vars]
 TURNSTILE_SITE_KEY = "0x4AAAAAAGd2MT5G1OqvHH4Z"
+
+# Limites de requêtes par adresse IP (anti-abus, gratuit). Utilisées dans src/index.js
+[[ratelimits]]
+name = "RL_STRICT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_MEDIUM"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RL_LOOSE"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }

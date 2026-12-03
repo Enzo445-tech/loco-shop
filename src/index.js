@@ -20,6 +20,42 @@ import {
 
 const app = new Hono();
 
+// ---------- Sécurité : en-têtes sur toutes les réponses + limite de requêtes par adresse ----------
+// Limites (par adresse IP et par minute, via les « rate limiters » gratuits de Cloudflare) :
+// RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
+const LIMITS = [
+  [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/contact'), 'RL_STRICT'],
+  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')), 'RL_MEDIUM'],
+  [(m, p) => m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit'), 'RL_LOOSE'],
+];
+const TOO_MANY = 'Too many requests. Please wait a minute and try again.';
+app.use('*', async (c, next) => {
+  const p = c.req.path;
+  const rule = LIMITS.find(([test]) => test(c.req.method, p));
+  const limiter = rule && c.env[rule[1]];
+  if (limiter) {
+    const ip = c.req.header('cf-connecting-ip') || 'local';
+    try {
+      const { success } = await limiter.limit({ key: `${p.split('/').slice(0, 3).join('/')}:${ip}` });
+      if (!success) {
+        if (p === '/api/hit') return c.body(null, 204);
+        return p.startsWith('/api/') ? c.json({ error: TOO_MANY }, 429) : c.text(TOO_MANY, 429);
+      }
+    } catch (e) { console.error('ratelimit', e); }
+  }
+  await next();
+  const h = c.res.headers;
+  try {
+    h.set('x-content-type-options', 'nosniff');
+    h.set('referrer-policy', 'strict-origin-when-cross-origin');
+    h.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()');
+    if (new URL(c.req.url).protocol === 'https:') h.set('strict-transport-security', 'max-age=31536000');
+    // Le site ne peut pas être affiché dans le cadre d'un autre site (sauf l'aperçu de l'éditeur, même site)
+    if (!h.has('x-frame-options')) h.set('x-frame-options', 'SAMEORIGIN');
+    if (!h.has('content-security-policy')) h.set('content-security-policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  } catch { /* réponse aux en-têtes non modifiables */ }
+});
+
 // Réglages + catégories chargés pour chaque page (menu, bandeau, logo)
 app.use('*', async (c, next) => {
   const p = c.req.path;

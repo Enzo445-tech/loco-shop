@@ -6,6 +6,7 @@ import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
 import { eur, icon } from './views.js';
+import { logoutEverywhere, securityInfo } from './auth.js';
 import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
 
 const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison et stock', 'Prix de la livraison, pays livrés et alerte de stock bas.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
@@ -287,7 +288,23 @@ const SECTIONS = {
 
 // Paramètres : statut de l'entreprise pour la TVA
 export const isVatFree = (s) => s?.vat_mode === 'franchise';
-const generalView = (s) => html`
+const securityCard = (sec) => html`
+  <section class="card">
+    <h2>Sécurité</h2>
+    <ul class="seclist">
+      <li>${icon(sec.strong ? 'check' : 'alert')}<span>${sec.strong
+        ? html`<b>Mot de passe solide.</b> Il fait au moins 12 caractères.`
+        : html`<b>Mot de passe trop court.</b> Choisis-en un d'au moins 12 caractères (une petite phrase, par exemple), puis remplace le secret <code>ADMIN_PASSWORD</code> dans Cloudflare. Tous les appareils seront déconnectés.`}</span></li>
+      <li>${icon(sec.failed >= 20 ? 'alert' : 'shield')}<span>${sec.failed
+        ? html`<b>${sec.failed} essai${sec.failed > 1 ? 's' : ''} de connexion raté${sec.failed > 1 ? 's' : ''}</b> ces dernières 24 h, depuis ${sec.ips} adresse${sec.ips > 1 ? 's' : ''}. Après 5 erreurs, une adresse est bloquée 15 minutes.${sec.failed >= 20 ? ' C\'est beaucoup : si ce n\'est pas toi, change ton mot de passe.' : ''}`
+        : html`<b>Aucun essai de connexion raté</b> ces dernières 24 h.`}</span></li>
+    </ul>
+    <form method="post" action="/admin/security/logout-all" data-confirm="Déconnecter tous les appareils ? Tu devras te reconnecter ici aussi.">
+      <button class="btn" type="submit">${icon('logout')}Déconnecter tous les appareils</button></form>
+    <p class="hint">Utile si tu t'es connectée sur un ordinateur qui n'est pas le tien, ou si tu as perdu ton téléphone.</p>
+  </section>`;
+
+const generalView = (s, sec) => html`
   ${head('general', 'Réglages')}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="general">
@@ -303,13 +320,18 @@ const generalView = (s) => html`
       <p class="hint">En cas de doute, regarde ton dernier avis de situation ou demande à ton comptable : la franchise s'arrête si ton chiffre d'affaires dépasse le seuil légal.</p>
     </section>
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
-  </form>`;
+  </form>
+  ${securityCard(sec)}`;
 
 export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
   admin.get('/shop', (c) => page(c, { title: 'Apparence', active: 'look', body: lookView(settings(c)) }));
-  admin.get('/shop/general', (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c)) }));
+  admin.get('/shop/general', async (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c), await securityInfo(c)) }));
+  admin.post('/security/logout-all', async (c) => {
+    await logoutEverywhere(c);
+    return c.redirect('/admin/login', 303);
+  });
   admin.get('/shop/shipping', (c) => page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c)) }));
 
   admin.post('/shop/settings', async (c) => {

@@ -104,6 +104,14 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Ventes = commandes payées ; commandes de test comptées seulement tant que `payment_test_mode = 1`.
    - Confidentialité et cookies mentionnent la mesure d'audience sans cookie.
 
+16. **Sécurité (audit de décembre 2026)** :
+   - En-têtes sur toutes les réponses (`src/index.js`, 1er middleware) : HSTS, `nosniff`, `referrer-policy`, `permissions-policy`, `x-frame-options: SAMEORIGIN` + CSP `frame-ancestors 'self'; object-src 'none'; base-uri 'self'` (l'admin garde `DENY`). Pas de `script-src` pour ne pas casser SumUp/Turnstile.
+   - **Limites de requêtes par IP** (rate limiters gratuits, `[[ratelimits]]` de `wrangler.toml`) : `RL_STRICT` 10/min (POST /admin/login, /contact), `RL_MEDIUM` 30/min (/api/checkout, /api/returns…, /api/orders/…), `RL_LOOSE` 120/min (/api/cart, /api/quote, /api/hit). Réponse 429 (204 silencieux pour /api/hit). Testé en local ; depuis l'environnement cloud l'IP de sortie change à chaque requête, donc pas testable en ligne.
+   - Connexion admin : en plus, 5 erreurs / 15 min / IP (table `login_attempts`). **« Déconnecter tous les appareils »** (Paramètres → Sécurité) : réglage `session_epoch` mêlé à la clé des sessions (`src/admin/auth.js`). La carte Sécurité indique si `ADMIN_PASSWORD` fait au moins 12 caractères (sans jamais l'afficher) et les essais ratés des dernières 24 h.
+   - `sanitizeHtml` : seules nos balises reconstruites survivent, tout autre `<`/`>` est échappé (avant, un `<x onmouseover=…` sans `>` passait).
+   - Export CSV : cellules commençant par `= + - @` préfixées d'une apostrophe (injection de formules Excel).
+   - Déjà en place et vérifié : requêtes SQL toujours paramétrées, prix recalculés côté serveur, webhook SumUp re-vérifié auprès de SumUp, jetons de commande aléatoires, cookies admin `HttpOnly`/`SameSite=Strict`/`Secure`, contrôle d'origine sur les POST admin, `/media/backups/` et `/media/returns/` bloqués, SVG servis en bac à sable, `npm audit` : 0 vulnérabilité.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
