@@ -351,3 +351,88 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
   zone.querySelector('[data-zone-all]')?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = true; }); count(); });
   zone.querySelector('[data-zone-none]')?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = false; }); count(); });
 });
+
+// ---------- Livraison : transporteurs (nom, description, délai, zones, tranches de poids) ----------
+(() => {
+  const root = document.querySelector('[data-carriers]');
+  if (!root) return;
+  const zones = JSON.parse(root.dataset.zones);
+  const out = document.querySelector('[name=shipping_methods]');
+  let list = JSON.parse(out.value || '[]');
+  const ic = (n) => window.iconEl(n);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v == null) continue;
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else n.setAttribute(k, v === true ? '' : v);
+    }
+    kids.flat(Infinity).forEach((x) => { if (x != null && x !== false) n.append(x); });
+    return n;
+  };
+  const euros = (c) => (c == null || c === '' ? '' : (c / 100).toFixed(2).replace('.', ','));
+  const cents = (v) => { const s = String(v).replace(/\s|€/g, '').replace(',', '.'); if (!s) return null; const n = Math.round(parseFloat(s) * 100); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+  const sync = () => { out.value = JSON.stringify(list); };
+  const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+  const PRESETS = {
+    'Lettre suivie': { description: 'Tracked letter, delivered to your letterbox.', days: '2–4 business days', zones: ['fr'], rates: [{ max_g: 100, price_cents: null }, { max_g: 250, price_cents: null }, { max_g: 500, price_cents: null }] },
+    Colissimo: { description: 'Tracked parcel, delivered to your door or to a pickup point.', days: '2–3 business days', zones: ['fr'], rates: [{ max_g: 250, price_cents: null }, { max_g: 500, price_cents: null }, { max_g: 1000, price_cents: null }, { max_g: 2000, price_cents: null }] },
+  };
+
+  function render() {
+    root.replaceChildren(
+      ...list.map((m, i) => card(m, i)),
+      el('div', { class: 'carrier-add' },
+        el('button', { type: 'button', class: 'btn', onclick: () => add({}) }, ic('plus'), 'Ajouter un transporteur'),
+        el('span', { class: 'muted' }, 'ou modèle :'),
+        Object.keys(PRESETS).map((name) => el('button', { type: 'button', class: 'btn small', onclick: () => add({ name, ...PRESETS[name] }) }, name))),
+    );
+    sync();
+  }
+  function add(p) {
+    list.push({ id: uid(), name: p.name || '', description: p.description || '', days: p.days || '', zones: p.zones || ['fr'], rates: (p.rates || [{ max_g: 500, price_cents: null }]).map((r) => ({ ...r })), free_cents: null, active: true, _open: true });
+    render();
+  }
+  const input = (label, value, set, attrs = {}) => el('label', { class: 'fld' }, el('span', {}, label), el('input', { value: value ?? '', oninput: (e) => { set(e.target.value); sync(); }, ...attrs }));
+
+  function card(m, i) {
+    const body = el('div', { class: 'carrier-body' },
+      el('div', { class: 'grid2' },
+        input('Nom affiché au client', m.name, (v) => { m.name = v; head.querySelector('b').textContent = v || 'Nouveau transporteur'; }, { maxlength: 60, placeholder: 'ex. Colissimo', required: true }),
+        input('Délai affiché (anglais)', m.days, (v) => { m.days = v; }, { maxlength: 60, placeholder: 'ex. 2–4 business days' })),
+      input('Description (anglais, facultatif)', m.description, (v) => { m.description = v; }, { maxlength: 160, placeholder: 'ex. Tracked parcel, delivered to your door' }),
+      el('div', { class: 'fld' }, el('span', {}, 'Zones desservies'), el('div', { class: 'carrier-zones' },
+        zones.map((z) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: m.zones.includes(z.id), onchange: (e) => { m.zones = e.target.checked ? [...m.zones, z.id] : m.zones.filter((x) => x !== z.id); sync(); } }), z.name)))),
+      el('div', { class: 'fld' }, el('span', {}, 'Prix selon le poids du colis'),
+        el('table', { class: 'tbl carrier-rates' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Poids jusqu\'à'), el('th', {}, 'Prix'), el('th', {}))),
+          el('tbody', {}, m.rates.map((r, j) => el('tr', {},
+            el('td', {}, el('span', { class: 'prefix suffix' }, el('input', { value: r.max_g ?? '', inputmode: 'numeric', 'aria-label': 'Poids maximum en grammes', oninput: (e) => { r.max_g = parseInt(e.target.value, 10) || null; sync(); } }), el('em', {}, 'g'))),
+            el('td', {}, el('span', { class: 'prefix' }, el('em', {}, '€'), el('input', { value: euros(r.price_cents), inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Prix', oninput: (e) => { r.price_cents = cents(e.target.value); sync(); } }))),
+            el('td', { class: 'r' }, el('button', { type: 'button', class: 'iconbtn del', title: 'Supprimer cette tranche', disabled: m.rates.length <= 1, onclick: () => { m.rates.splice(j, 1); render(); } }, ic('trash'))))))),
+        el('button', { type: 'button', class: 'link', onclick: () => { const last = m.rates[m.rates.length - 1]; m.rates.push({ max_g: last?.max_g ? last.max_g * 2 : 500, price_cents: null }); render(); } }, ic('plus'), 'Ajouter une tranche de poids'),
+        el('small', { class: 'hint' }, 'Le poids compté = poids des articles (fiches produit) + poids de l\'emballage réglé plus bas. Un colis plus lourd que la dernière tranche ne peut pas partir avec ce transporteur.')),
+      el('label', { class: 'fld' }, el('span', {}, 'Livraison offerte à partir de (facultatif)'),
+        el('span', { class: 'prefix' }, el('em', {}, '€'), el('input', { value: euros(m.free_cents), inputmode: 'decimal', placeholder: 'jamais', oninput: (e) => { m.free_cents = cents(e.target.value); sync(); } }))),
+      el('div', { class: 'carrier-foot' },
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: m.active !== false, onchange: (e) => { m.active = e.target.checked; sync(); head.classList.toggle('off', !m.active); } }), 'Proposé aux clients'),
+        el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(`Supprimer le transporteur « ${m.name || 'sans nom'} » ?`)) { list.splice(i, 1); render(); } } }, ic('trash'), 'Supprimer')));
+    const head = el('div', { class: `carrier-head ${m.active === false ? 'off' : ''}`, onclick: () => { m._open = !m._open; body.hidden = !m._open; head.querySelector('.chev').replaceChildren(ic(m._open ? 'up' : 'down')); } },
+      ic('shipping'), el('b', {}, m.name || 'Nouveau transporteur'),
+      el('small', { class: 'muted' }, `${m.zones.map((z) => zones.find((x) => x.id === z)?.name).filter(Boolean).join(', ') || 'Aucune zone'} · ${m.rates.length} tranche${m.rates.length > 1 ? 's' : ''}`),
+      el('span', { class: 'chev' }, ic(m._open ? 'up' : 'down')));
+    body.hidden = !m._open;
+    return el('div', { class: 'carrier' }, head, body);
+  }
+
+  root.closest('form').addEventListener('submit', (e) => {
+    for (const m of list) {
+      if (!m.name.trim()) { e.preventDefault(); m._open = true; render(); alert('Chaque transporteur doit avoir un nom.'); return; }
+      if (m.rates.some((r) => !r.max_g || r.price_cents == null || Number.isNaN(r.price_cents))) { e.preventDefault(); m._open = true; render(); alert(`« ${m.name} » : remplis le poids et le prix de chaque tranche (0 pour gratuit).`); return; }
+      if (!m.zones.length) { e.preventDefault(); m._open = true; render(); alert(`« ${m.name} » : coche au moins une zone.`); return; }
+    }
+    list.forEach((m) => { delete m._open; });
+    sync();
+  });
+  render();
+})();

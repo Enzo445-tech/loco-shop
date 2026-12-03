@@ -77,7 +77,7 @@ export async function getCartLines(db, items) {
   if (!ids.length) return [];
   const { results } = await db
     .prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, COALESCE(v.price_cents, p.price_cents) AS price_cents,
-                     p.name, p.slug, p.weight_g,
+                     p.name, p.slug, p.weight_g, p.category_id,
                      (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image_key
               FROM variants v JOIN products p ON p.id = v.product_id
               WHERE ${VISIBLE} AND ${ON_SALE} AND v.id IN (${ids.map(() => '?').join(',')})`)

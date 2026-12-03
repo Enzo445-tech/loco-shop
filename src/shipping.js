@@ -72,3 +72,50 @@ export const deliveryInfo = (settings, country) => {
   const zone = zoneOf(country);
   return zone ? { zone, days: shippingRates(settings)[zone].days, customs: zone === 'europe' || zone === 'world' || zone === 'dom' } : null;
 };
+
+// ---------- Transporteurs (réglage JSON « shipping_methods ») ----------
+// { id, name, description, days, zones: ['fr','eu'…], rates: [{ max_g, price_cents }], free_cents, active }
+// Le client choisit un transporteur au paiement ; le prix dépend de la tranche de poids du colis.
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+const zoneIds = new Set(ZONES.map((z) => z.id));
+
+export function cleanMethods(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 20).map((m, i) => ({
+    id: /^[a-z0-9-]{1,30}$/.test(m?.id || '') ? m.id : `m${Date.now().toString(36)}${i}`,
+    name: str(m?.name, 60),
+    description: str(m?.description, 160),
+    days: str(m?.days, 60),
+    zones: (Array.isArray(m?.zones) ? m.zones : []).filter((z) => zoneIds.has(z)),
+    rates: (Array.isArray(m?.rates) ? m.rates : []).slice(0, 30)
+      .map((r) => ({ max_g: int(r?.max_g), price_cents: int(r?.price_cents) }))
+      .filter((r) => r.max_g && r.price_cents !== null)
+      .sort((a, b) => a.max_g - b.max_g),
+    free_cents: int(m?.free_cents) || null,
+    active: m?.active !== false,
+  })).filter((m) => m.name);
+}
+
+export function shippingMethods(settings) {
+  try { return cleanMethods(JSON.parse(settings.shipping_methods || '[]')); } catch { return []; }
+}
+
+export const packagingWeight = (settings) => int(settings.packaging_weight_g) || 0;
+
+// Transporteurs possibles pour un pays et un poids, avec leur prix
+// Sans transporteur réglé : l'ancien tarif par zone sert de « Standard shipping »
+export function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false) {
+  const zone = zoneOf(country) || zoneOf(shippingCountries(settings)[0]) || 'fr';
+  const all = shippingMethods(settings);
+  if (!all.length) {
+    const r = shippingRates(settings)[zone];
+    const price = freeShipping || (r.free_cents && subtotalCents >= r.free_cents) ? 0 : r.price_cents;
+    return [{ id: 'standard', name: 'Standard shipping', description: '', days: r.days, price_cents: price }];
+  }
+  const w = weightG + packagingWeight(settings);
+  return all.filter((m) => m.active && m.zones.includes(zone)).map((m) => {
+    const rate = m.rates.find((r) => w <= r.max_g);
+    if (!rate) return null; // colis trop lourd pour ce transporteur
+    const free = freeShipping || (m.free_cents && subtotalCents >= m.free_cents);
+    return { id: m.id, name: m.name, description: m.description, days: m.days, price_cents: free ? 0 : rate.price_cents };
+  }).filter(Boolean);
+}

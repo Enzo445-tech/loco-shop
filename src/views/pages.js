@@ -236,6 +236,7 @@ export const cartView = () => html`
       <ul class="cart-lines" data-cart-lines></ul>
       <div class="cart-summary">
         <div class="row"><span>Subtotal</span><strong data-cart-subtotal>€0.00</strong></div>
+        <ul class="offer-notes" data-cart-offers hidden></ul>
         <p class="muted">Shipping calculated at checkout.</p>
         <a class="btn btn-light" href="/checkout">Checkout</a>
       </div>
@@ -275,6 +276,9 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
             </div>
             ${field('phone', 'Phone (optional, for delivery)', 'type="tel" autocomplete="tel" maxlength="40"')}
           </fieldset>
+          <fieldset><legend class="co-legend">Delivery method</legend>
+            <div class="co-methods" data-co-methods><p class="muted">Loading delivery options…</p></div>
+          </fieldset>
           <label class="consent"><input type="checkbox" name="terms" required>
             <span>I have read and accept the <a href="/page/terms-and-conditions" target="_blank">Terms and Conditions</a> and the <a href="/page/privacy-policy" target="_blank">Privacy Policy</a>.</span></label>
           <p class="notice err" data-co-error role="alert" hidden></p>
@@ -295,6 +299,7 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
         <ul class="sum-lines" data-sum-lines></ul>
         <div class="row"><span>Subtotal</span><span data-sum-subtotal>€0.00</span></div>
         <div class="row" data-sum-discount-row hidden><span>Discount <span data-sum-code></span></span><span data-sum-discount></span></div>
+        <ul class="offer-notes" data-sum-offers hidden></ul>
         <div class="row"><span>Shipping</span><span data-sum-shipping>—</span></div>
         <p class="sum-note" data-sum-delivery hidden></p>
         <div class="row total"><span>Total</span><strong data-sum-total>€0.00</strong></div>
@@ -325,7 +330,7 @@ export const orderView = ({ order, countryName }) => {
              <p class="lead">We haven't received the payment for order <strong>${order.number}</strong> yet. If you were charged, it will be confirmed in a few minutes. Otherwise you can <a href="/checkout">try again</a>.</p>`}
     <div class="order-grid">
       <ul class="sum-lines">
-        ${order.items.map((i) => html`<li>
+        ${order.items.map((i) => html`<li class="${i.is_gift ? 'gift' : ''}">
           ${i.image_key ? html`<img src="${media(i.image_key)}" alt="" width="64" height="64">` : html`<span></span>`}
           <div><p class="n">${i.name}</p>${i.variant_label ? html`<p class="o">${i.variant_label}</p>` : ''}<p class="o">Qty ${i.quantity}</p></div>
           <span>${money(i.unit_price_cents * i.quantity)}</span></li>`)}
@@ -333,7 +338,7 @@ export const orderView = ({ order, countryName }) => {
       <div class="order-side">
         <div class="row"><span>Subtotal</span><span>${money(order.subtotal_cents)}</span></div>
         ${order.discount_cents ? html`<div class="row"><span>Discount${order.promo_code ? ` (${order.promo_code})` : ''}</span><span>−${money(order.discount_cents)}</span></div>` : ''}
-        <div class="row"><span>Shipping</span><span>${order.shipping_cents ? money(order.shipping_cents) : 'Free'}</span></div>
+        <div class="row"><span>Shipping${order.shipping_method ? ` (${order.shipping_method})` : ''}</span><span>${order.shipping_cents ? money(order.shipping_cents) : 'Free'}</span></div>
         <div class="row total"><span>Total</span><strong>${money(order.total_cents)}</strong></div>
         <h2 class="co-legend">Shipping to</h2>
         <p class="addr">${order.first_name} ${order.last_name}<br>${order.address1}${order.address2 ? html`<br>${order.address2}` : ''}<br>${order.postal_code} ${order.city}<br>${countryName}</p>

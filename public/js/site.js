@@ -301,14 +301,28 @@
       const img = l.image_key ? `<img src="/media/${l.image_key.split('/').map(encodeURIComponent).join('/')}" alt="" width="64" height="64">` : '<span></span>';
       return `<li>${img}<div><p class="n">${esc(l.name)}</p>${opts ? `<p class="o">${esc(opts)}</p>` : ''}<p class="o">Qty ${i.q}</p></div><span>${money(l.price_cents * i.q)}</span></li>`;
     }).join('');
+    const baseLines = $('[data-sum-lines]', root).innerHTML;
+    let method = '';
     const showTotals = (t) => {
+      $('[data-sum-lines]', root).innerHTML = baseLines + (t.gifts || []).map((g) => {
+        const img = g.image_key ? `<img src="/media/${g.image_key.split('/').map(encodeURIComponent).join('/')}" alt="" width="64" height="64">` : '<span></span>';
+        return `<li class="gift">${img}<div><p class="n">${esc(g.name)}</p>${g.label ? `<p class="o">${esc(g.label)}</p>` : ''}<p class="o">Qty ${g.quantity}</p></div><span>${money(0)}</span></li>`;
+      }).join('');
       $('[data-sum-subtotal]', root).textContent = money(t.subtotal);
-      $('[data-sum-discount-row]', root).hidden = !t.code;
-      if (t.code) {
-        $('[data-sum-code]', root).textContent = `(${t.code})`;
+      const showDiscount = Boolean(t.code || t.discount);
+      $('[data-sum-discount-row]', root).hidden = !showDiscount;
+      if (showDiscount) {
+        $('[data-sum-code]', root).textContent = t.code ? `(${t.code})` : (t.discountLabel ? `(${t.discountLabel})` : '');
         $('[data-sum-discount]', root).textContent = t.discount ? `−${money(t.discount)}` : 'Free shipping';
       }
-      $('[data-sum-shipping]', root).textContent = t.shipping ? money(t.shipping) : 'Free';
+      offerNotes($('[data-sum-offers]', root), t);
+      // Transporteurs proposés pour ce pays et ce poids
+      const box = $('[data-co-methods]', root);
+      method = t.method || '';
+      box.innerHTML = (t.methods || []).length ? t.methods.map((m) => `<label class="co-method"><input type="radio" name="method" value="${esc(m.id)}" ${m.id === t.method ? 'checked' : ''}>
+        <span><b>${esc(m.name)}</b><em>${m.price_cents ? money(m.price_cents) : 'Free'}</em>${m.description ? `<small>${esc(m.description)}</small>` : ''}${m.days ? `<small>${esc(m.days)}</small>` : ''}</span></label>`).join('')
+        : '<p class="notice err">We cannot ship this order to the selected country. Please contact us and we will find a solution.</p>';
+      $('[data-sum-shipping]', root).textContent = t.method ? (t.shipping ? money(t.shipping) : 'Free') : '—';
       const note = $('[data-sum-delivery]', root);
       if (note) {
         const d = t.delivery;
@@ -324,7 +338,7 @@
     const promoForm = $('[data-promo]', root);
     const promoMsg = $('[data-promo-msg]', root);
     const applyPromo = async (code, quiet) => {
-      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code, country: $('[data-co-form]', root)?.elements.country?.value || '' }) });
+      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code, method, country: $('[data-co-form]', root)?.elements.country?.value || '' }) });
       const t = await r.json();
       showTotals(t);
       promo = t.code || '';
@@ -352,6 +366,7 @@
     // Frais de port selon le pays choisi
     applyPromo(promo, true);
     form.elements.country?.addEventListener('change', () => applyPromo(promo, true));
+    $('[data-co-methods]', root).addEventListener('change', (e) => { if (e.target.name === 'method') { method = e.target.value; applyPromo(promo, true); } });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -367,7 +382,7 @@
         const r = await fetch('/api/checkout', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo }),
+          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo, method }),
         });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || 'Something went wrong.');
@@ -440,6 +455,15 @@
   const cartPage = $('[data-cart-page]');
   if (cartPage) renderCart();
 
+  // Offres : celles qui s'appliquent (cochées) et celles presque atteintes
+  function offerNotes(box, t) {
+    if (!box) return;
+    const on = (t.offers || []).map((o) => `<li class="on">${esc(o)}</li>`);
+    const next = (t.hints || []).map((h) => `<li>${esc(h)}</li>`);
+    box.innerHTML = [...on, ...next].join('');
+    box.hidden = !on.length && !next.length;
+  }
+
   async function renderCart() {
     const items = readCart();
     let lines = [];
@@ -481,6 +505,14 @@
       </li>`;
     }).join('');
     $('[data-cart-subtotal]').textContent = money(subtotal);
+    // Offres en cours (cadeau, remise…) et ce qu'il manque pour en profiter
+    if (kept.length) {
+      fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: kept }) })
+        .then((r) => r.json()).then((t) => offerNotes($('[data-cart-offers]'), {
+          offers: t.offers,
+          hints: t.hints,
+        })).catch(() => {});
+    } else offerNotes($('[data-cart-offers]'), {});
 
     $$('.cart-line').forEach((li) => {
       const v = +li.dataset.v;

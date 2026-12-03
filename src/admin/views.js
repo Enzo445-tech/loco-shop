@@ -92,8 +92,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=13">
-<script src="/admin-assets/admin.js?v=9" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=14">
+<script src="/admin-assets/admin.js?v=10" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -113,7 +113,7 @@ ${iconScript}
       ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
       ${nav('/admin/products', 'products', 'Produits')}
       ${nav('/admin/customers', 'customers', 'Clients')}
-      ${nav('/admin/shop/promos', 'promos', 'Codes promo')}
+      ${nav('/admin/offers', 'promos', 'Offres')}
       ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
       <p class="side-title">Boutique en ligne</p>
@@ -135,7 +135,7 @@ ${iconScript}
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=13"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=14"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -262,12 +262,13 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
         <h2>Articles</h2>
         <table class="tbl"><tbody>${o.items.map((i) => html`<tr>
           <td class="thumb">${i.image_key ? html`<img src="${media(i.image_key)}" alt="" width="48" height="48">` : ''}</td>
-          <td><b>${i.name}</b>${i.variant_label ? html`<br><small class="muted">${i.variant_label}</small>` : ''}${i.sku ? html`<br><small class="muted">Réf. ${i.sku}</small>` : ''}${i.refunded_qty ? html`<br><span class="badge b-red">${i.refunded_qty} remboursé${i.refunded_qty > 1 ? 's' : ''}</span>` : ''}</td>
+          <td><b>${i.name}</b>${i.variant_label ? html`<br><small class="muted">${i.variant_label}</small>` : ''}${i.sku ? html`<br><small class="muted">Réf. ${i.sku}</small>` : ''}${i.is_gift ? html`<br><span class="badge b-green">Cadeau offert</span>` : ''}${i.refunded_qty ? html`<br><span class="badge b-red">${i.refunded_qty} remboursé${i.refunded_qty > 1 ? 's' : ''}</span>` : ''}</td>
           <td class="r">${i.quantity} × ${eur(i.unit_price_cents)}</td><td class="r"><b>${eur(i.unit_price_cents * i.quantity)}</b></td></tr>`)}</tbody></table>
         <dl class="totals">
           <dt>Sous-total</dt><dd>${eur(o.subtotal_cents)}</dd>
           ${o.discount_cents ? html`<dt>Remise ${o.promo_code ? `(${o.promo_code})` : ''}</dt><dd>−${eur(o.discount_cents)}</dd>` : ''}
-          <dt>Livraison</dt><dd>${o.shipping_cents ? eur(o.shipping_cents) : 'Gratuite'}</dd>
+          ${offersOf(o).length ? html`<dt>Offres appliquées</dt><dd>${offersOf(o).join(', ')}</dd>` : ''}
+          <dt>Livraison${o.shipping_method ? ` (${o.shipping_method})` : ''}</dt><dd>${o.shipping_cents ? eur(o.shipping_cents) : 'Gratuite'}</dd>
           <dt class="t">Total</dt><dd class="t">${eur(o.total_cents)}</dd>
           ${o.refunded_cents ? html`<dt class="neg">Remboursé</dt><dd class="neg">−${eur(o.refunded_cents)}</dd>` : ''}
         </dl>
@@ -334,6 +335,8 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
     </div>
   </div>`;
 };
+
+const offersOf = (o) => { try { return JSON.parse(o.offers || '[]').map((x) => x.text).filter(Boolean); } catch { return []; } };
 
 // Fenêtre « Rembourser » : choix des articles, montant calculé (modifiable)
 function refundDialog(o, refundable) {

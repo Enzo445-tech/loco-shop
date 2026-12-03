@@ -45,7 +45,10 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
   - `src/admin/shop.js` — livraison, pages, codes promo, sauvegardes (+ anciennes pages Apparence/Diaporama, plus dans le menu)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0008` — toutes appliquées en local et en ligne
+  - `migrations/0001…0009` — toutes appliquées en local et en ligne
+  - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, transporteur ; sert à `/api/quote`, au paiement et à la commande
+  - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
+  - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
 - Mode test SumUp actif (`payment_test_mode = 1`) : les paiements passent par le compte sandbox.
 
 ## Déjà fait
@@ -63,6 +66,17 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Formulaire de retour** `/returns` (lien « Returns » dans Customer Care, au-dessus de Holiday Returns) : n° de commande + e-mail, choix des articles, remboursement ou échange, motif, description, jusqu'à 6 photos (réduites dans le navigateur) et 1 vidéo (50 Mo max). Fichiers privés dans R2 `returns/<id commande>/` (bloqués sur `/media`, servis seulement via l'admin). Admin : menu **Retours** (`src/admin/returns.js`), statuts Nouvelle → Acceptée → Colis reçu → Remboursée/Échangée (ou Refusée), note interne, encart sur la fiche commande. Code public : `src/returns.js`, `public/js/returns.js`. Table `return_requests` (migration 0008), incluse dans les sauvegardes.
 
 8. **Clients** (`src/admin/customers.js`, menu « Clients ») : liste tirée des commandes payées, regroupée par e-mail (minuscules), recherche (nom, e-mail, téléphone, ville, n° de commande), tri, chiffres (clients, fidèles, dépense moyenne, nouveaux du mois). Fiche `/admin/customers/view?email=…` : total dépensé net, commandes, articles achetés, messages reçus, retours, dernière adresse. Bouton « Fiche client » sur chaque commande. Pas de table dédiée.
+
+9. **Lot de décembre 2026** (demandé d'un bloc par elle) :
+   - Partage **Instagram** à la place de Facebook sur la fiche produit (feuille de partage sur téléphone, sinon lien copié + Instagram ouvert).
+   - **Zoom léger au survol** des cartes produit (plus de changement d'image).
+   - **Bandeau d'annonce défilant** : plusieurs messages + temps de rotation (5 s par défaut, pause au survol). Réglages `banner_messages` (JSON) et `banner_interval`.
+   - **Bandeau cookies** (Accept / Essential only, choix gardé dans `loco_consent`), réglable dans l'éditeur ; lien « Change my cookie settings » = `/cookie-policy#settings`.
+   - **Compte à rebours** : section d'accueil « Compte à rebours » + sur la page « boutique fermée » avec **réouverture automatique** (`closed_page.reopen_on/reopen_at`, heure de Paris ; `isClosed()` en tient compte).
+   - **Retours** : conditions affichées sur `/returns` = mêmes que dans les CGV (`src/legal.js`) ; **vidéo obligatoire** (produit sous toutes ses faces, en le faisant tourner, problème bien visible, sinon refus possible).
+   - **CGV, confidentialité, cookies réécrites** (retour à la charge du client sauf erreur de LOCO ; pas d'identité vendeur pour l'instant, à ajouter plus tard : nom, statut, SIRET, adresse). FAQ et Holiday Returns renvoient vers le formulaire de retour. Si elle modifie le texte de retour dans les CGV via l'éditeur, le formulaire ne suit pas : modifier `src/legal.js` puis régénérer.
+   - **Menu Offres** (remplace « Codes promo ») : offres automatiques (produit cadeau précis ajouté à 0 €, remise auto %/€, livraison offerte) avec condition nb d'articles / montant / catégorie, période ; onglet Codes promo. Code et remise auto ne se cumulent pas (le meilleur gagne) ; cadeau et livraison offerte se cumulent. Lignes cadeau : `order_items.is_gift = 1`.
+   - **Transporteurs** (Livraison et stock) : nom, description, délai, zones, tranches de poids → prix, livraison offerte dès…, actif ; le **client choisit** au paiement (`orders.shipping_method`). Poids de l'emballage (`packaging_weight_g`) ajouté pour choisir la tranche. Sans transporteur, l'ancien prix par zone s'applique (« Standard shipping »). En ligne, aucun transporteur saisi pour l'instant.
 
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**

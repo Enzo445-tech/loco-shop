@@ -300,6 +300,21 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 @media (min-width: 1024px) { .co-grid { grid-template-columns: minmax(0, 1fr) 380px; gap: 64px; align-items: start; } }
 .co-form { margin-top: 0; max-width: none; }
 .co-form fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 18px; }
+/* Offres, cadeaux, choix du transporteur */
+.offer-notes { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font: 13px/1.45 var(--sans); }
+.offer-notes li { border: 1px solid var(--line); padding: 8px 10px; }
+.offer-notes li.on { border-color: var(--fg); }
+.offer-notes li.on::before { content: "✓ "; }
+.sum-lines li.gift .n::after { content: "Free gift"; display: block; margin-top: 2px; font: 13px var(--sans); color: var(--muted); text-transform: none; }
+.co-methods { display: flex; flex-direction: column; gap: 10px; }
+.co-method { position: relative; display: block; cursor: pointer; }
+.co-method input { position: absolute; opacity: 0; inset: 0; }
+.co-method > span { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 16px; border: 1px solid var(--field); }
+.co-method b { font-weight: 400; text-transform: uppercase; }
+.co-method small { grid-column: 1; font: 13px/1.45 var(--sans); color: var(--muted); }
+.co-method em { grid-row: 1; grid-column: 2; font-style: normal; }
+.co-method input:checked + span { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); background: var(--hover); }
+.co-method input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; }
 .co-legend { font-size: 18px; font-weight: 400; margin: 0 0 4px; padding: 0; text-transform: uppercase; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .select select.plain, .co-form .select select { font: 16px var(--mono); font-weight: 400; border-color: var(--field); }

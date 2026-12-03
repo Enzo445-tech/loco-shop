@@ -1,7 +1,6 @@
 // Création et suivi des commandes
-import { getCartLines } from './db.js';
 import { createCheckout, getCheckout, isConfigured, isTestMode } from './sumup.js';
-import { priceCart, PromoError } from './promos.js';
+import { quoteCart } from './promos.js';
 import { COUNTRIES, shippingCountries, shippingFor } from './shipping.js';
 
 export { COUNTRIES, shippingCountries, shippingFor };
@@ -38,46 +37,39 @@ export async function startCheckout(env, settings, origin, body) {
   if (!shippingCountries(settings).includes(customer.country)) throw new CheckoutError('We do not ship to this country yet.');
   if (!body?.terms) throw new CheckoutError('Please accept the Terms and Conditions.');
 
-  // Articles : prix et stock relus en base
-  const items = (Array.isArray(body?.items) ? body.items : [])
-    .map((i) => ({ v: Number(i.v), q: Math.floor(Number(i.q)) }))
-    .filter((i) => Number.isInteger(i.v) && i.q > 0 && i.q <= 99)
-    .reduce((acc, i) => { const f = acc.find((x) => x.v === i.v); if (f) f.q += i.q; else acc.push(i); return acc; }, []);
-  if (!items.length) throw new CheckoutError('Your cart is empty.');
-  const lines = await getCartLines(env.DB, items);
-  const byId = new Map(lines.map((l) => [l.id, l]));
-  const orderLines = [];
-  for (const i of items) {
-    const l = byId.get(i.v);
-    if (!l) throw new CheckoutError('A product in your cart is no longer available. Please review your cart.');
-    if (l.stock < i.q) throw new CheckoutError(l.stock > 0 ? `Only ${l.stock} left of ${l.name}. Please update your cart.` : `${l.name} is sold out. Please update your cart.`);
-    orderLines.push({ ...l, quantity: i.q });
+  // Articles, offres, code promo et transporteur : tout est recalculé en base
+  const asked = (Array.isArray(body?.items) ? body.items : []).filter((i) => Number(i.q) > 0);
+  if (!asked.length) throw new CheckoutError('Your cart is empty.');
+  const price = await quoteCart(env.DB, settings, asked, { code: body?.promo, country: customer.country, method: body?.method });
+  const orderLines = price.lines;
+  if (orderLines.length !== new Set(asked.map((i) => Number(i.v))).size) throw new CheckoutError('A product in your cart is no longer available. Please review your cart.');
+  for (const l of orderLines) {
+    if (l.stock < l.quantity) throw new CheckoutError(l.stock > 0 ? `Only ${l.stock} left of ${l.name}. Please update your cart.` : `${l.name} is sold out. Please update your cart.`);
   }
-  const subtotal = orderLines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
-  let price;
-  try { price = await priceCart(env.DB, settings, subtotal, body?.promo, customer.country); } catch (e) {
-    if (e instanceof PromoError) throw new CheckoutError(e.message);
-    throw e;
-  }
-  const { shipping, total, discount } = price;
-  const weight = orderLines.reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0);
+  if (price.codeError && body?.promo) throw new CheckoutError(price.codeError);
+  if (!price.method) throw new CheckoutError('We cannot ship this order to your country. Please contact us and we will find a solution.');
+  if (body?.method && body.method !== price.method) throw new CheckoutError('The delivery option you chose is no longer available. Please choose another one.');
+  const { subtotal, shipping, total, discount } = price;
+  const allLines = [...orderLines, ...price.gifts];
+  const weight = allLines.reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0);
   const token = randomToken();
   const test = isTestMode(settings) ? 1 : 0;
 
   const ins = await env.DB.prepare(
     `INSERT INTO orders (token, email, first_name, last_name, phone, address1, address2, postal_code, city, country,
-       subtotal_cents, shipping_cents, discount_cents, promo_code, total_cents, weight_g, test_mode)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       subtotal_cents, shipping_cents, discount_cents, promo_code, total_cents, weight_g, test_mode, shipping_method, offers)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(token, customer.email, customer.first_name, customer.last_name, customer.phone, customer.address1, customer.address2,
-    customer.postal_code, customer.city, customer.country, subtotal, shipping, discount, price.code, total, weight, test).run();
+    customer.postal_code, customer.city, customer.country, subtotal, shipping, discount, price.code || '', total, weight, test,
+    price.methodName, JSON.stringify(price.offers.map((o) => ({ id: o.id, text: o.text })))).run();
   const orderId = ins.meta.last_row_id;
   const number = `LOCO-${1000 + orderId}`;
   await env.DB.batch([
     env.DB.prepare('UPDATE orders SET number = ? WHERE id = ?').bind(number, orderId),
-    ...orderLines.map((l) => env.DB.prepare(
-      `INSERT INTO order_items (order_id, product_id, variant_id, name, variant_label, sku, image_key, unit_price_cents, quantity, weight_g)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(orderId, l.product_id, l.id, l.name, [l.size, l.color].filter(Boolean).join(' / '), l.sku || '', l.image_key, l.price_cents, l.quantity, l.weight_g || 0)),
+    ...allLines.map((l) => env.DB.prepare(
+      `INSERT INTO order_items (order_id, product_id, variant_id, name, variant_label, sku, image_key, unit_price_cents, quantity, weight_g, is_gift)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(orderId, l.product_id, l.id, l.name, [l.size, l.color].filter(Boolean).join(' / '), l.sku || '', l.image_key, l.price_cents, l.quantity, l.weight_g || 0, l.is_gift ? 1 : 0)),
   ]);
 
   // Un nouveau checkout SumUp par tentative (la référence doit être unique)
@@ -107,6 +99,10 @@ export async function verifyOrderPayment(env, order) {
   ).bind(tx.id || null, tx.transaction_code || null, order.id).run();
   if (upd.meta.changes === 1) {
     if (order.promo_code) await env.DB.prepare('UPDATE promo_codes SET uses = uses + 1 WHERE code = ?').bind(order.promo_code).run();
+    // Compteur d'utilisation des offres automatiques
+    let used = [];
+    try { used = JSON.parse(order.offers || '[]'); } catch { /* ancien format */ }
+    if (used.length) await env.DB.batch(used.map((o) => env.DB.prepare('UPDATE offers SET uses = uses + 1 WHERE id = ?').bind(Number(o.id) || 0)));
     // Seule la première validation retire le stock
     const { results: items } = await env.DB.prepare('SELECT variant_id, quantity FROM order_items WHERE order_id = ?').bind(order.id).all();
     const res = await env.DB.batch(items.filter((i) => i.variant_id).map((i) =>

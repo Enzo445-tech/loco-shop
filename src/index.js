@@ -3,7 +3,6 @@ import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, ge
 import { layout } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
-import { deliveryInfo } from './shipping.js';
 import { get404, getClosed, isClosed } from './special.js';
 import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadReturnFile } from './returns.js';
 import { isLoggedIn } from './admin/auth.js';
@@ -11,7 +10,7 @@ import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
-import { priceCart, PromoError } from './promos.js';
+import { quoteCart } from './promos.js';
 import {
   cartView, categoryView, checkoutView, closedView, contactView, orderView, returnsView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
@@ -220,20 +219,17 @@ app.post('/api/cart', async (c) => {
 app.post('/api/quote', async (c) => {
   let body = {};
   try { body = await c.req.json(); } catch { /* vide */ }
-  const items = Array.isArray(body.items) ? body.items.slice(0, 50) : [];
-  const lines = await getCartLines(c.env.DB, items);
-  const byId = new Map(lines.map((l) => [l.id, l]));
-  const subtotal = items.reduce((s, i) => s + (byId.get(Number(i.v))?.price_cents || 0) * Math.max(0, Math.min(99, Math.floor(Number(i.q)) || 0)), 0);
   const settings = await getSettings(c.env.DB);
-  try {
-    const country = String(body.country || '').toUpperCase().slice(0, 2);
-    const info = deliveryInfo(settings, country);
-    return c.json({ ...(await priceCart(c.env.DB, settings, subtotal, body.promo, country)), delivery: info });
-  } catch (e) {
-    if (!(e instanceof PromoError)) throw e;
-    const country = String(body.country || '').toUpperCase().slice(0, 2);
-    return c.json({ ...(await priceCart(c.env.DB, settings, subtotal, '', country)), delivery: deliveryInfo(settings, country), error: e.message });
-  }
+  const q = await quoteCart(c.env.DB, settings, body.items, {
+    code: body.promo, country: String(body.country || '').toUpperCase().slice(0, 2), method: String(body.method || '').slice(0, 40),
+  });
+  // Le client ne reçoit que ce qui est utile à l'affichage
+  const gift = (g) => ({ name: g.name, label: g.label, image_key: g.image_key, quantity: g.quantity });
+  return c.json({
+    subtotal: q.subtotal, discount: q.discount, discountLabel: q.discountLabel, code: q.code, error: q.codeError,
+    gifts: q.gifts.map(gift), offers: q.offers.map((o) => o.text), hints: q.hints,
+    methods: q.methods, method: q.method, shipping: q.shipping, total: q.total, delivery: q.delivery,
+  });
 });
 
 // ---------- API paiement ----------

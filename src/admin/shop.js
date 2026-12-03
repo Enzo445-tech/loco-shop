@@ -1,8 +1,9 @@
 // Admin : onglet « Boutique » — apparence, diaporama, pages, codes promo, livraison, sauvegardes
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { COUNTRIES, countriesOfZone, shippingRates, ZONES } from '../shipping.js';
+import { cleanMethods, COUNTRIES, countriesOfZone, packagingWeight, shippingMethods, shippingRates, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
+import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
 import { eur, icon } from './views.js';
 import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
@@ -89,11 +90,25 @@ const flag = (code) => html`<img class="flag" src="/media/flags/${code.toLowerCa
 const shippingView = (s) => {
   const on = new Set(String(s.shipping_countries || '').split(',').map((x) => x.trim()));
   const rates = shippingRates(s);
+  const methods = shippingMethods(s);
   return html`
   ${head('shipping', 'Boutique')}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="shipping">
-    <p class="hint">Chaque zone a son propre tarif. Coche les pays où tu livres : seuls ceux-là sont proposés au client au moment de payer.</p>
+    <section class="card">
+      <h2>Transporteurs</h2>
+      <p class="hint">Comme sur Shopify : au moment de payer, le client voit les transporteurs qui livrent son pays et acceptent le poids de son colis, avec le nom, la description, le délai et le prix, et il en choisit un.
+        ${methods.length ? '' : html`<br><b>Aucun transporteur pour l'instant :</b> c'est le prix par zone (plus bas) qui s'applique.`}</p>
+      <input type="hidden" name="shipping_methods" value="${JSON.stringify(methods)}">
+      <div class="carriers" data-carriers data-zones="${JSON.stringify(ZONES.map((z) => ({ id: z.id, name: z.name })))}"></div>
+    </section>
+    <section class="card">
+      <h2>Poids de l'emballage</h2>
+      <label class="fld"><span>Ajouté au poids des articles pour choisir la tranche de prix</span><span class="prefix suffix num-wide"><input name="packaging_weight_g" inputmode="numeric" value="${packagingWeight(s) || ''}" placeholder="0"><em>g</em></span></label>
+      <p class="hint">Le poids d'une fiche produit = le produit seul. Mets ici le poids moyen de ton emballage (enveloppe, papier, carte…), pour que le bon tarif soit choisi.</p>
+    </section>
+    <h2 class="sec-h">Pays livrés${methods.length ? '' : ' et prix par zone'}</h2>
+    <p class="hint">Coche les pays où tu livres : seuls ceux-là sont proposés au client au moment de payer.</p>
     ${ZONES.map((z) => {
       const r = rates[z.id];
       const codes = countriesOfZone(z.id);
@@ -104,11 +119,11 @@ const shippingView = (s) => {
           <div><h2>${z.name}</h2><p class="hint">${z.hint}</p></div>
           <span class="badge ${n ? 'b-green' : 'b-grey'}" data-zone-count>${n ? `${n} pays actif${n > 1 ? 's' : ''}` : 'Aucun pays'}</span>
         </header>
-        <div class="zone-rates">
+        ${methods.length ? '' : html`<div class="zone-rates">
           <label class="fld"><span>Prix de la livraison</span><span class="prefix"><em>€</em><input name="price_${z.id}" value="${euros(r.price_cents)}" inputmode="decimal" placeholder="0,00"></span><small class="hint">0 = gratuite</small></label>
           <label class="fld"><span>Offerte à partir de</span><span class="prefix"><em>€</em><input name="free_${z.id}" value="${euros(r.free_cents)}" inputmode="decimal" placeholder="jamais"></span><small class="hint">Après code promo. Vide = jamais.</small></label>
           <label class="fld"><span>Délai affiché au client (anglais)</span><input name="days_${z.id}" value="${r.days}" maxlength="60" placeholder="ex. 2–4 business days"></label>
-        </div>
+        </div>`}
         <div class="zone-countries">
           <div class="zone-tools"><span class="ef-l">Pays</span>${codes.length > 2 ? html`<button type="button" class="link" data-zone-all>Tout cocher</button><button type="button" class="link" data-zone-none>Tout décocher</button>` : ''}</div>
           <div class="countries">${codes.map((code) => html`<label class="check country"><input type="checkbox" name="countries" value="${code}" ${checked(on.has(code))}>${flag(code)}<span>${COUNTRIES[code]}</span></label>`)}</div>
@@ -210,7 +225,9 @@ const promoState = (p) => {
 };
 
 const promosView = (promos, error) => html`
-  ${head('promos', 'Boutique')}
+  <header class="ph"><div><h1>Offres</h1><p class="muted">Promotions automatiques et codes promo.</p></div></header>
+  ${offersTabs('codes')}
+  <p class="hint">Un code promo est une réduction que le client tape lui-même au moment de payer.</p>
   ${error ? html`<div class="flash err">${error}</div>` : ''}
   <div class="cols wide">
     <section class="card flush">
@@ -288,8 +305,14 @@ export function shopRoutes(admin, page) {
       out.logo_key = validKey(one('logo_key'));
       out.favicon_key = validKey(one('favicon_key'));
     } else if (section === 'shipping') {
+      let methods = [];
+      try { methods = cleanMethods(JSON.parse(one('shipping_methods') || '[]')); } catch { /* vide */ }
+      out.shipping_methods = JSON.stringify(methods);
+      out.packaging_weight_g = String(Math.max(0, Math.min(5000, parseInt(one('packaging_weight_g'), 10) || 0)));
       const rates = {};
-      for (const z of ZONES) {
+      // Sans champs de prix par zone (masqués quand il y a des transporteurs), les anciens tarifs sont gardés
+      if (!('price_fr' in f)) Object.assign(rates, JSON.parse(c.get('settings')?.shipping_rates || '{}'));
+      else for (const z of ZONES) {
         const price = toCents(one(`price_${z.id}`));
         const free = toCents(one(`free_${z.id}`));
         if (Number.isNaN(price) || Number.isNaN(free)) return c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(`Montant invalide pour « ${z.name} » (ex. 4,90).`), 303);
