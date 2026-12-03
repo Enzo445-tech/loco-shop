@@ -49,8 +49,8 @@ export const sendcloudReasonFr = (r) => ({
 
 // ---------- Services proposés par la boutique ----------
 export const SERVICES = {
-  'MR-relay': { brand: 'Mondial Relay', service: 'Point relais', pickup: true, sp: { carrier: 'mondial_relay', type: 'servicepoint' }, fams: ['Mondial Relay Point Relais', 'Mondial Relay Point Relais International'] },
-  'MR-locker': { brand: 'Mondial Relay', service: 'Locker', pickup: true, sp: { carrier: 'mondial_relay', type: 'locker' }, fams: ['Mondial Relay Locker Delivery'] },
+  'MR-relay': { brand: 'Mondial Relay', service: 'Point relais', pickup: true, sp: { carrier: 'mondial_relay', types: ['servicepoint', 'locker'] }, fams: ['Mondial Relay Point Relais', 'Mondial Relay Point Relais International'] },
+  'MR-locker': { brand: 'Mondial Relay', service: 'Locker', pickup: true, sp: { carrier: 'mondial_relay', types: ['locker'] }, fams: ['Mondial Relay Locker Delivery'] },
   'MR-home': { brand: 'Mondial Relay', service: 'Domicile', pickup: false, fams: ['Mondial Relay Home Domestic', 'Mondial Relay Home International'] },
   'COL-home': { brand: 'Colissimo', service: 'Domicile', pickup: false, fams: ['Colissimo Home', 'Colissimo Domicile International sans Signature', 'Colissimo Domicile International avec Signature', 'Colissimo Home Overseas'] },
   'COL-sign': { brand: 'Colissimo', service: 'Domicile avec signature', pickup: false, fams: ['Colissimo Home Signature', 'Colissimo Domicile International avec Signature', 'Colissimo Home Overseas Signature'] },
@@ -147,6 +147,7 @@ function cleanPoint(p) {
     lat: Number(p.latitude) || null,
     lng: Number(p.longitude) || null,
     distance: Number(p.distance) || null, // en mètres
+    locker: p.general_shop_type === 'locker', // casier (consigne automatique)
     hours: [0, 1, 2, 3, 4, 5, 6].map((d) => hours(p.formatted_opening_times?.[d] ?? p.formatted_opening_times?.[String(d)])), // lundi → dimanche
   };
 }
@@ -157,7 +158,7 @@ export async function relayPoints(env, { country = 'FR', postalCode = '', city =
   const q = new URLSearchParams({ country, address: [street, postalCode, city].filter(Boolean).join(' '), carrier: s.sp?.carrier || 'mondial_relay', radius: '15000' });
   const j = await call(env, 'GET', `${SP(env)}/service-points?${q}`, { timeout: 10000 });
   return (Array.isArray(j) ? j : [])
-    .filter((p) => p.is_active !== false && (!s.sp?.type || (p.general_shop_type || 'servicepoint') === s.sp.type))
+    .filter((p) => p.is_active !== false && (!s.sp?.types || s.sp.types.includes(p.general_shop_type || 'servicepoint')))
     .map(cleanPoint).filter(Boolean)
     .sort((a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9)).slice(0, 10);
 }

@@ -29,7 +29,7 @@ function cleanPickup(p, country) {
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(code) || !t(p.name, 80)) return null;
   if (p.country && t(p.country, 2).toUpperCase() !== country) return null;
   const id = /^\d{1,20}$/.test(String(p.id ?? '')) ? String(p.id) : ''; // numéro du point chez Sendcloud (pour l'étiquette)
-  return { code, ...(id ? { id } : {}), name: t(p.name, 80), address: t(p.address, 120), postalCode: t(p.postalCode, 12), city: t(p.city, 60), country };
+  return { code, ...(id ? { id } : {}), ...(p.locker === true ? { locker: true } : {}), name: t(p.name, 80), address: t(p.address, 120), postalCode: t(p.postalCode, 12), city: t(p.city, 60), country };
 }
 
 export async function startCheckout(env, settings, origin, body) {

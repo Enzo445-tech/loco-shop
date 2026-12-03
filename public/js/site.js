@@ -427,7 +427,7 @@
       list.innerHTML = points.map((p, i) => `<li><button type="button" class="relay-item" aria-pressed="false" data-i="${i}">
         <span class="relay-n">${i + 1}</span>
         <span class="relay-txt"><b>${esc(p.name)}</b><small>${esc(p.address)}, ${esc(p.postalCode)} ${esc(p.city)}</small>
-        <small class="relay-meta">${[dist(p.distance), esc(todayText(p))].filter(Boolean).join(' · ')}</small>
+        <small class="relay-meta">${[p.locker ? 'Locker' : '', dist(p.distance), esc(todayText(p))].filter(Boolean).join(' · ')}</small>
         <span class="relay-more" hidden>${hoursHtml(p)}</span></span></button></li>`).join('');
       const cur = ctx.current ? points.findIndex((p) => p.code === ctx.current.code) : -1;
       await drawMap();
@@ -444,7 +444,7 @@
     use.addEventListener('click', () => {
       const p = points[sel];
       if (!p) return;
-      onPick({ code: p.code, id: p.id, name: p.name, address: p.address, postalCode: p.postalCode, city: p.city, country: p.country || ctx.country });
+      onPick({ code: p.code, id: p.id, locker: !!p.locker, name: p.name, address: p.address, postalCode: p.postalCode, city: p.city, country: p.country || ctx.country });
       close();
     });
     return {

@@ -292,10 +292,11 @@ async function labelInfo(c, o) {
 }
 
 // Numéro Sendcloud du point relais choisi (les commandes d'avant Sendcloud n'ont que le code Mondial Relay)
-async function servicePointId(env, o, pp) {
-  if (pp.id) return pp.id;
+async function servicePoint(env, o, pp) {
+  if (pp.id) return { id: pp.id, locker: !!pp.locker };
   const points = await relayPoints(env, { country: pp.country || o.country, postalCode: pp.postalCode, city: pp.city, street: pp.address, code: o.shipping_carrier });
-  return points.find((p) => p.code === pp.code)?.id || '';
+  const p = points.find((x) => x.code === pp.code);
+  return { id: p?.id || '', locker: !!p?.locker };
 }
 
 admin.post('/orders/:id{[0-9]+}/label', async (c) => {
@@ -315,11 +316,15 @@ admin.post('/orders/:id{[0-9]+}/label', async (c) => {
   if (phone !== intlPhone(o.phone, o.country)) await db.prepare('UPDATE orders SET phone = ? WHERE id = ?').bind(String(f.phone).slice(0, 40), o.id).run();
   let method; let spId = '';
   try {
-    method = pickMethod(await shippingMethods(c.env), o.shipping_carrier, o.country, weightG);
+    const list = await shippingMethods(c.env);
+    method = pickMethod(list, o.shipping_carrier, o.country, weightG);
     const pp = pickupOf(o);
     if (pp) {
-      spId = await servicePointId(c.env, o, pp);
+      const sp = await servicePoint(c.env, o, pp);
+      spId = sp.id;
       if (!spId) return fail('Le point relais choisi par le client n\'existe plus chez Sendcloud. Contacte le client pour en choisir un autre.');
+      // Casier Mondial Relay : tarif « Locker Delivery » (sinon le tarif point relais)
+      if (sp.locker && serviceCode(o.shipping_carrier).startsWith('MR-')) method = pickMethod(list, 'MR-locker', o.country, weightG) || method;
     }
   } catch (e) { return fail(sendcloudReasonFr(e.message)); }
   if (!method) return fail(`Sendcloud ne propose pas ce transporteur vers ce pays pour un colis de ${weightG} g.`);
