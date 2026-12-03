@@ -320,7 +320,7 @@ admin.get('/messages', async (c) => {
   return page(c, { title: 'Messages', active: 'messages', body: messagesView({ messages: results }) });
 });
 
-admin.post('/messages/:id{[0-9]+}/:action{read|unread|delete}', async (c) => {
+admin.post('/messages/:id{[0-9]+}/:action{(?:read|unread|delete)}', async (c) => {
   const id = Number(c.req.param('id'));
   const action = c.req.param('action');
   const db = c.env.DB;

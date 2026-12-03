@@ -40,7 +40,8 @@ export async function recordHit(env, req, body) {
   const ip = req.headers.get('cf-connecting-ip') || '';
   const cf = req.cf || {};
   const day = parisDay();
-  const visitor = await hash(`${day}|${ip}|${ua}|${env.SESSION_SECRET || ''}`);
+  // Le sel secret empêche de retrouver une adresse IP à partir du code visiteur
+  const visitor = await hash(`${day}|${ip}|${ua}|${env.SESSION_SECRET || `stats:${env.ADMIN_PASSWORD || ''}`}`);
   const path = String(body.p || '/').split(/[?#]/)[0].slice(0, 200) || '/';
   if (path.startsWith('/admin') || path.startsWith('/__')) return;
   const [kind, product] = pageKind(path);
