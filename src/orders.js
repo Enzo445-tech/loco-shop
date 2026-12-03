@@ -15,6 +15,10 @@ const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, m
 
 export class CheckoutError extends Error {}
 
+// Numéro de commande affiché : #100, #101, #102… (la première commande, id 1, est la #100)
+export const ORDER_NUMBER_START = 100;
+export const orderNumber = (id) => `#${ORDER_NUMBER_START - 1 + Number(id)}`;
+
 // Vérifie le panier et les coordonnées, enregistre la commande et crée le paiement SumUp
 export async function startCheckout(env, settings, origin, body) {
   if (!isConfigured(env)) throw new CheckoutError('Online payment is not available right now. Please try again later.');
@@ -63,7 +67,7 @@ export async function startCheckout(env, settings, origin, body) {
     customer.postal_code, customer.city, customer.country, subtotal, shipping, discount, price.code || '', total, weight, test,
     price.methodName, JSON.stringify(price.offers.map((o) => ({ id: o.id, text: o.text })))).run();
   const orderId = ins.meta.last_row_id;
-  const number = `LOCO-${1000 + orderId}`;
+  const number = orderNumber(orderId);
   await env.DB.batch([
     env.DB.prepare('UPDATE orders SET number = ? WHERE id = ?').bind(number, orderId),
     ...allLines.map((l) => env.DB.prepare(
@@ -74,7 +78,7 @@ export async function startCheckout(env, settings, origin, body) {
 
   // Un nouveau checkout SumUp par tentative (la référence doit être unique)
   const checkout = await createCheckout(env, {
-    reference: `${number}-${Date.now().toString(36)}`,
+    reference: `LOCO-${orderId}-${Date.now().toString(36)}`,
     amountCents: total,
     currency: 'EUR',
     description: `LOCO Clothings ${number}`,

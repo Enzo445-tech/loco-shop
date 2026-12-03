@@ -13,7 +13,7 @@ export const TERMS = `
 <h2>1. Orders</h2>
 <p>By placing an order, you confirm that:</p>
 <ul><li>You are of legal age and legally capable of entering into a contract.</li><li>The personal information you provide is accurate and complete.</li><li>You are not using a false name or another person's identity.</li></ul>
-<p>The contract is formed once your payment is accepted. You then receive a confirmation with your order details and prices. Your order number (for example LOCO-1001) is needed for any request about your order.</p>
+<p>The contract is formed once your payment is accepted. You then receive a confirmation with your order details and prices. Your order number (for example #100) is needed for any request about your order.</p>
 
 <h2>2. Prices and payment</h2>
 <p>Prices are shown in euros (€), taxes included. Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by SumUp; LOCO Clothings never sees or stores your card details.</p>

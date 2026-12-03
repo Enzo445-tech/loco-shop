@@ -14,10 +14,12 @@ const TOKEN_HOURS = 3;
 
 export class ReturnError extends Error {}
 
+// « 101 », « #101 », « # 101 » → « #101 » (anciens numéros LOCO-1001 encore acceptés)
 const cleanNumber = (v) => {
   const s = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
-  if (/^\d+$/.test(s)) return `LOCO-${s}`;
-  return s.replace(/^#/, '').replace(/^LOCO(\d)/, 'LOCO-$1');
+  const m = s.match(/^(?:NO\.?|N°)?#?(\d{1,9})$/);
+  if (m) return `#${m[1]}`;
+  return s.replace(/^LOCO(\d)/, 'LOCO-$1');
 };
 
 // Articles encore retournables : quantité commandée – remboursée – déjà demandée (hors demandes refusées)

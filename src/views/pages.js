@@ -401,7 +401,7 @@ export const returnsView = ({ reasons, maxPhotos }) => html`
     </details>
 
     <form class="form ret-find" data-ret-find novalidate>
-      <label class="field"><span class="label">Order number</span><input name="number" required maxlength="30" placeholder="LOCO-1001" autocomplete="off"></label>
+      <label class="field"><span class="label">Order number</span><input name="number" required maxlength="30" placeholder="#100" inputmode="text" autocomplete="off"></label>
       <label class="field"><span class="label">Email used for the order</span><input name="email" type="email" required maxlength="200" autocomplete="email"></label>
       <p class="notice err" role="alert" data-ret-error hidden></p>
       <button class="btn btn-light" type="submit">Find my order</button>

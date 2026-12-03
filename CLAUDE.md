@@ -78,6 +78,8 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Menu Offres** (remplace « Codes promo ») : offres automatiques (produit cadeau précis ajouté à 0 €, remise auto %/€, livraison offerte) avec condition nb d'articles / montant / catégorie, période ; onglet Codes promo. Code et remise auto ne se cumulent pas (le meilleur gagne) ; cadeau et livraison offerte se cumulent. Lignes cadeau : `order_items.is_gift = 1`.
    - **Transporteurs** (Livraison et stock) : nom, description, délai, zones, tranches de poids → prix, livraison offerte dès…, actif ; le **client choisit** au paiement (`orders.shipping_method`). Poids de l'emballage (`packaging_weight_g`) ajouté pour choisir la tranche. Sans transporteur, l'ancien prix par zone s'applique (« Standard shipping »). En ligne, aucun transporteur saisi pour l'instant.
 
+10. **Numéros de commande `#100, #101, #102…`** (`orderNumber()` dans `src/orders.js` : `#` + 99 + id ; la commande d'id 1 = #100). Les 8 commandes de test ont été renumérotées #100…#107. Formulaire de retour : le client peut taper « 101 », « #101 » ou « n°101 » (anciens LOCO-1001 encore acceptés). La référence envoyée à SumUp reste `LOCO-<id>-…` (sans #). Les numéros de retour restent `RET-…`.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
@@ -100,7 +102,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 1. Clé SumUp **live** (saisie par elle en Secret dans Cloudflare)
 2. Vider `sumup_merchant_code` de test
 3. `payment_test_mode` à 0
-4. Supprimer les commandes de test LOCO-1001… et remettre la numérotation à zéro
+4. Supprimer les commandes de test (#100…) et remettre la numérotation à zéro : `DELETE FROM sqlite_sequence WHERE name = 'orders'` après suppression, pour que la première vraie commande soit **#100**
 5. Bascule DNS de lococlothings.com vers le worker
 6. Fusionner `etape-1-site-public` dans `main`
 
