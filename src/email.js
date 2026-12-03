@@ -29,6 +29,7 @@ export const VARS = {
   reject_note: 'Ton message (refus)',
   shop_name: 'Nom de la boutique',
   shop_url: 'Adresse du site',
+  contact_url: 'Lien du formulaire de contact',
   customer_email: 'E-mail du client',
   payment: 'Moyen de paiement',
   message_name: 'Nom (message)',
@@ -83,26 +84,26 @@ export const TEMPLATES = {
   order_delivered: {
     group: 'client', label: 'Commande livrée', icon: 'home',
     when: 'Quand tu marques la commande « Livrée ».',
-    vars: ['first_name', 'order_number', 'shop_name', 'shop_url'],
+    vars: ['first_name', 'order_number', 'shop_name', 'shop_url', 'contact_url'],
     button: 'order',
     d: {
       subject: 'Your order {{order_number}} has been delivered',
       heading: 'Enjoy your order!',
       body: P('Hi {{first_name}},', 'Your order <strong>{{order_number}}</strong> has been delivered. We hope you love it.',
-        'Tag us on Instagram when you wear it, we would love to see it.', 'If anything is wrong, simply reply to this email.'),
+        'Tag us on Instagram when you wear it, we would love to see it.', 'If anything is wrong, please <a href="{{contact_url}}">contact us through our contact form</a>.'),
       button_label: 'View my order',
     },
   },
   order_cancelled: {
     group: 'client', label: 'Commande annulée', icon: 'x',
     when: 'Quand tu annules une commande.',
-    vars: ['first_name', 'order_number', 'order_total', 'items', 'shop_name'],
+    vars: ['first_name', 'order_number', 'order_total', 'items', 'shop_name', 'contact_url'],
     button: 'order',
     d: {
       subject: 'Your order {{order_number}} has been cancelled',
       heading: 'Your order has been cancelled',
       body: P('Hi {{first_name}},', 'Your order <strong>{{order_number}}</strong> has been cancelled.', '{{items}}',
-        'If you have any question, simply reply to this email.'),
+        'If you have any question, please <a href="{{contact_url}}">contact us through our contact form</a>.'),
       button_label: 'View my order',
     },
   },
@@ -149,14 +150,14 @@ export const TEMPLATES = {
   return_rejected: {
     group: 'client', label: 'Retour refusé', icon: 'x',
     when: 'Quand tu refuses une demande de retour (avec le motif choisi et ton message).',
-    vars: ['first_name', 'order_number', 'return_number', 'reject_reason', 'reject_note', 'shop_name'],
+    vars: ['first_name', 'order_number', 'return_number', 'reject_reason', 'reject_note', 'shop_name', 'contact_url'],
     button: 'return_conditions',
     d: {
       subject: 'About your return request {{return_number}}',
       heading: 'About your return request',
       body: P('Hi {{first_name}},', 'Unfortunately we cannot accept your return request <strong>{{return_number}}</strong> for order {{order_number}}.',
         '{{reject_reason}}', '{{reject_note}}',
-        'You can read our return conditions with the button below. If you would like more details, simply reply to this email.'),
+        'You can read our return conditions with the button below. If you would like more details, please <a href="{{contact_url}}">contact us through our contact form</a>.'),
       button_label: 'Read our return conditions',
     },
   },
@@ -230,7 +231,7 @@ export const EMAIL_DEFAULTS = {
   reply_to: '',
   admin_email: '',
   return_address: '',
-  footer: 'Questions? Simply reply to this email.',
+  footer: 'Please do not reply to this email: replies are not read.',
 };
 
 const parse = (v) => { try { const o = JSON.parse(v || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
@@ -274,6 +275,9 @@ function fill(text, vars, { html }) {
 export function renderEmail({ settings, tpl, vars, buttonUrl, test }) {
   const es = emailSettings(settings);
   const base = siteUrl(settings);
+  vars = { ...vars, contact_url: `${base}/contact` };
+  // E-mails clients : on ne répond pas à l'e-mail, tout passe par le formulaire de contact (un seul endroit)
+  const help = tpl.group === 'admin' ? '' : `Need help? <a href="${esc(base)}/contact" style="color:#888">Contact us through our contact form</a>.<br>`;
   const shop = settings.site_title || 'LOCO Clothings';
   const logo = mediaUrl(base, settings.logo_key);
   const subject = fill(tpl.subject, vars, { html: false }).replace(/\s+/g, ' ').trim();
@@ -303,12 +307,12 @@ ${test ? '<div style="max-width:560px;margin:0 auto 10px;padding:8px 12px;backgr
     ${btn}
   </td></tr>
   <tr><td style="padding:18px 28px 26px;border-top:1px solid #eee;font-size:12px;line-height:1.6;color:#888">
-    ${es.footer ? `${esc(es.footer).replace(/\n/g, '<br>')}<br>` : ''}<a href="${esc(base)}" style="color:#888">${esc(shop)}</a>
+    ${es.footer ? `${esc(es.footer).replace(/\n/g, '<br>')}<br>` : ''}${help}<a href="${esc(base)}" style="color:#888">${esc(shop)}</a>
   </td></tr>
 </table></td></tr></table></body></html>`;
   // Version texte (lue par certains logiciels et filtres anti-spam)
   const text = [fill(tpl.heading, vars, { html: false }), fill(String(tpl.body || '').replace(/<\/p>|<br>/g, '\n').replace(/<[^>]+>/g, ''), { ...vars, items: '' }, { html: false }).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' '),
-    vars.items_text || '', label && buttonUrl ? `${fill(tpl.button_label, vars, { html: false })} : ${buttonUrl}` : '', es.footer, base].filter(Boolean).join('\n\n');
+    vars.items_text || '', label && buttonUrl ? `${fill(tpl.button_label, vars, { html: false })} : ${buttonUrl}` : '', es.footer, help ? `Need help? Contact us: ${base}/contact` : '', base].filter(Boolean).join('\n\n');
   return { subject: (test ? '[TEST] ' : '') + subject, html, text };
 }
 

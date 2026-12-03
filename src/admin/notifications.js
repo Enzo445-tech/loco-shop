@@ -66,7 +66,7 @@ const settingsView = ({ es, configured }) => html`
       </div>
       <p class="hint">L'adresse d'expédition doit être validée dans Brevo (Expéditeurs). Idéalement une adresse en @lococlothings.com, pour que les e-mails n'arrivent pas dans les spams.</p>
       <label class="fld"><span>Adresse de réponse (facultatif)</span><input type="email" name="reply_to" value="${es.reply_to}" maxlength="200" placeholder="si vide : l'adresse d'expédition"></label>
-      <p class="hint">Quand un client clique sur « Répondre », son e-mail arrive à cette adresse.</p>
+      <p class="hint">Les e-mails demandent aux clients de ne pas répondre et renvoient vers le formulaire de contact du site. Si un client répond quand même, sa réponse arrive à cette adresse.</p>
     </section>
     <section class="card">
       <h2>Tes alertes</h2>
