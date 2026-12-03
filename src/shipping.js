@@ -43,7 +43,9 @@ export const regionOf = (code) => LIST[code]?.[1] || null;
 // {
 //   packaging_g: 0,                         poids de l'emballage, ajouté au poids des articles
 //   zones: [{ id, name, countries: ['FR','MC'], free_over_cents: null,
-//             rates: [{ id, name, days, min_g, max_g, price_cents }] }],
+//             rates: [{ id, name, days, min_g, max_g, price_cents, carrier, carrier_label, pickup }] }],
+//   from_postal, from_city                  départ des colis (pour les devis Boxtal)
+//   box: { l, w, h }                        taille de l'emballage en cm (pour les devis Boxtal)
 //   service: ''                             service d'expédition connecté (aucun pour l'instant)
 // }
 // Un tarif sans poids (min_g et max_g vides) vaut pour tous les colis.
@@ -82,10 +84,21 @@ export function cleanProfile(p) {
         min_g: min || null,
         max_g: max,
         price_cents: int(r?.price_cents),
+        carrier: /^[A-Z0-9]{2,8}-[A-Za-z0-9]{1,60}$/.test(r?.carrier || '') ? r.carrier : '', // code d'offre Boxtal, ex. MONR-CpourToi
+        carrier_label: str(r?.carrier_label, 80),
+        pickup: r?.pickup === true,
       };
     }).filter((r) => r.price_cents !== null),
   }));
-  return { packaging_g: Math.min(5000, int(p?.packaging_g) || 0), zones, service: SHIPPING_SERVICES.some((x) => x.id === p?.service) ? p.service : '' };
+  const cm = (v, d) => Math.min(150, Math.max(1, int(v) || d));
+  return {
+    packaging_g: Math.min(5000, int(p?.packaging_g) || 0),
+    box: { l: cm(p?.box?.l, 25), w: cm(p?.box?.w, 18), h: cm(p?.box?.h, 3) },
+    from_postal: str(p?.from_postal, 10).replace(/[^0-9A-Za-z -]/g, ''),
+    from_city: str(p?.from_city, 60),
+    zones,
+    service: SHIPPING_SERVICES.some((x) => x.id === p?.service) ? p.service : '',
+  };
 }
 
 // Anciens réglages (prix par zone, pays cochés, transporteurs) → profil, tant qu'il n'a pas été enregistré
@@ -142,7 +155,7 @@ export function methodsFor(settings, country, weightG, subtotalCents, freeShippi
     const id = optionId(r.name);
     if (seen.has(id)) return null;
     seen.add(id);
-    return { id, name: r.name, description: '', days: r.days, price_cents: free ? 0 : r.price_cents };
+    return { id, name: r.name, description: '', days: r.days, price_cents: free ? 0 : r.price_cents, carrier: r.carrier, pickup: r.pickup };
   }).filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
 }
 

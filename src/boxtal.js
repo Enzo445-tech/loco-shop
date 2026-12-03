@@ -99,3 +99,79 @@ export const boxtalReasonFr = (r) => ({
   refused: 'Boxtal refuse les clés : vérifie qu\'elles viennent bien d\'une application « API v3 » et qu\'elles sont recopiées sans espace.',
   unreachable: 'Boxtal ne répond pas pour le moment. Réessaie dans quelques minutes.',
 }[r] || 'Boxtal a renvoyé une erreur.');
+
+// ---------- Tarifs (cotation) ----------
+// L'API v3 n'a pas encore de devis : on passe par l'API v1 (XML), qui accepte les mêmes clés en Basic.
+// GET https://www.envoimoinscher.com/api/v1/cotation?colis_1.poids=0.25&colis_1.longueur=…&expediteur.code_postal=…
+const V1 = (env) => (env.BOXTAL_V1_BASE || 'https://www.envoimoinscher.com/api/v1').replace(/\/+$/, '');
+
+// Destination type de chaque pays (pour la grille de prix d'une zone)
+export const REF_CITIES = {
+  FR: ['75001', 'Paris'], BE: ['1000', 'Bruxelles'], LU: ['1111', 'Luxembourg'], DE: ['10115', 'Berlin'], NL: ['1011', 'Amsterdam'],
+  ES: ['28001', 'Madrid'], IT: ['00118', 'Roma'], PT: ['1100-148', 'Lisboa'], AT: ['1010', 'Wien'], IE: ['D01', 'Dublin'],
+  GB: ['SW1A 1AA', 'London'], CH: ['1201', 'Genève'], US: ['10001', 'New York'], CA: ['H2X 1Y4', 'Montréal'],
+};
+export const GRID_WEIGHTS = [250, 500, 1000, 2000, 5000];
+
+const xmlText = (s) => s.replace(/&amp;apos;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+const pick = (s, re) => { const m = s.match(re); return m ? xmlText(m[1]) : ''; };
+const workDays = (a, b) => {
+  if (!a || !b) return null;
+  let d = new Date(`${a}T12:00:00Z`); const end = new Date(`${b}T12:00:00Z`); let n = 0;
+  while (d < end && n < 60) { d = new Date(d.getTime() + 864e5); if (d.getUTCDay() % 6) n += 1; }
+  return n || 1;
+};
+
+export function parseQuote(xml) {
+  if (/^\s*(<\?xml[^>]*>)?\s*<error>/.test(xml)) throw new BoxtalError('error', 0, pick(xml, /<code>(.*?)<\/code>/).slice(0, 80));
+  return (xml.match(/<offer>[\s\S]*?(?=<offer>|<\/shipment>)/g) || []).map((o) => {
+    o = o.replace(/<options>[\s\S]*?<\/options>|<mandatory_informations>[\s\S]*?<\/mandatory_informations>|<characteristics>[\s\S]*?<\/characteristics>/g, '');
+    const op = pick(o, /<operator><code>(.*?)<\/code>/); const sv = pick(o, /<service><code>(.*?)<\/code>/);
+    if (!op || !sv) return null;
+    return {
+      code: `${op}-${sv}`,
+      operator: pick(o, /<operator><code>.*?<\/code><label>(.*?)<\/label>/),
+      service: pick(o, /<service><code>.*?<\/code><label>(.*?)<\/label>/),
+      ht: Math.round(parseFloat(pick(o, /<tax-exclusive>(.*?)</)) * 100) || null,
+      ttc: Math.round(parseFloat(pick(o, /<tax-inclusive>(.*?)</)) * 100) || null,
+      dropoff: pick(o, /<collection><type><code>(.*?)</),
+      pickup: pick(o, /<delivery><type><code>(.*?)</) === 'PICKUP_POINT',
+      days: workDays(pick(o, /<collection>[\s\S]*?<date>(.*?)<\/date>/), pick(o, /<delivery>[\s\S]*?<date>(.*?)<\/date>/)),
+    };
+  }).filter((x) => x && x.ttc && !/retour/i.test(x.service));
+}
+
+const quoteCache = new Map(); // devis gardés 6 h tant que le worker reste en mémoire
+
+async function quote(env, { fromPc, fromCity, to, weightG, box }) {
+  const [toPc, toCity] = REF_CITIES[to];
+  const q = new URLSearchParams({
+    'colis_1.poids': String(Math.max(0.01, weightG / 1000)), 'colis_1.longueur': String(box.l), 'colis_1.largeur': String(box.w), 'colis_1.hauteur': String(box.h),
+    code_contenu: '30100', 'expediteur.pays': 'FR', 'expediteur.code_postal': fromPc, 'expediteur.ville': fromCity, 'expediteur.type': 'entreprise',
+    'destinataire.pays': to, 'destinataire.code_postal': toPc, 'destinataire.ville': toCity, 'destinataire.type': 'particulier',
+  });
+  const url = `${V1(env)}/cotation?${q}`;
+  const hit = quoteCache.get(url);
+  if (hit && hit.until > Date.now()) return hit.offers;
+  if (!boxtalConfigured(env)) throw new BoxtalError('not_configured');
+  let res;
+  try {
+    res = await fetch(url, { headers: { Authorization: `Basic ${btoa(`${env.BOXTAL_ACCESS_KEY}:${env.BOXTAL_SECRET_KEY}`)}`, Accept: 'application/xml' }, signal: AbortSignal.timeout(15000) });
+  } catch { throw new BoxtalError('unreachable'); }
+  if (res.status === 401 || res.status === 403) throw new BoxtalError('refused', res.status);
+  const offers = parseQuote(await res.text());
+  if (!res.ok && !offers.length) throw new BoxtalError('error', res.status);
+  quoteCache.set(url, { offers, until: Date.now() + 6 * 3600e3 });
+  return offers;
+}
+
+// Grille : prix de chaque offre Boxtal pour 250 g, 500 g, 1 kg, 2 kg, 5 kg vers la ville type du pays
+export async function quoteGrid(env, { fromPc, fromCity, to, box }) {
+  const all = await Promise.all(GRID_WEIGHTS.map((weightG) => quote(env, { fromPc, fromCity, to, weightG, box }).catch((e) => (weightG === GRID_WEIGHTS[0] ? Promise.reject(e) : []))));
+  const map = new Map();
+  all.forEach((offers, i) => offers.forEach((o) => {
+    if (!map.has(o.code)) map.set(o.code, { code: o.code, operator: o.operator, service: o.service, pickup: o.pickup, dropoff: o.dropoff, days: o.days, prices: GRID_WEIGHTS.map(() => null) });
+    map.get(o.code).prices[i] = { ht: o.ht, ttc: o.ttc };
+  }));
+  return [...map.values()].sort((a, b) => (a.prices[0]?.ttc ?? 1e9) - (b.prices[0]?.ttc ?? 1e9));
+}

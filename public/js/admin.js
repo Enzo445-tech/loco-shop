@@ -339,7 +339,7 @@ if (menusForm) {
   render();
 }
 
-// ---------- Livraison : zones + tableau de tarifs (nom, délai, poids de… à…, prix) ----------
+// ---------- Livraison : zones → modes de livraison (transporteur Boxtal ou tarif perso) → prix client par poids ----------
 (() => {
   const root = document.querySelector('[data-ship]');
   if (!root) return;
@@ -349,8 +349,9 @@ if (menusForm) {
   const names = Object.fromEntries(regions.flatMap((r) => r.list));
   const regionOf = Object.fromEntries(regions.flatMap((r) => r.list.map(([code]) => [code, r.id])));
   const noWeight = parseInt(root.dataset.noweight, 10) || 0;
+  const boxtal = root.dataset.boxtal === '1';
+  const REF = ['FR', 'BE', 'LU', 'DE', 'NL', 'ES', 'IT', 'PT', 'AT', 'IE', 'GB', 'CH', 'US', 'CA']; // pays avec grille Boxtal
   const profile = JSON.parse(out.value || '{}');
-  profile.zones = profile.zones || [];
   let dirty = false;
   const ic = (n) => window.iconEl(n);
   const el = (tag, attrs = {}, ...kids) => {
@@ -359,73 +360,177 @@ if (menusForm) {
       if (v === false || v == null) continue;
       if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else n.setAttribute(k, v === true ? '' : v);
     }
-    kids.flat(Infinity).forEach((x) => { if (x != null && x !== false) n.append(x); });
+    kids.flat(Infinity).forEach((x) => { if (x != null && x !== false && x !== '') n.append(x); });
     return n;
   };
   const euros = (c) => (c == null || c === '' ? '' : (c / 100).toFixed(2).replace('.', ','));
+  const eur = (c) => `${euros(c)} €`;
   const cents = (v) => { const s = String(v).replace(/\s|€/g, '').replace(',', '.'); if (!s) return null; const n = Math.round(parseFloat(s) * 100); return Number.isFinite(n) && n >= 0 ? n : NaN; };
   const grams = (v) => { const n = parseInt(String(v).replace(/\s/g, ''), 10); return Number.isFinite(n) && n >= 0 ? n : null; };
+  const kg = (g) => (g >= 1000 ? `${(g / 1000).toString().replace('.', ',')} kg` : `${g} g`);
   const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const flag = (code) => el('img', { class: 'flag', src: `/media/flags/${code.toLowerCase()}.svg`, alt: '', width: 20, height: 15, loading: 'lazy' });
-  const sync = () => { out.value = JSON.stringify(profile); };
+
+  // Modèle d'écran : chaque zone a des « modes » (un nom vu par le client + ses tranches de poids)
+  const zones = (profile.zones || []).map((z) => {
+    const modes = [];
+    for (const r of z.rates || []) {
+      let m = modes.find((x) => x.name.trim().toLowerCase() === (r.name || '').trim().toLowerCase());
+      if (!m) modes.push(m = { key: uid('m'), name: r.name, days: r.days, carrier: r.carrier || '', carrier_label: r.carrier_label || '', pickup: !!r.pickup, rows: [] });
+      m.rows.push({ id: r.id, min_g: r.min_g, max_g: r.max_g, price_cents: r.price_cents });
+    }
+    return { id: z.id, name: z.name, countries: z.countries, free_over_cents: z.free_over_cents, modes };
+  });
+  const sync = () => {
+    out.value = JSON.stringify({ ...profile, zones: zones.map((z) => ({
+      id: z.id, name: z.name, countries: z.countries, free_over_cents: z.free_over_cents,
+      rates: z.modes.flatMap((m) => m.rows.map((r) => ({ id: r.id, name: m.name, days: m.days, carrier: m.carrier, carrier_label: m.carrier_label, pickup: m.pickup, min_g: r.min_g, max_g: r.max_g, price_cents: r.price_cents }))),
+    })) });
+  };
   const changed = () => { dirty = true; sync(); test(); const d = form.querySelector('[data-ship-dirty]'); if (d) d.textContent = 'Modifications non enregistrées'; };
-  const usesWeight = () => profile.zones.some((z) => z.rates.some((r) => r.min_g || r.max_g != null));
 
-  // Plus lourd que toutes les lignes avec poids max : personne ne peut commander
-  const gap = (z) => (z.rates.length && z.rates.every((r) => r.max_g != null) ? Math.max(...z.rates.map((r) => r.max_g)) : null);
+  // Champs de la carte « Ton colis »
+  form.querySelectorAll('[data-ship-f]').forEach((inp) => inp.addEventListener('input', () => {
+    const k = inp.dataset.shipF;
+    const v = k === 'packaging_g' || k.startsWith('box.') ? grams(inp.value) || 0 : inp.value.trim();
+    if (k.startsWith('box.')) { profile.box = profile.box || {}; profile.box[k.slice(4)] = v; } else profile[k] = v;
+    grids.clear(); clearTimeout(inp._t); inp._t = setTimeout(render, 600);
+    changed();
+  }));
 
+  // ---------- Grilles Boxtal (ce que coûte l'envoi), une par pays type, gardées en mémoire ----------
+  const grids = new Map();
+  const refOf = (z) => (z.countries.includes('FR') ? 'FR' : z.countries.find((c) => REF.includes(c)) || null);
+  function grid(to) {
+    if (!grids.has(to)) {
+      const b = profile.box || {};
+      const q = new URLSearchParams({ to, pc: profile.from_postal || '', city: profile.from_city || '', l: b.l || 25, w: b.w || 18, h: b.h || 3 });
+      grids.set(to, fetch(`/admin/shop/shipping/grid?${q}`, { headers: { Accept: 'application/json' } }).then((r) => r.json()).catch(() => ({ ok: false, message: 'Boxtal ne répond pas. Recharge la page.' })));
+    }
+    return grids.get(to);
+  }
+
+  // Encadré à droite d'un mode : prix Boxtal par poids
+  function costBox(z, m) {
+    const box = el('aside', { class: 'cost' });
+    if (!m.carrier) { box.append(el('p', { class: 'cost-h' }, 'Tarif personnalisé'), el('p', { class: 'muted' }, 'Pas de grille : c\'est toi qui fixes tout.')); return box; }
+    const to = refOf(z);
+    box.append(el('p', { class: 'cost-h' }, 'Ce que ça te coûte'), el('p', { class: 'muted cost-sub' }, m.carrier_label || m.carrier));
+    if (!to) { box.append(el('p', { class: 'muted' }, 'Pas de grille pour les pays de cette zone.')); return box; }
+    const body = el('div', { class: 'muted' }, 'Chargement…');
+    box.append(body);
+    grid(to).then((g) => {
+      if (!g.ok) { body.replaceWith(el('p', { class: 'cost-err' }, g.message)); return; }
+      const o = g.offers.find((x) => x.code === m.carrier);
+      if (!o) { body.replaceWith(el('p', { class: 'cost-err' }, `Boxtal ne propose pas cette offre vers ${g.dest}.`)); return; }
+      body.replaceWith(el('table', { class: 'cost-tbl' }, el('tbody', {}, g.weights.map((w, i) => el('tr', {},
+        el('td', {}, `jusqu'à ${kg(w)}`),
+        el('td', { class: 'r' }, o.prices[i] ? el('b', {}, eur(o.prices[i].ttc)) : '—'))))),
+      el('p', { class: 'muted cost-foot' }, `Vers ${g.dest}, TTC.${o.days ? ` Environ ${o.days} jours.` : ''}`));
+    });
+    return box;
+  }
+
+  // ---------- Affichage ----------
   function render() {
+    const usesWeight = zones.some((z) => z.modes.some((m) => m.rows.some((r) => r.min_g || r.max_g != null)));
     root.replaceChildren(
-      noWeight && usesWeight() ? el('div', { class: 'note warn' }, ic('alert'), el('span', {}, `${noWeight} produit${noWeight > 1 ? 's' : ''} en ligne n'${noWeight > 1 ? 'ont' : 'a'} pas de poids. Tes tarifs dépendent du poids : pense à le remplir dans la fiche produit, sinon seul l'emballage est compté.`)) : '',
-      ...profile.zones.map(zoneCard),
+      noWeight && usesWeight ? el('p', { class: 'note warn' }, ic('alert'), el('span', {}, `${noWeight} produit${noWeight > 1 ? 's' : ''} en ligne sans poids : remplis-le dans la fiche produit, sinon seul l'emballage est compté.`)) : '',
+      ...zones.map(zoneCard),
       el('button', { type: 'button', class: 'btn ship-addzone', onclick: () => editCountries(null) }, ic('plus'), 'Ajouter une zone'),
     );
     sync();
   }
 
   function zoneCard(z, i) {
-    const shown = z.countries.slice(0, 12);
-    const max = gap(z);
-    const row = (r, j) => el('tr', {},
-      el('td', { 'data-l': 'Nom vu par le client' }, el('input', { value: r.name, maxlength: 60, placeholder: 'Standard shipping', 'aria-label': 'Nom du tarif', oninput: (e) => { r.name = e.target.value; changed(); } })),
-      el('td', { 'data-l': 'Délai affiché' }, el('input', { value: r.days, maxlength: 60, placeholder: '2–4 business days', 'aria-label': 'Délai affiché', oninput: (e) => { r.days = e.target.value; changed(); } })),
-      el('td', { 'data-l': 'Poids du colis' }, el('div', { class: 'ship-w' },
+    const shown = z.countries.slice(0, 10);
+    return el('section', { class: 'card ship-zone' },
+      el('header', { class: 'ship-zh' },
+        el('input', { class: 'ship-zname', value: z.name, maxlength: 60, 'aria-label': 'Nom de la zone', oninput: (e) => { z.name = e.target.value; changed(); } }),
+        el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(`Supprimer la zone « ${z.name} » ? Ses pays ne seront plus livrés.`)) { zones.splice(i, 1); changed(); render(); } } }, ic('trash'), 'Supprimer')),
+      el('button', { type: 'button', class: 'ship-countries', onclick: () => editCountries(z) },
+        z.countries.length ? [shown.map((c) => el('span', { class: 'chip' }, flag(c), names[c])), z.countries.length > shown.length ? el('span', { class: 'chip more' }, `+ ${z.countries.length - shown.length}`) : ''] : el('span', { class: 'muted' }, 'Aucun pays'),
+        el('span', { class: 'link' }, ic('edit'), 'Pays')),
+      z.modes.length ? z.modes.map((m, j) => modeBlock(z, m, j)) : el('p', { class: 'ship-none' }, 'Aucun mode de livraison : les clients de cette zone ne peuvent pas commander.'),
+      el('div', { class: 'ship-zf' },
+        el('button', { type: 'button', class: 'btn small', onclick: () => pickCarriers(z) }, ic('plus'), 'Ajouter un transporteur'),
+        el('label', { class: 'ship-free' }, el('span', {}, 'Livraison offerte dès'),
+          el('span', { class: 'prefix' }, el('em', {}, '€'), el('input', { value: euros(z.free_over_cents), inputmode: 'decimal', placeholder: 'jamais', 'aria-label': 'Livraison offerte dès', oninput: (e) => { z.free_over_cents = cents(e.target.value); changed(); } })))));
+  }
+
+  function modeBlock(z, m, j) {
+    const max = m.rows.length && m.rows.every((r) => r.max_g != null) ? Math.max(...m.rows.map((r) => r.max_g)) : null;
+    const rows = m.rows.map((r, k) => el('tr', {},
+      el('td', {}, el('div', { class: 'ship-w' },
         el('input', { value: r.min_g ?? '', inputmode: 'numeric', placeholder: '0', 'aria-label': 'Poids à partir de (g)', oninput: (e) => { r.min_g = grams(e.target.value) || null; changed(); } }),
         el('span', { class: 'muted' }, 'à'),
         el('input', { value: r.max_g ?? '', inputmode: 'numeric', placeholder: '∞', 'aria-label': 'Poids jusqu\'à (g)', oninput: (e) => { r.max_g = grams(e.target.value); changed(); } }),
         el('span', { class: 'muted' }, 'g'))),
-      el('td', { 'data-l': 'Prix' }, el('span', { class: 'prefix' }, el('em', {}, '€'), el('input', { value: euros(r.price_cents), inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Prix', oninput: (e) => { r.price_cents = cents(e.target.value); changed(); } }))),
-      el('td', { class: 'r' }, el('button', { type: 'button', class: 'iconbtn del', title: 'Supprimer cette ligne', 'aria-label': 'Supprimer cette ligne', onclick: () => { z.rates.splice(j, 1); changed(); render(); } }, ic('trash'))));
-    return el('section', { class: 'card ship-zone' },
-      el('header', { class: 'ship-zh' },
-        el('input', { class: 'ship-zname', value: z.name, maxlength: 60, 'aria-label': 'Nom de la zone', oninput: (e) => { z.name = e.target.value; changed(); } }),
-        el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(`Supprimer la zone « ${z.name} » et ses tarifs ? Ses pays ne seront plus livrés.`)) { profile.zones.splice(i, 1); changed(); render(); } } }, ic('trash'), 'Supprimer la zone')),
-      el('button', { type: 'button', class: 'ship-countries', title: 'Modifier les pays', onclick: () => editCountries(z) },
-        z.countries.length ? [shown.map((c) => el('span', { class: 'chip' }, flag(c), names[c])), z.countries.length > shown.length ? el('span', { class: 'chip more' }, `+ ${z.countries.length - shown.length}`) : '']
-          : el('span', { class: 'muted' }, 'Aucun pays'),
-        el('span', { class: 'link' }, ic('edit'), 'Modifier les pays')),
-      el('div', { class: 'ship-rates' },
-        z.rates.length ? el('table', { class: 'tbl ship-tbl' },
-          el('thead', {}, el('tr', {}, el('th', {}, 'Nom vu par le client'), el('th', {}, 'Délai affiché'), el('th', {}, 'Poids du colis'), el('th', {}, 'Prix'), el('th', {}))),
-          el('tbody', {}, z.rates.map(row)))
-          : el('p', { class: 'empty' }, 'Aucun tarif : les clients de cette zone ne peuvent pas commander.'),
-        el('button', { type: 'button', class: 'link', onclick: () => {
-          const last = z.rates[z.rates.length - 1];
-          z.rates.push(last ? { id: uid('r'), name: last.name, days: last.days, min_g: last.max_g != null ? last.max_g + 1 : null, max_g: null, price_cents: null } : { id: uid('r'), name: 'Standard shipping', days: '', min_g: null, max_g: null, price_cents: null });
-          changed(); render();
-          root.querySelectorAll('.ship-zone')[i]?.querySelector('tbody tr:last-child td:nth-child(3) input:last-of-type')?.focus();
-        } }, ic('plus'), 'Ajouter une ligne'),
-        max != null ? el('p', { class: 'hint warn-t' }, ic('alert'), `Au-delà de ${max} g, aucune ligne ne convient : un client avec un colis plus lourd ne pourra pas commander. Laisse le dernier poids « jusqu'à » vide pour tout accepter.`) : ''),
-      el('footer', { class: 'ship-zf' },
-        el('label', {}, el('span', {}, 'Livraison offerte dès'),
-          el('span', { class: 'prefix' }, el('em', {}, '€'), el('input', { value: euros(z.free_over_cents), inputmode: 'decimal', placeholder: 'jamais', 'aria-label': 'Livraison offerte dès', oninput: (e) => { z.free_over_cents = cents(e.target.value); changed(); } }))),
-        el('small', { class: 'hint' }, 'Montant du panier après réduction. Vide = jamais.')));
+      el('td', {}, el('span', { class: 'prefix' }, el('em', {}, '€'), el('input', { value: euros(r.price_cents), inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Prix payé par le client', oninput: (e) => { r.price_cents = cents(e.target.value); changed(); } }))),
+      el('td', { class: 'r' }, m.rows.length > 1 ? el('button', { type: 'button', class: 'iconbtn', title: 'Supprimer cette tranche', 'aria-label': 'Supprimer cette tranche', onclick: () => { m.rows.splice(k, 1); changed(); render(); } }, ic('x')) : '')));
+    return el('div', { class: 'mode' },
+      el('div', { class: 'mode-main' },
+        el('div', { class: 'mode-h' },
+          el('span', { class: `badge ${m.pickup ? 'b-blue' : 'b-grey'}` }, m.carrier ? (m.pickup ? 'Point relais' : 'Domicile') : 'Perso'),
+          el('input', { class: 'mode-name', value: m.name, maxlength: 60, placeholder: 'Nom vu par le client', 'aria-label': 'Nom vu par le client (anglais)', oninput: (e) => { m.name = e.target.value; changed(); } }),
+          el('button', { type: 'button', class: 'iconbtn del', title: 'Retirer ce mode de livraison', 'aria-label': 'Retirer ce mode de livraison', onclick: () => { if (confirm(`Retirer « ${m.name} » de la zone « ${z.name} » ?`)) { z.modes.splice(j, 1); changed(); render(); } } }, ic('trash'))),
+        el('label', { class: 'mode-days' }, el('span', { class: 'muted' }, 'Délai affiché'), el('input', { value: m.days, maxlength: 60, placeholder: '3–5 business days', 'aria-label': 'Délai affiché (anglais)', oninput: (e) => { m.days = e.target.value; changed(); } })),
+        el('table', { class: 'tbl mode-tbl' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Poids du colis'), el('th', {}, 'Prix client'), el('th', {}))),
+          el('tbody', {}, rows)),
+        el('button', { type: 'button', class: 'link', onclick: () => { const last = m.rows[m.rows.length - 1]; m.rows.push({ id: uid('r'), min_g: last?.max_g != null ? last.max_g + 1 : null, max_g: null, price_cents: null }); changed(); render(); } }, ic('plus'), 'Ajouter une tranche de poids'),
+        max != null ? el('p', { class: 'hint warn-t' }, ic('alert'), `Au-delà de ${kg(max)}, ce mode n'est plus proposé.`) : ''),
+      costBox(z, m));
   }
 
-  // Fenêtre « Pays de la zone » : cases rangées par région, pays déjà dans une autre zone grisés
+  // ---------- Fenêtre « Ajouter un transporteur » : offres Boxtal vers la zone, cases à cocher ----------
+  function pickCarriers(z) {
+    const to = refOf(z);
+    const list = el('div', { class: 'pick-list' }, el('p', { class: 'muted' }, boxtal ? 'Chargement des offres Boxtal…' : 'Boxtal n\'est pas relié : seul le tarif personnalisé est possible.'));
+    const chosen = new Set();
+    let offers = [];
+    const custom = el('label', { class: 'pick custom' }, el('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? chosen.add('custom') : chosen.delete('custom')) }),
+      el('span', {}, el('b', {}, 'Tarif personnalisé'), el('small', { class: 'muted' }, 'Sans Boxtal : remise en main propre, ton propre transporteur…')));
+    const dlg = el('dialog', { class: 'dlg pick-dlg' }, el('form', { method: 'dialog' },
+      el('header', {}, el('h2', {}, `Ajouter un transporteur — ${z.name}`), el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Fermer', onclick: () => dlg.close() }, ic('x'))),
+      el('p', { class: 'hint' }, to ? `Prix Boxtal TTC pour un colis de 250 g, vers ${to === 'FR' ? 'Paris' : names[to]}. Coche ceux que tu veux proposer.` : 'Coche ce que tu veux proposer.'),
+      list, custom,
+      el('footer', {}, el('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Annuler'), el('button', { type: 'submit', class: 'btn primary', value: 'ok' }, 'Ajouter'))));
+    const has = new Set(z.modes.map((m) => m.carrier).filter(Boolean));
+    if (boxtal && to) grid(to).then((g) => {
+      if (!g.ok) { list.replaceChildren(el('p', { class: 'note warn' }, ic('alert'), el('span', {}, g.message))); return; }
+      offers = g.offers;
+      const DROP = { DROPOFF_POINT: 'dépôt en point relais', POST_OFFICE: 'dépôt en bureau de poste', HOME: 'enlèvement chez toi' };
+      const item = (o) => el('label', { class: `pick${has.has(o.code) ? ' off' : ''}` },
+        el('input', { type: 'checkbox', disabled: has.has(o.code), onchange: (e) => (e.target.checked ? chosen.add(o.code) : chosen.delete(o.code)) }),
+        el('span', {}, el('b', {}, `${o.operator} — ${o.service}`), el('small', { class: 'muted' }, [DROP[o.dropoff], o.days ? `≈ ${o.days} jours` : '', has.has(o.code) ? 'déjà ajouté' : ''].filter(Boolean).join(' · '))),
+        el('b', { class: 'pick-p' }, o.prices[0] ? eur(o.prices[0].ttc) : '—'));
+      const pick = g.offers.filter((o) => o.pickup); const home = g.offers.filter((o) => !o.pickup);
+      list.replaceChildren(...[
+        pick.length ? el('h3', {}, 'Livraison en point relais') : '', ...pick.map(item),
+        home.length ? el('h3', {}, 'Livraison à domicile') : '', ...home.map(item)].filter(Boolean));
+    });
+    else if (boxtal) list.replaceChildren(el('p', { class: 'muted' }, 'Pas d\'offres Boxtal affichables pour les pays de cette zone.'));
+    dlg.querySelector('form').addEventListener('submit', () => {
+      for (const code of chosen) {
+        if (code === 'custom') { z.modes.push({ key: uid('m'), name: uniq(z, 'Standard shipping'), days: '', carrier: '', carrier_label: '', pickup: false, rows: [{ id: uid('r'), min_g: null, max_g: null, price_cents: null }] }); continue; }
+        const o = offers.find((x) => x.code === code);
+        if (!o) continue;
+        const base = o.pickup ? `${o.operator} pickup point` : `${o.operator} home delivery`;
+        z.modes.push({ key: uid('m'), name: uniq(z, base), days: o.days ? `${Math.max(1, o.days - 2)}–${o.days} business days` : '', carrier: o.code, carrier_label: `${o.operator} — ${o.service}`, pickup: o.pickup, rows: [{ id: uid('r'), min_g: null, max_g: null, price_cents: null }] });
+      }
+      if (chosen.size) { changed(); render(); }
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+  const uniq = (z, name) => { let n = name; let k = 2; while (z.modes.some((m) => m.name.toLowerCase() === n.toLowerCase())) n = `${name} ${k++}`; return n; };
+
+  // ---------- Fenêtre « Pays de la zone » ----------
   function editCountries(z) {
     const taken = {};
-    profile.zones.forEach((o) => { if (o !== z) o.countries.forEach((c) => { taken[c] = o.name; }); });
+    zones.forEach((o) => { if (o !== z) o.countries.forEach((c) => { taken[c] = o.name; }); });
     const sel = new Set(z ? z.countries : []);
     const nameIn = el('input', { value: z ? z.name : '', maxlength: 60, placeholder: 'ex. Europe', required: true });
     const search = el('input', { type: 'search', placeholder: 'Rechercher un pays', 'aria-label': 'Rechercher un pays' });
@@ -452,16 +557,16 @@ if (menusForm) {
       el('header', {}, el('h2', {}, z ? 'Pays de la zone' : 'Nouvelle zone'), el('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Fermer', onclick: () => dlg.close() }, ic('x'))),
       el('label', { class: 'fld' }, el('span', {}, 'Nom de la zone (pour toi seulement)'), nameIn),
       el('div', { class: 'ship-dlg-search' }, search, count),
-      Object.keys(taken).length ? el('p', { class: 'hint' }, 'Les pays grisés sont déjà dans une autre zone (passe la souris dessus pour voir laquelle). Un pays ne peut être que dans une seule zone.') : '',
+      Object.keys(taken).length ? el('p', { class: 'hint' }, 'Les pays grisés sont déjà dans une autre zone.') : '',
       el('div', { class: 'ship-dlg-list' }, groups),
       el('footer', {}, el('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Annuler'), el('button', { type: 'submit', class: 'btn primary', value: 'ok' }, z ? 'Valider' : 'Créer la zone'))));
     dlg.querySelector('form').addEventListener('submit', (e) => {
       if (!nameIn.value.trim()) { e.preventDefault(); nameIn.focus(); return; }
       if (!sel.size) { e.preventDefault(); alert('Coche au moins un pays.'); return; }
-      const order = regions.flatMap((r) => r.list.map(([c]) => c));
-      const list = order.filter((c) => sel.has(c));
-      if (z) { z.countries = list; z.name = nameIn.value.trim(); } else profile.zones.push({ id: uid('z'), name: nameIn.value.trim(), countries: list, free_over_cents: null, rates: [{ id: uid('r'), name: 'Standard shipping', days: '', min_g: null, max_g: null, price_cents: null }] });
+      const list = regions.flatMap((r) => r.list.map(([c]) => c)).filter((c) => sel.has(c));
+      if (z) { z.countries = list; z.name = nameIn.value.trim(); } else zones.push({ id: uid('z'), name: nameIn.value.trim(), countries: list, free_over_cents: null, modes: [] });
       changed(); render();
+      if (!z) pickCarriers(zones[zones.length - 1]);
     });
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg);
@@ -470,7 +575,7 @@ if (menusForm) {
     (z ? search : nameIn).focus();
   }
 
-  // « Tester comme un client » : même calcul que le serveur (src/shipping.js, methodsFor)
+  // ---------- « Tester comme un client » : même calcul que le serveur (methodsFor) ----------
   const tbox = form.querySelector('[data-ship-test]');
   const tCountry = el('select', { 'aria-label': 'Pays', onchange: () => test() });
   const tWeight = el('input', { inputmode: 'numeric', value: '300', 'aria-label': 'Poids des articles', oninput: () => test() });
@@ -482,37 +587,36 @@ if (menusForm) {
     el('label', { class: 'fld' }, el('span', {}, 'Panier'), el('span', { class: 'prefix' }, el('em', {}, '€'), tCart))), tOut);
   function test() {
     if (!tbox) return;
-    const all = profile.zones.flatMap((z) => z.countries);
     const keep = tCountry.value;
-    tCountry.replaceChildren(...all.map((c) => el('option', { value: c, selected: c === keep }, names[c])));
-    const z = profile.zones.find((x) => x.countries.includes(tCountry.value));
-    const pack = parseInt(form.querySelector('[data-ship-pack]').value, 10) || 0;
+    tCountry.replaceChildren(...zones.flatMap((z) => z.countries).map((c) => el('option', { value: c, selected: c === keep }, names[c])));
+    const z = zones.find((x) => x.countries.includes(tCountry.value));
+    const pack = profile.packaging_g || 0;
     const w = (parseInt(tWeight.value, 10) || 0) + pack;
     const cart = cents(tCart.value) || 0;
     if (!z) { tOut.replaceChildren(el('p', { class: 'muted' }, 'Ajoute une zone pour tester.')); return; }
     const free = z.free_over_cents && cart >= z.free_over_cents;
-    const seen = new Set();
-    const opts = z.rates.filter((r) => (!r.min_g || w >= r.min_g) && (r.max_g == null || w <= r.max_g) && r.price_cents != null && !Number.isNaN(r.price_cents))
-      .filter((r) => { const k = (r.name || 'Standard shipping').trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
-      .sort((a, b) => a.price_cents - b.price_cents);
-    const region = regionOf[tCountry.value];
+    const opts = z.modes.map((m) => ({ m, r: m.rows.find((r) => (!r.min_g || w >= r.min_g) && (r.max_g == null || w <= r.max_g) && r.price_cents != null && !Number.isNaN(r.price_cents)) }))
+      .filter((x) => x.r).sort((a, b) => a.r.price_cents - b.r.price_cents);
     tOut.replaceChildren(
       el('p', { class: 'muted' }, `Zone « ${z.name} » · colis de ${w} g${pack ? ` (dont ${pack} g d'emballage)` : ''}`),
-      opts.length ? el('ul', { class: 'ship-test-list' }, opts.map((r) => el('li', {},
-        el('span', {}, el('b', {}, r.name || 'Standard shipping'), r.days ? el('small', { class: 'muted' }, r.days) : ''),
+      opts.length ? el('ul', { class: 'ship-test-list' }, opts.map(({ m, r }) => el('li', {},
+        el('span', {}, el('b', {}, m.name || 'Standard shipping'), m.days ? el('small', { class: 'muted' }, m.days) : ''),
         el('b', {}, free || !r.price_cents ? 'Free' : `€${(r.price_cents / 100).toFixed(2)}`))))
-        : el('p', { class: 'note warn' }, ic('alert'), el('span', {}, 'Aucun tarif ne convient : ce client ne pourrait pas commander.')),
-      ['dom', 'europe', 'world'].includes(region) ? el('p', { class: 'hint' }, 'Le client voit aussi : « Import duties and taxes may apply on delivery. »') : '');
+        : el('p', { class: 'note warn' }, ic('alert'), el('span', {}, 'Aucun mode ne convient : ce client ne pourrait pas commander.')),
+      ['dom', 'europe', 'world'].includes(regionOf[tCountry.value]) ? el('p', { class: 'hint' }, 'Le client voit aussi : « Import duties and taxes may apply on delivery. »') : '');
   }
-  form.querySelector('[data-ship-pack]').addEventListener('input', (e) => { profile.packaging_g = grams(e.target.value) || 0; changed(); });
 
   form.addEventListener('submit', (e) => {
-    for (const z of profile.zones) {
-      if (!z.rates.length) { e.preventDefault(); alert(`La zone « ${z.name} » n'a aucun tarif. Ajoute une ligne (prix 0 pour gratuit) ou supprime la zone.`); return; }
-      if (z.rates.some((r) => r.price_cents == null || Number.isNaN(r.price_cents))) { e.preventDefault(); alert(`Zone « ${z.name} » : chaque ligne doit avoir un prix (0 pour gratuit).`); return; }
+    if (!zones.length) { e.preventDefault(); alert('Ajoute au moins une zone.'); return; }
+    for (const z of zones) {
+      if (!z.modes.length) { e.preventDefault(); alert(`La zone « ${z.name} » n'a aucun mode de livraison. Ajoute un transporteur ou supprime la zone.`); return; }
+      for (const m of z.modes) {
+        if (!m.name.trim()) { e.preventDefault(); alert(`Zone « ${z.name} » : chaque mode de livraison doit avoir un nom (vu par le client).`); return; }
+        if (m.rows.some((r) => r.price_cents == null || Number.isNaN(r.price_cents))) { e.preventDefault(); alert(`« ${m.name} » (${z.name}) : mets le prix payé par le client sur chaque ligne (0 pour gratuit).`); return; }
+      }
+      if (new Set(z.modes.map((m) => m.name.trim().toLowerCase())).size < z.modes.length) { e.preventDefault(); alert(`Zone « ${z.name} » : deux modes ont le même nom.`); return; }
       if (Number.isNaN(z.free_over_cents)) { e.preventDefault(); alert(`Zone « ${z.name} » : montant de livraison offerte invalide (ex. 80).`); return; }
     }
-    if (!profile.zones.length) { e.preventDefault(); alert('Ajoute au moins une zone.'); return; }
     dirty = false;
     sync();
   });
@@ -863,33 +967,3 @@ document.querySelectorAll('form[data-reject]').forEach((f) => {
   check();
 });
 
-// ---------- Livraison : test de la connexion Boxtal + points relais Mondial Relay ----------
-(() => {
-  const box = document.querySelector('[data-boxtal]');
-  const btn = box?.querySelector('[data-bx-check]');
-  if (!btn) return;
-  const out = box.querySelector('[data-bx-out]');
-  const pc = box.querySelector('[data-bx-pc]');
-  const ic = (n) => window.iconEl(n);
-  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; kids.flat().forEach((k) => k != null && k !== '' && n.append(k)); return n; };
-  const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-  const km = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
-  const run = async () => {
-    btn.disabled = true; out.hidden = false; out.replaceChildren(el('p', 'muted', 'Connexion à Boxtal…'));
-    try {
-      const r = await fetch(`/admin/shop/shipping/boxtal?pc=${encodeURIComponent(pc.value.trim())}`, { headers: { Accept: 'application/json' } }).then((x) => x.json());
-      if (!r.ok) { out.replaceChildren(el('p', 'note warn', ic('alert'), el('span', '', r.message))); return; }
-      const head = el('p', 'bx-ok', ic('check'), el('b', '', 'Connecté à Boxtal.'));
-      if (r.pointsError) { out.replaceChildren(head, el('p', 'note warn', ic('alert'), el('span', '', `La recherche de points relais n'a pas marché : ${r.pointsError}`))); return; }
-      const pts = r.points || [];
-      out.replaceChildren(head,
-        pts.length ? el('p', 'muted', `${pts.length} points relais Mondial Relay près de ${pc.value.trim()} (ce que verra le client au paiement) :`) : el('p', 'muted', 'Aucun point relais trouvé pour ce code postal.'),
-        pts.length ? el('ul', 'bx-points', pts.map((p) => el('li', '',
-          el('div', '', el('b', '', p.name), el('span', 'muted', `${p.address}, ${p.postalCode} ${p.city}`),
-            el('small', 'muted', p.hours.map((h, i) => (h.length ? `${DAYS[i]} ${h.join(' / ')}` : '')).filter(Boolean).join(' · ') || 'Horaires non communiqués')),
-          el('span', 'muted', km(p.distance))))) : '');
-    } catch { out.replaceChildren(el('p', 'note warn', ic('alert'), el('span', '', 'Erreur de connexion. Recharge la page et réessaie.'))); } finally { btn.disabled = false; }
-  };
-  btn.addEventListener('click', run);
-  pc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
-})();

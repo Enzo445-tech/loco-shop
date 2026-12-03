@@ -2,7 +2,7 @@
 import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { boxtalConfigured, boxtalReasonFr, checkBoxtal, relayPoints } from '../boxtal.js';
+import { boxtalConfigured, boxtalReasonFr, GRID_WEIGHTS, quoteGrid, REF_CITIES } from '../boxtal.js';
 import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
@@ -88,7 +88,7 @@ const lookView = (s) => html`
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 
-// ---------- Livraison (zones + petit tableau de tarifs, façon Shopify) ----------
+// ---------- Livraison : zones → transporteurs (Boxtal ou tarif perso) → prix client par poids ----------
 // Tout est construit dans le navigateur (public/js/admin.js, [data-ship]) à partir du JSON du profil
 const shippingView = (s, { noWeight, boxtal }) => {
   const profile = shippingProfile(s);
@@ -98,40 +98,27 @@ const shippingView = (s, { noWeight, boxtal }) => {
   <form method="post" action="/admin/shop/settings" class="settings" data-ship-form>
     <input type="hidden" name="section" value="shipping">
     <input type="hidden" name="shipping_profile" value="${JSON.stringify(profile)}">
-    <section class="card ship-how">
-      <ol>
-        <li><b>Une zone</b> = un groupe de pays qui ont les mêmes prix (ex. France, Europe).</li>
-        <li><b>Dans chaque zone, un petit tableau de tarifs</b> : nom vu par le client, délai, poids du colis (facultatif) et prix.</li>
-        <li>Au paiement, le client voit les tarifs de sa zone qui correspondent au poids de son colis, et il choisit.</li>
-      </ol>
-      <p class="hint">Poids vide = tous les colis. Deux lignes avec le même nom = un seul choix pour le client, au prix de la ligne qui correspond au poids (ex. « Colissimo » de 0 à 250 g, puis de 251 à 500 g). Le nom et le délai sont en anglais, car le client les voit.</p>
-    </section>
-    <div data-ship data-countries="${JSON.stringify(countries)}" data-noweight="${noWeight}"></div>
-    <section class="card">
-      <h2>Poids de l'emballage</h2>
-      <div class="ship-pack">
-        <span class="prefix suffix num-wide"><input inputmode="numeric" value="${profile.packaging_g || ''}" placeholder="0" aria-label="Poids de l'emballage" data-ship-pack><em>g</em></span>
-        <p class="hint">Ajouté au poids des articles pour choisir la bonne ligne du tableau. Le poids d'une fiche produit = le produit seul ; mets ici le poids moyen de ton emballage (enveloppe, papier, carte…).</p>
+    <section class="card ship-base">
+      <div class="ship-base-h">
+        <h2>Ton colis</h2>
+        ${boxtal ? html`<span class="badge b-green">${icon('check')}Boxtal relié</span>` : html`<span class="badge b-grey">Boxtal non relié</span>`}
       </div>
+      <div class="ship-base-g">
+        <label class="fld"><span>Code postal de départ</span><input data-ship-f="from_postal" value="${profile.from_postal}" maxlength="10" inputmode="numeric" placeholder="ex. 75011"></label>
+        <label class="fld"><span>Ville de départ</span><input data-ship-f="from_city" value="${profile.from_city}" maxlength="60" placeholder="ex. Paris"></label>
+        <label class="fld"><span>Poids de l'emballage</span><span class="prefix suffix"><input data-ship-f="packaging_g" value="${profile.packaging_g || ''}" inputmode="numeric" placeholder="0"><em>g</em></span></label>
+        <div class="fld"><span>Taille de l'emballage (cm)</span><div class="ship-dims">
+          <input data-ship-f="box.l" value="${profile.box.l}" inputmode="numeric" aria-label="Longueur"><i>×</i>
+          <input data-ship-f="box.w" value="${profile.box.w}" inputmode="numeric" aria-label="Largeur"><i>×</i>
+          <input data-ship-f="box.h" value="${profile.box.h}" inputmode="numeric" aria-label="Hauteur"></div></div>
+      </div>
+      <p class="hint">Sert à calculer ce que te coûte chaque envoi chez Boxtal. Le poids de l'emballage s'ajoute au poids des articles.</p>
     </section>
-    <section class="card">
-      <h2>Tester comme un client</h2>
-      <p class="hint">Choisis un pays et un poids : tu vois exactement ce que le client verra au paiement (avec les réglages de cette page, même pas encore enregistrés).</p>
+    <div data-ship data-countries="${JSON.stringify(countries)}" data-noweight="${noWeight}" data-boxtal="${boxtal ? 1 : 0}"></div>
+    <details class="card ship-testcard">
+      <summary>Tester comme un client</summary>
       <div class="ship-test" data-ship-test></div>
-    </section>
-    <section class="card ship-service" data-boxtal>
-      <h2>Service d'expédition : Boxtal</h2>
-      ${boxtal
-        ? html`<p class="hint">Tes clés Boxtal sont enregistrées dans Cloudflare. Vérifie que le site arrive à se connecter, et regarde les points relais Mondial Relay autour d'un code postal (rien n'est acheté, rien n'est créé chez Boxtal).</p>
-      <div class="bx-test">
-        <label class="fld"><span>Code postal</span><input inputmode="numeric" maxlength="10" value="75011" data-bx-pc></label>
-        <button type="button" class="btn" data-bx-check>${icon('check')}Vérifier la connexion</button>
-      </div>
-      <div class="bx-out" data-bx-out hidden></div>`
-        : html`<p><span class="badge b-grey">Aucun service connecté</span></p>
-      <p class="hint">Pour relier Boxtal, ajoute les Secrets <code>BOXTAL_ACCESS_KEY</code> et <code>BOXTAL_SECRET_KEY</code> dans Cloudflare.</p>`}
-      <p class="hint">Pour l'instant, les prix viennent de ton tableau. Prochaines étapes : choix du point relais Mondial Relay au paiement, puis création des étiquettes depuis la commande.</p>
-    </section>
+    </details>
     <div class="savebar"><span class="muted" data-ship-dirty></span><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 };
@@ -344,16 +331,19 @@ export function shopRoutes(admin, page) {
     return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { noWeight: r?.n || 0, boxtal: boxtalConfigured(c.env) }) });
   });
 
-  // Boxtal : test de connexion + points relais Mondial Relay autour d'un code postal (lecture seule)
-  admin.get('/shop/shipping/boxtal', async (c) => {
-    const check = await checkBoxtal(c.env);
-    if (!check.ok) return c.json({ ok: false, message: boxtalReasonFr(check.reason), status: check.status });
-    const pc = String(c.req.query('pc') || '').replace(/[^0-9A-Za-z -]/g, '').slice(0, 10);
-    if (!pc) return c.json({ ok: true, points: [] });
+  // Boxtal : grille de prix (ce que coûte l'envoi) pour un pays de destination — lecture seule, rien n'est acheté
+  admin.get('/shop/shipping/grid', async (c) => {
+    const q = (k, n) => String(c.req.query(k) || '').slice(0, n);
+    const to = q('to', 2).toUpperCase();
+    if (!REF_CITIES[to]) return c.json({ ok: false, message: 'Pas de grille Boxtal pour ce pays.' });
+    const fromPc = q('pc', 10).replace(/[^0-9A-Za-z -]/g, ''); const fromCity = q('city', 60).trim();
+    if (!fromPc || !fromCity) return c.json({ ok: false, message: 'Indique ton code postal et ta ville de départ (carte « Ton colis ») pour voir les prix Boxtal.' });
+    const cm = (k, d) => Math.min(150, Math.max(1, parseInt(c.req.query(k), 10) || d));
     try {
-      return c.json({ ok: true, points: await relayPoints(c.env, { country: 'FR', postalCode: pc }) });
+      const offers = await quoteGrid(c.env, { fromPc, fromCity, to, box: { l: cm('l', 25), w: cm('w', 18), h: cm('h', 3) } });
+      return c.json({ ok: true, dest: REF_CITIES[to][1], weights: GRID_WEIGHTS, offers });
     } catch (e) {
-      return c.json({ ok: true, pointsError: `${boxtalReasonFr(e.message)}${e.status ? ` (code ${e.status}${e.code ? `, ${e.code}` : ''})` : ''}` });
+      return c.json({ ok: false, message: `${boxtalReasonFr(e.message)}${e.status ? ` (code ${e.status}${e.code ? `, ${e.code}` : ''})` : e.code ? ` (${e.code})` : ''}` });
     }
   });
 
