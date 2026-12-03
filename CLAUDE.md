@@ -115,6 +115,24 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Route messages corrigée en `{(?:read|unread|delete)}` (même piège Hono que le point 12).
    - Déjà en place et vérifié : requêtes SQL toujours paramétrées, prix recalculés côté serveur, webhook SumUp re-vérifié auprès de SumUp, jetons de commande aléatoires, cookies admin `HttpOnly`/`SameSite=Strict`/`Secure`, contrôle d'origine sur les POST admin, `/media/backups/` et `/media/returns/` bloqués, SVG servis en bac à sable, `npm audit` : 0 vulnérabilité.
 
+## Où on en est (fin de la session du 3 décembre 2026)
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0012 appliquées en local et en ligne. Rien en attente de déploiement.
+- Dernières choses faites : statistiques avec globe (point 15), audit et tests de sécurité (point 16).
+- **Prochaine étape prévue : A.4 « Commande manuelle »** (voir feuille de route). Lui demander d'abord si elle veut toujours commencer par ça.
+- **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :
+  - vérifier la carte Sécurité (Réglages → Paramètres) : si « mot de passe trop court », remplacer le secret `ADMIN_PASSWORD` dans Cloudflare par une phrase de 12 caractères ou plus ;
+  - activer la validation en deux étapes sur Cloudflare et GitHub ;
+  - saisir les tarifs de livraison et les transporteurs (encore à 0 en ligne) ;
+  - plus tard : identité vendeur pour les CGV (nom, statut, SIRET, adresse), version noire du logo si fond clair.
+- Facultatif : créer le secret `SESSION_SECRET` en ligne (valeur aléatoire, saisie par elle dans Cloudflare). Pas obligatoire : les stats ont un sel de secours.
+
+## Astuces de test (pour Claude)
+- Connexion admin en local : mot de passe `test1234` (`.dev.vars`). En local l'IP vue est `127.0.0.1` : après 5 mauvais essais, débloquer avec `npx wrangler d1 execute DB --local --command "DELETE FROM login_attempts WHERE ip='127.0.0.1'"`.
+- Les limites de requêtes (`RL_*`) se testent en local seulement (en ligne, l'IP de sortie de l'environnement cloud change à chaque requête).
+- Ne pas laisser de données de test en ligne : un appel à `/api/hit` depuis l'environnement cloud crée une visite dans `stats_hits` / `stats_live` (à supprimer ensuite). Ne pas tester la connexion admin en ligne (remplit `login_attempts`).
+- Le script de tests d'attaque (point 16) était dans le scratchpad et n'est pas gardé : le réécrire à partir de la liste du point 16 si besoin (un mode « en ligne » qui saute tout ce qui écrit en base).
+- Avant d'écraser une page de texte (CGV, confidentialité, cookies) avec `seed/legal-pages.mjs`, comparer d'abord le texte en ligne avec la version du fichier (elle a pu le modifier dans l'éditeur). Générer le SQL avec node (pas de `grep` sur la sortie : le SQL fait plusieurs lignes). Les pages sont servies sur `/page/<slug>`.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
