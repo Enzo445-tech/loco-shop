@@ -72,6 +72,8 @@ const FLASH = {
   page: 'Page enregistrée.',
   promo: 'Code promo créé.',
   offer: 'Offre enregistrée.',
+  stock: 'Stock enregistré.',
+  nochange: 'Aucune modification à enregistrer.',
   domain_added: 'Domaine ajouté à Cloudflare. Passe maintenant à l\'étape 3.',
   domain_connected: 'La boutique est maintenant sur ton domaine.',
   domain_disconnected: 'Ton domaine affiche de nouveau l\'ancien site.',

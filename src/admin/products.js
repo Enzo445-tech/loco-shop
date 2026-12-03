@@ -20,6 +20,7 @@ const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 // ---------- Vues ----------
 const tabs = (active) => html`<nav class="tabs">
   <a href="/admin/products" class="${active === 'products' ? 'on' : ''}">Produits</a>
+  <a href="/admin/stock" class="${active === 'stock' ? 'on' : ''}">Stock rapide</a>
   <a href="/admin/categories" class="${active === 'categories' ? 'on' : ''}">Catégories</a></nav>`;
 
 const listView = ({ products, categories, q, cat, threshold }) => html`
@@ -168,6 +169,37 @@ const editView = ({ p, categories, error, vatFree }) => {
   ${!isNew ? html`<form id="del-product" method="post" action="/admin/products/${p.id}/delete" data-confirm="Supprimer définitivement « ${p.name} » ? (Pour le cacher seulement, décoche plutôt « En ligne ».)"></form>` : ''}`;
 };
 
+// Stock rapide : toutes les variantes de tous les produits, modifiables d'un coup
+const stockView = ({ rows, threshold }) => html`
+  <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">${icon('plus')}Ajouter un produit</a></header>
+  ${tabs('stock')}
+  <p class="hint">Change les quantités directement dans le tableau, puis clique sur « Enregistrer ». Les lignes modifiées sont surlignées. Si une commande arrive pendant que tu modifies, elle est bien prise en compte : seule la différence que tu as tapée est appliquée.</p>
+  <div class="filters stock-filters">
+    <input type="search" placeholder="Rechercher un produit, une taille, une couleur, une référence…" aria-label="Rechercher" data-stock-search>
+    <label class="check"><input type="checkbox" data-stock-low> Stock bas uniquement (${threshold} ou moins)</label>
+  </div>
+  <form method="post" action="/admin/stock" data-stock-form>
+    <section class="card flush">
+      ${rows.length ? html`<table class="tbl big stock-tbl">
+        <thead><tr><th></th><th>Produit</th><th>Variante</th><th>Référence</th><th class="r">Stock</th></tr></thead>
+        <tbody>${rows.map((r) => html`<tr data-stock-row data-text="${`${r.name} ${r.size} ${r.color} ${r.sku}`.toLowerCase()}" data-low="${r.stock <= threshold ? 1 : 0}" class="${r.active ? '' : 'dim'}">
+          <td class="thumb">${r.image_key ? html`<img src="${media(r.image_key)}" alt="" width="40" height="40" loading="lazy">` : html`<span class="noimg"></span>`}</td>
+          <td><a href="/admin/products/${r.product_id}"><b>${r.name}</b></a>${r.active ? '' : html` <span class="badge">Masqué</span>`}</td>
+          <td>${[r.size, r.color].filter(Boolean).join(' / ') || html`<span class="muted">Unique</span>`}</td>
+          <td class="muted">${r.sku || '—'}</td>
+          <td class="r"><div class="stock-cell">
+            ${r.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : r.stock <= threshold ? html`<span class="badge b-orange">Bas</span>` : ''}
+            <button type="button" class="iconbtn" data-step="-1" aria-label="Enlever 1" title="Enlever 1">${icon('minus')}</button>
+            <input type="number" name="s_${r.id}" value="${r.stock}" min="0" max="99999" class="num" data-orig="${r.stock}" aria-label="Stock ${r.name} ${r.size} ${r.color}">
+            <input type="hidden" name="o_${r.id}" value="${r.stock}">
+            <button type="button" class="iconbtn" data-step="1" aria-label="Ajouter 1" title="Ajouter 1">${icon('plus')}</button>
+          </div></td>
+        </tr>`)}</tbody></table>
+        <p class="empty pad" data-stock-empty hidden>Aucune variante ne correspond.</p>` : html`<p class="empty pad">Aucun produit pour l'instant.</p>`}
+    </section>
+    <div class="savebar"><span class="muted" data-stock-count></span><button class="btn primary" type="submit" data-stock-save disabled>Enregistrer</button></div>
+  </form>`;
+
 const categoriesView = ({ categories }) => html`
   <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">${icon('plus')}Ajouter un produit</a></header>
   ${tabs('categories')}
@@ -290,6 +322,32 @@ export function productRoutes(admin, page) {
     ]);
     const threshold = parseInt((c.get('settings') || {}).low_stock_threshold || '3', 10) || 0;
     return page(c, { title: 'Produits', active: 'products', body: listView({ products, categories, q, cat, threshold }) });
+  });
+
+  admin.get('/stock', async (c) => {
+    const { results: rows } = await c.env.DB.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, p.name, p.active,
+        (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) image_key
+      FROM variants v JOIN products p ON p.id = v.product_id
+      ORDER BY p.active DESC, p.name COLLATE NOCASE, v.position, v.id`).all();
+    const threshold = parseInt((c.get('settings') || {}).low_stock_threshold || '3', 10) || 0;
+    return page(c, { title: 'Stock rapide', active: 'products', body: stockView({ rows, threshold }) });
+  });
+
+  // Applique seulement la différence tapée (nouveau − ancien) : une vente faite entre-temps n'est pas effacée
+  admin.post('/stock', async (c) => {
+    const db = c.env.DB;
+    const f = await c.req.parseBody();
+    const stmts = [];
+    for (const [k, v] of Object.entries(f)) {
+      const m = k.match(/^s_(\d+)$/);
+      if (!m) continue;
+      const now = parseInt(v, 10); const before = parseInt(f[`o_${m[1]}`], 10);
+      if (!Number.isFinite(now) || !Number.isFinite(before) || now === before) continue;
+      const delta = Math.max(-99999, Math.min(99999, Math.max(0, Math.min(99999, now)) - before));
+      stmts.push(db.prepare('UPDATE variants SET stock = MIN(99999, MAX(0, stock + ?)) WHERE id = ?').bind(delta, Number(m[1])));
+    }
+    if (stmts.length) await db.batch(stmts.slice(0, 2000));
+    return c.redirect(`/admin/stock?ok=${stmts.length ? 'stock' : 'nochange'}`, 303);
   });
 
   const categoriesOf = (db) => db.prepare('SELECT * FROM categories ORDER BY position, id').all().then((r) => r.results);

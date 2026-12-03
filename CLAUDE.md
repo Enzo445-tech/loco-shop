@@ -95,10 +95,12 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 13. **Domaine** (menu Réglages → « Domaine », `src/admin/domain.js` + `src/domain.js`) : assistant en 4 étapes. 1) elle crée une clé API Cloudflare (lien pré-rempli : Zone Edit, DNS Edit, Workers Routes Edit, Workers Scripts Edit) et la met en Secret `CF_API_TOKEN` du worker — Claude n'a pas le droit de créer cette clé lui-même ; 2) domaine ajouté à Cloudflare (`POST /zones`, `jump_start` recopie les DNS existants : e-mail MX, SumUp) ; 3) elle change les serveurs de noms chez son registraire, bouton « Vérifier » (`activation_check`) ; 4) « Basculer » : copie puis retire les A/AAAA/CNAME du domaine et de www, puis domaines personnalisés Workers (`PUT /accounts/…/workers/domains`) ; « Revenir à l'ancien site » remet la copie (`domain_backup`). Réglage `domain_name` ; www → redirection 301 vers le domaine nu (middleware `src/index.js`). `CF_API_BASE` (facultatif) = adresse d'un faux Cloudflare pour les tests locaux. Turnstile couvre déjà lococlothings.com + www ; un autre domaine devrait y être ajouté.
 
+14. **Stock rapide** (onglet « Stock rapide » de Produits, `/admin/stock`) : toutes les variantes de tous les produits, champ stock + boutons − / +, recherche et filtre « stock bas » dans le navigateur, lignes modifiées surlignées, Entrée = ligne suivante, alerte si on quitte sans enregistrer. Le serveur applique la **différence** (`o_<id>` = valeur d'origine, `s_<id>` = nouvelle) pour ne pas effacer une vente faite entre-temps.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
-2. ~~Prix barré, dupliquer un produit~~ — fait (voir point 12). Reste : **stock rapide** (tableau de toutes les variantes, modifiable d'un coup).
+2. ~~Prix barré, dupliquer un produit, stock rapide~~ — fait (voir points 12 et 14).
 3. **Statistiques** : visites (compteur sans cookie), ventes par mois / produit / pays, taux de conversion.
 4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.
 5. Retours éventuels sur l'éditeur visuel après ses essais.

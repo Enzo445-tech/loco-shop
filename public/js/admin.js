@@ -453,3 +453,57 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
   };
   input.addEventListener('input', update);
 })();
+
+// ---------- Stock rapide : filtre, boutons + / −, lignes modifiées, compteur ----------
+(() => {
+  const form = document.querySelector('[data-stock-form]');
+  if (!form) return;
+  const rows = [...form.querySelectorAll('[data-stock-row]')];
+  const search = document.querySelector('[data-stock-search]');
+  const low = document.querySelector('[data-stock-low]');
+  const count = form.querySelector('[data-stock-count]');
+  const save = form.querySelector('[data-stock-save]');
+  let dirty = false;
+  const refresh = () => {
+    let n = 0;
+    rows.forEach((r) => {
+      const i = r.querySelector('input[type=number]');
+      const changed = i.value !== '' && Number(i.value) !== Number(i.dataset.orig);
+      r.classList.toggle('changed', changed);
+      if (changed) n++;
+    });
+    dirty = n > 0;
+    count.textContent = n ? `${n} modification${n > 1 ? 's' : ''} non enregistrée${n > 1 ? 's' : ''}` : '';
+    save.disabled = !n;
+  };
+  const filter = () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    rows.forEach((r) => {
+      const ok = (!q || r.dataset.text.includes(q)) && (!low.checked || r.dataset.low === '1');
+      r.hidden = !ok; if (ok) shown++;
+    });
+    const empty = form.querySelector('[data-stock-empty]');
+    if (empty) empty.hidden = shown > 0;
+  };
+  form.addEventListener('input', refresh);
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-step]');
+    if (!b) return;
+    const i = b.parentNode.querySelector('input[type=number]');
+    i.value = Math.max(0, (parseInt(i.value, 10) || 0) + Number(b.dataset.step));
+    refresh();
+  });
+  // Entrée = ligne suivante (pratique pour taper tout un inventaire au clavier)
+  form.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.type !== 'number') return;
+    e.preventDefault();
+    const inputs = rows.filter((r) => !r.hidden).map((r) => r.querySelector('input[type=number]'));
+    const next = inputs[inputs.indexOf(e.target) + 1];
+    if (next) { next.focus(); next.select(); } else save.focus();
+  });
+  search.addEventListener('input', filter);
+  low.addEventListener('change', filter);
+  form.addEventListener('submit', () => { dirty = false; });
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+})();
