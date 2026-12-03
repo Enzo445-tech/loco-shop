@@ -52,7 +52,7 @@ const manualView = ({ test, countries }) => html`
           </div>
           <div data-mo-ship>
             <div class="grid2">
-              <label class="fld"><span>Mode d'envoi</span><input name="shipping_method" maxlength="60" placeholder="ex. Lettre suivie, Colissimo…"></label>
+              <label class="fld"><span>Mode d'envoi</span><input name="shipping_method" maxlength="60" placeholder="ex. Mondial Relay, Colissimo…"></label>
               <label class="fld"><span>Prix de la livraison payé par le client (€)</span><input name="shipping" inputmode="decimal" placeholder="0,00" data-mo-money></label>
             </div>
             <p class="hint">La commande arrive dans « À traiter » : tu l'expédies ensuite comme une commande du site.</p>

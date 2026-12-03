@@ -59,6 +59,9 @@ export const ICONS = {
   header: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h3"/>',
   footer: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M6.5 17.5h5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  label: '<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+  printer: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
@@ -104,8 +107,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=35">
-<script src="/admin-assets/admin.js?v=23" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=36">
+<script src="/admin-assets/admin.js?v=24" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -160,7 +163,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=35"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=36"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -274,7 +277,7 @@ const NEXT = {
   delivered: [],
 };
 
-export const orderDetailView = ({ order: o, events, returnsCard = '', countryName, canRefund }) => {
+export const orderDetailView = ({ order: o, events, returnsCard = '', countryName, canRefund, label = null }) => {
   const refundable = o.total_cents - (o.refunded_cents || 0);
   const manual = o.source === 'manual';
   const addr = o.address1 ? [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n') : '';
@@ -334,6 +337,8 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
 
       ${returnsCard}
 
+      ${label ? labelCard(o, label) : ''}
+
       ${o.status !== 'pending' && o.status !== 'cancelled' && o.status !== 'refunded' && ((NEXT[o.status] || []).length || o.tracking_number) ? html`
       <section class="card">
         <h2>Statut</h2>
@@ -344,12 +349,10 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
         <form method="post" action="/admin/orders/${o.id}/ship" class="ship">
           <h3>Expédier</h3>
           <label class="fld"><span>Transporteur</span><select name="carrier">
-            <option value="laposte">La Poste — Lettre suivie</option>
-            <option value="colissimo">Colissimo</option>
-            <option value="other">Autre</option></select></label>
-          <label class="fld"><span>Numéro de suivi</span><input name="tracking_number" maxlength="40" placeholder="ex. 1L01234567890" autocomplete="off"></label>
+            ${[['mondialrelay', 'Mondial Relay'], ['colissimo', 'Colissimo'], ['other', 'Autre']].map(([v, n]) => html`<option value="${v}" ${(o.carrier || ((o.shipping_carrier || '').startsWith('MONR') ? 'mondialrelay' : (o.shipping_carrier || '').startsWith('POFR') ? 'colissimo' : '')) === v ? raw('selected') : ''}>${n}</option>`)}</select></label>
+          <label class="fld"><span>Numéro de suivi</span><input name="tracking_number" value="${o.tracking_number || ''}" maxlength="40" placeholder="ex. 12345678" autocomplete="off"></label>
           <button class="btn primary" type="submit">Marquer expédiée</button>
-          <p class="hint">À l'étape 4, ce sera fait automatiquement depuis Postmark, avec le mail au client.</p>
+          <p class="hint">Une fois le colis déposé. Le client reçoit l'e-mail « expédiée » avec son lien de suivi.</p>
         </form>` : ''}
         ${o.tracking_number ? html`<p>Suivi : <a href="${o.tracking_url}" target="_blank" rel="noopener">${o.tracking_number}</a></p>` : ''}
       </section>` : ''}
@@ -368,6 +371,38 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
     </div>
   </div>`;
 };
+
+// Carte « Étiquette Boxtal » : créer (payant), télécharger, suivi, annuler
+function labelCard(o, l) {
+  const done = Boolean(o.boxtal_order_id);
+  return html`
+      <section class="card label-card">
+        <h2>${icon('label')}Étiquette</h2>
+        <p class="muted">${l.carrierLabel}${o.shipping_carrier ? html` · <small>${o.shipping_carrier}</small>` : ''}</p>
+        ${done ? html`
+          <p><span class="badge b-green">Étiquette créée</span>${o.label_cost_cents != null ? html` <span class="muted">${eur(o.label_cost_cents)} HT</span>` : ''}</p>
+          <div class="btn-col">
+            <a class="btn primary" href="/admin/orders/${o.id}/label.pdf" target="_blank" rel="noopener">${icon('printer')}Télécharger l'étiquette (PDF)</a>
+            ${o.tracking_number ? '' : html`<form method="post" action="/admin/orders/${o.id}/label/refresh"><button class="btn" type="submit">Récupérer le numéro de suivi</button></form>`}
+          </div>
+          ${['paid', 'preparing'].includes(o.status) ? html`<form method="post" action="/admin/orders/${o.id}/label/cancel" data-confirm="Annuler cette étiquette chez Boxtal ? À faire seulement si le colis n'a pas été déposé."><button class="link danger" type="submit">Annuler l'étiquette</button></form>` : ''}`
+        : l.missing.length ? html`
+          <p class="hint">Pour créer l'étiquette, il manque : <b>${l.missing.join(', ')}</b>.</p>
+          <a class="btn" href="/admin/shop/general">Compléter dans Paramètres</a>`
+        : html`
+          <form method="post" action="/admin/orders/${o.id}/label" class="label-form" data-confirm="Créer l'étiquette ? Boxtal te facture l'envoi.">
+            <div class="grid2">
+              <label class="fld"><span>Poids du colis (g)</span><input name="weight_g" value="${l.weight}" inputmode="numeric" maxlength="5"></label>
+              <label class="fld"><span>Téléphone du client</span><input name="phone" value="${l.phone}" maxlength="40" type="tel" placeholder="obligatoire"></label>
+            </div>
+            <div class="fld"><span>Taille du colis (cm)</span><div class="dims">
+              <input name="l" value="${l.box.l}" inputmode="numeric" aria-label="Longueur"><em>×</em><input name="w" value="${l.box.w}" inputmode="numeric" aria-label="Largeur"><em>×</em><input name="h" value="${l.box.h}" inputmode="numeric" aria-label="Hauteur"></div></div>
+            <label class="fld"><span>Format</span><select name="format"><option value="PDF_A4">Feuille A4</option><option value="PDF_10x15">Étiquette 10 × 15 cm</option></select></label>
+            <button class="btn primary" type="submit">${icon('label')}Créer l'étiquette</button>
+            <p class="hint">Poids calculé : produits + emballage d'expédition. Tu peux le corriger après avoir pesé le colis.</p>
+          </form>`}
+      </section>`;
+}
 
 const offersOf = (o) => { try { return JSON.parse(o.offers || '[]').map((x) => x.text).filter(Boolean); } catch { return []; } };
 

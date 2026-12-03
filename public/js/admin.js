@@ -1069,3 +1069,39 @@ document.querySelectorAll('form[data-reject]').forEach((f) => {
   check();
 });
 
+
+// ---------- Paramètres : point relais de dépôt Mondial Relay ----------
+(() => {
+  const box = document.querySelector('[data-dropoff-box]');
+  if (!box) return;
+  const form = box.closest('form');
+  const input = form.querySelector('[data-dropoff]');
+  const ic = (n) => window.iconEl(n);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v); }
+    kids.flat().forEach((x) => { if (x != null && x !== '') n.append(x); });
+    return n;
+  };
+  let cur = null;
+  try { cur = JSON.parse(input.value || 'null'); } catch { cur = null; }
+  const show = () => {
+    box.replaceChildren(cur
+      ? el('div', { class: 'dropoff-cur' }, ic('pin'), el('span', {}, el('b', {}, cur.name), el('small', { class: 'muted' }, cur.address)), el('button', { type: 'button', class: 'btn small', onclick: search }, 'Changer'))
+      : el('button', { type: 'button', class: 'btn small', onclick: search }, ic('search'), 'Choisir mon point relais'));
+  };
+  async function search() {
+    const pc = form.querySelector('[name=ship_from_postal]').value.trim();
+    const city = form.querySelector('[name=ship_from_city]').value.trim();
+    if (!pc) { alert('Indique d\'abord ton code postal dans cette carte.'); return; }
+    box.replaceChildren(el('p', { class: 'muted' }, 'Recherche des points relais…'));
+    let j;
+    try { j = await (await fetch(`/admin/shop/dropoff-points?postal=${encodeURIComponent(pc)}&city=${encodeURIComponent(city)}`, { headers: { Accept: 'application/json' } })).json(); } catch { j = { ok: false, message: 'Pas de réponse, réessaie.' }; }
+    if (!j.ok || !j.points?.length) { box.replaceChildren(el('p', { class: 'cost-err' }, j.message || 'Aucun point relais trouvé.'), el('button', { type: 'button', class: 'btn small', onclick: show }, 'Retour')); return; }
+    box.replaceChildren(el('ul', { class: 'dropoff-list' }, j.points.map((p) => el('li', {}, el('label', { class: 'check' },
+      el('input', { type: 'radio', name: '_dropoff', onchange: () => { cur = { code: p.code, name: p.name, address: p.address }; input.value = JSON.stringify(cur); show(); box.closest('section').classList.add('changed'); } }),
+      el('span', {}, el('b', {}, p.name), el('small', { class: 'muted' }, `${p.address}${p.distance ? ` · ${p.distance < 1000 ? `${Math.round(p.distance)} m` : `${(p.distance / 1000).toFixed(1).replace('.', ',')} km`}` : ''}`)))))),
+    el('button', { type: 'button', class: 'link', onclick: show }, 'Annuler'));
+  }
+  show();
+})();

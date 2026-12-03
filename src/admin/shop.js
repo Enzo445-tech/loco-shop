@@ -2,7 +2,7 @@
 import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { boxtalConfigured, boxtalReasonFr, GRID_WEIGHTS, quote, quoteGrid, REF_CITIES } from '../boxtal.js';
+import { boxtalConfigured, boxtalReasonFr, GRID_WEIGHTS, quote, quoteGrid, REF_CITIES, relayPoints } from '../boxtal.js';
 import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
@@ -284,11 +284,25 @@ const generalView = (s, sec) => html`
     </section>
     <section class="card">
       <h2>Adresse d'expédition</h2>
-      <p class="hint">D'où partent tes colis. Sert à calculer les prix des transporteurs (et plus tard les étiquettes).</p>
+      <p class="hint">D'où partent tes colis. Sert à calculer les prix des transporteurs et à remplir l'expéditeur sur les étiquettes Boxtal.</p>
+      <div class="grid2">
+        <label class="fld"><span>Prénom</span><input name="ship_from_first" value="${s.ship_from_first || ''}" maxlength="40" autocomplete="given-name"></label>
+        <label class="fld"><span>Nom</span><input name="ship_from_last" value="${s.ship_from_last || ''}" maxlength="40" autocomplete="family-name"></label>
+      </div>
+      <label class="fld"><span>Nom de la boutique sur l'étiquette</span><input name="ship_from_company" value="${s.ship_from_company ?? 'LOCO Clothings'}" maxlength="60"></label>
+      <label class="fld"><span>Adresse (numéro et rue)</span><input name="ship_from_street" value="${s.ship_from_street || ''}" maxlength="100" autocomplete="address-line1" placeholder="ex. 12 rue des Lilas"></label>
       <div class="grid2">
         <label class="fld"><span>Code postal</span><input name="ship_from_postal" value="${s.ship_from_postal || ''}" maxlength="10" inputmode="numeric" placeholder="ex. 75011"></label>
         <label class="fld"><span>Ville</span><input name="ship_from_city" value="${s.ship_from_city || ''}" maxlength="60" placeholder="ex. Paris"></label>
       </div>
+      <div class="grid2">
+        <label class="fld"><span>Téléphone</span><input name="ship_from_phone" value="${s.ship_from_phone || ''}" maxlength="20" type="tel" autocomplete="tel" placeholder="ex. 06 12 34 56 78"></label>
+        <label class="fld"><span>E-mail</span><input name="ship_from_email" value="${s.ship_from_email || ''}" maxlength="120" type="email" autocomplete="email"></label>
+      </div>
+      <div class="fld"><span>Point relais où tu déposes tes colis Mondial Relay</span>
+        <input type="hidden" name="ship_dropoff_monr" value="${s.ship_dropoff_monr || ''}" data-dropoff>
+        <div class="dropoff" data-dropoff-box></div>
+        <p class="hint">Obligatoire pour les étiquettes Mondial Relay : c'est là que tu poses le colis.</p></div>
     </section>
     <section class="card">
       <h2>Délai de retour</h2>
@@ -335,6 +349,17 @@ export function shopRoutes(admin, page) {
     }
   });
 
+  // Points relais Mondial Relay près de l'adresse d'expédition (choix du point de dépôt)
+  admin.get('/shop/dropoff-points', async (c) => {
+    const pc = String(c.req.query('postal') || '').replace(/[^0-9A-Za-z -]/g, '').slice(0, 10);
+    const city = String(c.req.query('city') || '').slice(0, 60);
+    if (!pc) return c.json({ ok: false, message: 'Indique le code postal.' });
+    try {
+      const points = await relayPoints(c.env, { country: 'FR', postalCode: pc, city, op: 'MONR' });
+      return c.json({ ok: true, points: points.map((p) => ({ code: p.code, name: p.name, address: `${p.address}, ${p.postalCode} ${p.city}`, distance: p.distance })) });
+    } catch (e) { return c.json({ ok: false, message: boxtalReasonFr(e.message) }); }
+  });
+
   // Offres Boxtal vers un pays (colis de 250 g) : sert à savoir quels pays chaque transporteur dessert
   admin.get('/shop/shipping/offers', async (c) => {
     const to = String(c.req.query('to') || '').slice(0, 2).toUpperCase();
@@ -368,6 +393,11 @@ export function shopRoutes(admin, page) {
       if (day('return_ext_until')) out.return_ext_until = day('return_ext_until');
       out.ship_from_postal = one('ship_from_postal').replace(/[^0-9A-Za-z -]/g, '').trim().slice(0, 10);
       out.ship_from_city = one('ship_from_city').trim().slice(0, 60);
+      for (const [k, n] of [['ship_from_first', 40], ['ship_from_last', 40], ['ship_from_company', 60], ['ship_from_street', 100], ['ship_from_phone', 20], ['ship_from_email', 120]]) out[k] = one(k).replace(/[<>\u0000-\u001f]/g, ' ').trim().slice(0, n);
+      try {
+        const p = JSON.parse(one('ship_dropoff_monr') || 'null');
+        out.ship_dropoff_monr = p && /^[A-Za-z0-9_-]{1,40}$/.test(p.code) ? JSON.stringify({ code: p.code, name: String(p.name || '').slice(0, 80), address: String(p.address || '').slice(0, 160) }) : '';
+      } catch { out.ship_dropoff_monr = ''; }
     } else if (section === 'shipping') {
       const back = (msg) => c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(msg), 303);
       let profile;

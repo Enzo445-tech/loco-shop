@@ -267,7 +267,7 @@ td.order form { display: inline; }
 
 /* Boutique */
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-.settings textarea, .settings input:not([type=checkbox]):not(.num), .settings select { width: 100%; }
+.settings textarea, .settings input:not([type=checkbox]):not([type=radio]):not(.num), .settings select { width: 100%; }
 .savebar { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%); padding: 20px 0 6px; display: flex; justify-content: flex-end; }
 .savebar .btn { padding: 10px 28px; }
 .imgpick { display: flex; flex-direction: column; gap: 10px; }
@@ -1011,3 +1011,15 @@ label.check.card { align-items: flex-start; }
 .crow-zone small { display: block; margin-top: 2px; font-size: 12px; }
 @media (max-width: 600px) { .auto-grid { grid-template-columns: 1fr; } }
 .cost-avg { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.label-card h2 { display: flex; align-items: center; gap: 8px; }
+.label-card .dims { display: flex; align-items: center; gap: 6px; }
+.label-card .dims input { width: 64px; text-align: center; }
+.label-card .dims em { font-style: normal; color: var(--muted, #6b6b6b); }
+.label-form .btn.primary { width: 100%; justify-content: center; margin-top: 4px; }
+.dropoff-cur { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.dropoff-cur > span { flex: 1; display: flex; flex-direction: column; }
+.dropoff-list { list-style: none; margin: 0 0 8px; padding: 0; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.dropoff-list li { padding: 8px 10px; border-top: 1px solid var(--line); }
+.dropoff-list li:first-child { border-top: 0; }
+.dropoff-list .check { margin: 0; align-items: flex-start; }
+.dropoff-list .check > span { display: flex; flex-direction: column; }

@@ -4,7 +4,7 @@ import { autoPrice, boxtalConfigured, matchOffer, quote, REF_CITIES } from './bo
 
 // Régions « types » : servent à ranger les pays dans la fenêtre de choix et à créer les zones de départ
 export const ZONES = [
-  { id: 'fr', name: 'France métropolitaine', hint: 'Monaco compris (même tarif La Poste).' },
+  { id: 'fr', name: 'France métropolitaine', hint: 'Monaco compris.' },
   { id: 'eu', name: 'Union européenne', hint: 'Pas de douane ni de frais d\'import pour le client.' },
   { id: 'dom', name: 'Outre-mer (DOM-TOM)', hint: 'Des frais de douane locaux (octroi de mer) peuvent s\'appliquer.' },
   { id: 'europe', name: 'Europe hors UE', hint: 'Royaume-Uni, Suisse… Le client peut avoir des droits de douane à payer.' },
@@ -60,7 +60,7 @@ export const regionOf = (code) => LIST[code]?.[1] || null;
 export const SHIPPING_SERVICES = [
   { id: 'boxtal', name: 'Boxtal' },
   { id: 'sendcloud', name: 'Sendcloud' },
-  { id: 'colissimo', name: 'Colissimo (La Poste)' },
+  { id: 'colissimo', name: 'Colissimo' },
 ];
 
 const int = (v) => { if (v === '' || v == null) return null; const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? n : null; };

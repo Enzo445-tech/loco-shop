@@ -293,7 +293,7 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
               ${field('postal_code', 'Postal code', 'required autocomplete="postal-code" maxlength="20"')}
               ${field('city', 'City', 'required autocomplete="address-level2" maxlength="100"')}
             </div>
-            ${field('phone', 'Phone (optional, for delivery)', 'type="tel" autocomplete="tel" maxlength="40"')}
+            ${field('phone', 'Phone (for delivery updates)', 'type="tel" required autocomplete="tel" maxlength="40" inputmode="tel"')}
           </fieldset>
           <fieldset><legend class="co-legend">Delivery method</legend>
             <div class="co-methods" data-co-methods><p class="muted">Loading delivery options…</p></div>

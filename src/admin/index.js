@@ -19,6 +19,9 @@ import { notifyOrder } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
+import { boxtalConfigured, boxtalReasonFr, cancelShippingOrder, createShippingOrder, intlPhone, shippingDocuments, shippingTracking } from '../boxtal.js';
+import { pickupOf, shippingProfile } from '../shipping.js';
+import { getSettings } from '../db.js';
 
 const admin = new Hono();
 
@@ -72,6 +75,9 @@ const later = (c, p) => { try { c.executionCtx.waitUntil(p); } catch { return p;
 const FLASH = {
   status: 'Statut mis à jour.',
   shipped: 'Commande marquée expédiée.',
+  label: 'Étiquette créée chez Boxtal. Télécharge-la et imprime-la.',
+  tracking: 'Numéro de suivi récupéré.',
+  label_cancelled: 'Étiquette annulée chez Boxtal.',
   refunded: 'Remboursement envoyé à SumUp.',
   refunded_manual: 'Remboursement enregistré. Pense à rendre l\'argent au client par le même moyen que son paiement.',
   manual: 'Commande créée. Le stock a été mis à jour.',
@@ -241,7 +247,7 @@ admin.get('/orders/:id{[0-9]+}', async (c) => {
   ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || order.source === 'manual' }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || order.source === 'manual', label: await labelInfo(c, order) }),
   });
 });
 
@@ -263,23 +269,139 @@ admin.post('/orders/:id{[0-9]+}/status', async (c) => {
   return back(c, order.id, `ok=${to === 'cancelled' ? 'cancelled' : 'status'}`);
 });
 
-export function trackingUrl(carrier, number) {
+export function trackingUrl(carrier, number, postal = '') {
   if (!number) return null;
   if (carrier === 'laposte' || carrier === 'colissimo') return `https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(number)}`;
+  if (carrier === 'mondialrelay') return `https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=${encodeURIComponent(number)}&codePostal=${encodeURIComponent(postal)}`;
   return null;
 }
+const carrierOf = (code) => ({ MONR: 'mondialrelay', POFR: 'colissimo' }[String(code || '').split('-')[0]] || 'other');
+
+// ---------- Étiquette Boxtal ----------
+// Ce qu'il faut pour la carte « Étiquette » de la fiche commande
+async function labelInfo(c, o) {
+  if (!o.shipping_carrier || o.source === 'manual' || ['pending', 'cancelled', 'refunded'].includes(o.status)) return null;
+  const s = await getSettings(c.env.DB);
+  const ids = o.items.map((i) => i.product_id).filter(Boolean);
+  const packs = ids.length ? (await c.env.DB.prepare(`SELECT ship_pack_g FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
+  const weight = o.items.reduce((t, i) => t + (i.weight_g || 0) * i.quantity, 0) + Math.max(0, ...packs.map((p) => p.ship_pack_g || 0));
+  const op = o.shipping_carrier.split('-')[0];
+  const missing = [];
+  if (!boxtalConfigured(c.env)) missing.push('les clés Boxtal');
+  if (!s.ship_from_first || !s.ship_from_last || !s.ship_from_street || !s.ship_from_postal || !s.ship_from_city) missing.push('ton nom et ton adresse complète');
+  if (!intlPhone(s.ship_from_phone)) missing.push('ton téléphone');
+  if (!s.ship_from_email) missing.push('ton e-mail');
+  if (op === 'MONR' && !s.ship_dropoff_monr) missing.push('ton point relais de dépôt Mondial Relay');
+  return { weight: weight || 100, box: shippingProfile(s).box, missing, phone: o.phone || '', carrierLabel: o.shipping_method, cost: o.label_cost_cents };
+}
+
+admin.post('/orders/:id{[0-9]+}/label', async (c) => {
+  const db = c.env.DB;
+  const o = await loadOrder(db, c.req.param('id'));
+  if (!o) return c.notFound();
+  const fail = (msg) => back(c, o.id, 'err=' + encodeURIComponent(msg));
+  if (o.boxtal_order_id) return fail('Cette commande a déjà une étiquette.');
+  const info = await labelInfo(c, o);
+  if (!info) return fail('Pas d\'étiquette possible pour cette commande.');
+  if (info.missing.length) return fail(`Il manque : ${info.missing.join(', ')} (Réglages → Paramètres).`);
+  const s = await getSettings(db);
+  const f = await c.req.parseBody();
+  const num = (k, d, max) => Math.min(max, Math.max(1, parseInt(f[k], 10) || d));
+  const weightG = num('weight_g', info.weight, 30000);
+  const phone = intlPhone(f.phone || o.phone, o.country);
+  if (!phone) return fail('Le téléphone du client est obligatoire pour l\'étiquette (format 06…, ou +32…).');
+  if (phone !== intlPhone(o.phone, o.country)) await db.prepare('UPDATE orders SET phone = ? WHERE id = ?').bind(String(f.phone).slice(0, 40), o.id).run();
+  const pp = pickupOf(o);
+  const op = o.shipping_carrier.split('-')[0];
+  let dropoff = null;
+  try { dropoff = op === 'MONR' ? JSON.parse(s.ship_dropoff_monr || 'null') : null; } catch { dropoff = null; }
+  const shipment = {
+    externalId: `LOCO-${o.id}`,
+    packages: [{
+      type: 'PARCEL', weight: Math.round(weightG) / 1000,
+      length: num('l', info.box.l, 150), width: num('w', info.box.w, 150), height: num('h', info.box.h, 150),
+      value: { value: Math.max(1, Math.round((o.subtotal_cents - (o.discount_cents || 0)) / 100)), currency: 'EUR' },
+      externalId: `LOCO-${o.id}-1`,
+    }],
+    fromAddress: {
+      type: 'BUSINESS',
+      contact: { firstName: s.ship_from_first, lastName: s.ship_from_last, email: s.ship_from_email, phone: intlPhone(s.ship_from_phone), ...(s.ship_from_company ? { company: s.ship_from_company } : {}) },
+      location: { street: s.ship_from_street, city: s.ship_from_city, postalCode: s.ship_from_postal, countryIsoCode: 'FR' },
+    },
+    toAddress: {
+      type: 'RESIDENTIAL',
+      contact: { firstName: o.first_name, lastName: o.last_name, email: o.email, phone },
+      location: { street: [o.address1, o.address2].filter(Boolean).join(', ').slice(0, 140), city: o.city, postalCode: o.postal_code, countryIsoCode: o.country },
+    },
+    ...(pp ? { pickupPointCode: pp.code } : {}),
+    ...(dropoff?.code ? { dropOffPointCode: dropoff.code } : {}),
+  };
+  let res;
+  try {
+    res = await createShippingOrder(c.env, { shippingOfferCode: o.shipping_carrier, labelType: String(f.format) === 'PDF_10x15' ? 'PDF_10x15' : 'PDF_A4', shipment });
+  } catch (e) {
+    const why = e.message === 'error' ? `Boxtal a refusé l'étiquette${e.status ? ` (code ${e.status})` : ''}${e.code ? ` : ${e.code}` : ''}. Vérifie qu'une adresse d'expéditeur et un moyen de paiement sont bien enregistrés dans ton compte Boxtal.` : boxtalReasonFr(e.message);
+    await addEvent(db, o.id, 'note', `Étiquette Boxtal refusée${e.code ? ` (${e.code})` : ''}`);
+    return fail(why);
+  }
+  await db.prepare("UPDATE orders SET boxtal_order_id = ?, label_cost_cents = ?, carrier = ?, updated_at = datetime('now') WHERE id = ?")
+    .bind(res.id, res.priceHt, carrierOf(o.shipping_carrier), o.id).run();
+  await addEvent(db, o.id, 'note', `Étiquette Boxtal créée${res.priceHt != null ? ` (${(res.priceHt / 100).toFixed(2).replace('.', ',')} € HT)` : ''}`);
+  return back(c, o.id, 'ok=label');
+});
+
+// Télécharger l'étiquette : on redemande le lien à Boxtal à chaque fois (il peut expirer)
+admin.get('/orders/:id{[0-9]+}/label.pdf', async (c) => {
+  const o = await c.env.DB.prepare('SELECT id, boxtal_order_id FROM orders WHERE id = ?').bind(Number(c.req.param('id'))).first();
+  if (!o?.boxtal_order_id) return c.notFound();
+  try {
+    const docs = await shippingDocuments(c.env, o.boxtal_order_id);
+    const doc = docs.find((d) => d.type === 'LABEL') || docs[0];
+    if (doc && /^https:\/\//.test(doc.url)) return c.redirect(doc.url, 302);
+    return back(c, o.id, 'err=' + encodeURIComponent('L\'étiquette est encore en préparation chez Boxtal. Réessaie dans une minute.'));
+  } catch (e) { return back(c, o.id, 'err=' + encodeURIComponent(boxtalReasonFr(e.message))); }
+});
+
+// Récupérer le numéro de suivi chez Boxtal
+admin.post('/orders/:id{[0-9]+}/label/refresh', async (c) => {
+  const db = c.env.DB;
+  const o = await loadOrder(db, c.req.param('id'));
+  if (!o?.boxtal_order_id) return c.notFound();
+  let t;
+  try { t = await shippingTracking(c.env, o.boxtal_order_id); } catch (e) { return back(c, o.id, 'err=' + encodeURIComponent(boxtalReasonFr(e.message))); }
+  if (!t?.number) return back(c, o.id, 'err=' + encodeURIComponent('Pas encore de numéro de suivi chez Boxtal. Il arrive en général peu après la création de l\'étiquette.'));
+  const url = /^https:\/\//.test(t.url) ? t.url : trackingUrl(carrierOf(o.shipping_carrier), t.number, o.postal_code);
+  await db.prepare("UPDATE orders SET tracking_number = ?, tracking_url = ?, updated_at = datetime('now') WHERE id = ?").bind(t.number.slice(0, 40), url || '', o.id).run();
+  if (t.number !== o.tracking_number) await addEvent(db, o.id, 'note', `Numéro de suivi : ${t.number}`);
+  return back(c, o.id, 'ok=tracking');
+});
+
+admin.post('/orders/:id{[0-9]+}/label/cancel', async (c) => {
+  const db = c.env.DB;
+  const o = await loadOrder(db, c.req.param('id'));
+  if (!o?.boxtal_order_id) return c.notFound();
+  if (o.status === 'shipped' || o.status === 'delivered') return back(c, o.id, 'err=' + encodeURIComponent('Le colis est déjà expédié : l\'étiquette ne peut plus être annulée ici.'));
+  try { await cancelShippingOrder(c.env, o.boxtal_order_id); } catch (e) {
+    return back(c, o.id, 'err=' + encodeURIComponent(e.message === 'error' ? `Boxtal refuse l'annulation${e.code ? ` (${e.code})` : ''} : le colis est peut-être déjà pris en charge.` : boxtalReasonFr(e.message)));
+  }
+  await db.prepare("UPDATE orders SET boxtal_order_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = '', updated_at = datetime('now') WHERE id = ?").bind(o.id).run();
+  await addEvent(db, o.id, 'note', 'Étiquette Boxtal annulée');
+  return back(c, o.id, 'ok=label_cancelled');
+});
 
 admin.post('/orders/:id{[0-9]+}/ship', async (c) => {
   const db = c.env.DB;
   const order = await loadOrder(db, c.req.param('id'));
   if (!order) return c.notFound();
   const f = await c.req.parseBody();
-  const carrier = ['laposte', 'colissimo', 'other'].includes(f.carrier) ? f.carrier : 'other';
+  const carrier = ['mondialrelay', 'colissimo', 'laposte', 'other'].includes(f.carrier) ? f.carrier : 'other';
   const tracking = String(f.tracking_number || '').replace(/\s+/g, '').toUpperCase().slice(0, 40);
+  // Numéro venu de Boxtal : on garde son lien de suivi
+  const url = tracking && tracking === order.tracking_number && order.tracking_url ? order.tracking_url : trackingUrl(carrier, tracking, order.postal_code);
   if (!['paid', 'preparing'].includes(order.status)) return back(c, order.id, 'err=' + encodeURIComponent('Cette commande ne peut pas être expédiée.'));
   await db.prepare(`UPDATE orders SET status = 'shipped', shipped_at = datetime('now'), updated_at = datetime('now'),
                     carrier = ?, tracking_number = ?, tracking_url = ? WHERE id = ?`)
-    .bind(carrier, tracking || null, trackingUrl(carrier, tracking), order.id).run();
+    .bind(carrier, tracking || '', url || '', order.id).run();
   await addEvent(db, order.id, 'shipped', `Expédiée${tracking ? ` — suivi ${tracking}` : ' (sans numéro de suivi)'}`);
   later(c, notifyOrder(c.env, 'order_shipped', order.id));
   return back(c, order.id, 'ok=shipped');

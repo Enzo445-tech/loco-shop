@@ -19,7 +19,9 @@ export const TERMS = `
 <p>Prices are shown in euros (€), taxes included. Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by SumUp; LOCO Clothings never sees or stores your card details.</p>
 
 <h2>3. Delivery</h2>
-<p>Orders are shipped with tracking, using the carrier you choose at checkout. Delivery times are indicated at checkout and are estimates. For deliveries outside the European Union, customs duties and import taxes may apply and are paid by the customer.</p>
+<p>Orders are shipped with tracking, using the delivery option you choose at checkout: <strong>Mondial Relay</strong> (delivery to a pickup point) or <strong>Colissimo</strong> (home delivery). The options, prices and countries available are shown at checkout and depend on your destination and the weight of your parcel. Delivery times are estimates. For deliveries outside the European Union, customs duties and import taxes may apply and are paid by the customer.</p>
+<p><strong>Pickup point delivery.</strong> If you choose a pickup point, your parcel is delivered to the pickup point you selected at checkout. The carrier lets you know when it is ready to collect. Please collect it with an ID within the period given by the carrier: parcels that are not collected in time are sent back to us. Delivery is complete when you collect your parcel.</p>
+<p><strong>Home delivery.</strong> Please make sure your address is complete and correct. If nobody is available, the carrier may leave a notice or take the parcel to a nearby post office or pickup point.</p>
 <p><strong>Unclaimed parcels.</strong> If a parcel cannot be delivered and comes back to us, we notify you by email. You then have 14 days to contact us to arrange a new shipment (at your expense). After this period, the order may be considered abandoned and the product price is refunded, excluding shipping costs.</p>
 
 <h2>4. Right of withdrawal</h2>
@@ -47,7 +49,7 @@ export const PRIVACY = `
 
 <h2>Data we collect</h2>
 <ul>
-<li><strong>When you order:</strong> name, email address, phone number, shipping address, the products you buy and your order history. Card details are entered on SumUp's secure payment form: we never see or store them.</li>
+<li><strong>When you order:</strong> name, email address, phone number, shipping address, the pickup point you choose (if any), the products you buy and your order history. Card details are entered on SumUp's secure payment form: we never see or store them.</li>
 <li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
 <li><strong>When you contact us:</strong> your name, email address and message.</li>
 <li><strong>When you browse:</strong> our hosting provider processes technical data (IP address, browser type) to deliver the website and protect it from abuse. We do not use advertising or tracking tools.</li>
@@ -69,15 +71,18 @@ export const PRIVACY = `
 <ul>
 <li><strong>Cloudflare</strong> (Cloudflare, Inc.): our technical host. Cloudflare runs the website (Cloudflare Workers), stores our database of orders, customers, messages and return requests (Cloudflare D1), stores files such as product photos, return videos and photos, and our daily backups (Cloudflare R2), protects the website against attacks, and checks that our forms are not sent by robots (Cloudflare Turnstile).</li>
 <li><strong>SumUp</strong>: secure payment processing. You enter your card details directly on SumUp's payment form; SumUp also receives the amount and our order reference.</li>
-<li><strong>Postal and delivery services</strong> (such as La Poste and the carrier you choose at checkout): delivery of your parcel (name, address and, if needed, phone number and email).</li>
+<li><strong>Boxtal</strong> (Boxtal SAS, France): our shipping platform. We use it to find pickup points near the postal code you enter at checkout and to buy shipping labels. It receives the information needed to ship your parcel (name, address or pickup point, phone number and email) and passes it to the carrier.</li>
+<li><strong>Carriers</strong>: <strong>Mondial Relay</strong> (pickup point delivery) and <strong>Colissimo</strong> (La Poste, home delivery) receive the same information to deliver your parcel and to notify you by email or text message when it is on its way or ready to collect.</li>
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
 </ul>
 <p>The code of our website is kept on <strong>GitHub</strong> (GitHub, Inc.). It only contains the program that runs the shop: none of your personal data is stored there.</p>
-<p>The fonts and images of our website are hosted on our own servers: your browser does not contact Google Fonts or any advertising or third-party analytics service when you browse: our visit statistics are counted by our own website. Links to Instagram or TikTok, and the Instagram share button, only open those services if you click them; their own privacy policies then apply.</p>
+<p>The fonts and images of our website are hosted on our own servers: your browser does not contact Google Fonts or any advertising or third-party analytics service when you browse: our visit statistics are counted by our own website.</p>
+<p><strong>Pickup point map.</strong> When you open the pickup point selection at checkout, the map images are loaded from <strong>OpenStreetMap</strong> (OpenStreetMap Foundation, United Kingdom). Like any website, it then receives your IP address and basic browser information, and may keep them for a short time for security and technical purposes, under its own privacy policy. It does not set cookies. The map is only loaded if you open the pickup point selection.</p>
+<p>Links to Instagram or TikTok, and the Instagram share button, only open those services if you click them; their own privacy policies then apply.</p>
 <p>We may also disclose data if required by law or by a court or administrative authority.</p>
 
 <h2>Transfers outside the European Union</h2>
-<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States and may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses.</p>
+<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States and may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses. OpenStreetMap is based in the United Kingdom, which the European Commission recognises as offering an adequate level of data protection. Boxtal, Mondial Relay and Colissimo are based in France.</p>
 
 <h2>Security</h2>
 <p>Our website is only accessible over a secure connection (HTTPS). Access to our shop management is protected by a password and limited to LOCO Clothings. Return videos and photos are stored privately and are never publicly accessible. Backups are encrypted by our host and kept for 30 days.</p>
@@ -112,10 +117,11 @@ export const COOKIES = `
 <h2>What we store</h2>
 <ul>
 <li><strong>Your cart</strong> (loco_cart, stored in your browser): remembers the items in your cart. Kept until you empty your cart or clear your browser data.</li>
-<li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout and your discount code if you go back a step. Deleted when you close the tab.</li>
+<li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout, your discount code and the pickup point you chose if you go back a step. Deleted when you close the tab.</li>
 <li><strong>Your cookie choice</strong> (loco_consent, a small cookie also stored in your browser, kept 12 months): remembers your answer to the cookie banner so we do not ask again.</li>
 <li><strong>Secure payment</strong>: SumUp's payment form may use its own strictly necessary cookies to process your payment safely and prevent fraud.</li>
 <li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks. On the contact and return forms, Cloudflare Turnstile checks that you are not a robot; it does not track you across websites and is not used for advertising.</li>
+<li><strong>Pickup point map</strong>: the map shown when you choose a pickup point at checkout loads its images from OpenStreetMap, which does not set cookies.</li>
 </ul>
 
 <h2>Your choice</h2>

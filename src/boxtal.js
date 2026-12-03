@@ -192,3 +192,61 @@ export function autoPrice(ttc, { minus = 0, round = false } = {}) {
   if (round && p > 0) { const e = Math.floor(p / 100) * 100 + 90; p = e >= p ? e : e + 100; }
   return p;
 }
+
+// ---------- Étiquettes (envois) ----------
+async function send(env, method, path, body) {
+  const call = async () => fetch(BASE(env) + path, {
+    method,
+    headers: { Authorization: `Bearer ${await token(env)}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20000),
+  });
+  let res;
+  try {
+    res = await call();
+    if (res.status === 401) { cached = null; res = await call(); }
+  } catch (e) { if (e instanceof BoxtalError) throw e; throw new BoxtalError('unreachable'); }
+  const j = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errs = (j?.errors || []).map((x) => [x.code, ...(x.parameters || []).map((p) => p.field || p.code)].filter(Boolean).join(' ')).join(' ; ');
+    throw new BoxtalError('error', res.status, String(errs || j?.message || '').slice(0, 300));
+  }
+  return j;
+}
+
+// Téléphone au format international (+33612345678) à partir de ce que le client a tapé
+const DIAL = { FR: '33', BE: '32', LU: '352', DE: '49', NL: '31', ES: '34', IT: '39', PT: '351', AT: '43', IE: '353', BG: '359', HR: '385', CY: '357', CZ: '420', DK: '45', EE: '372', FI: '358', GR: '30', HU: '36', LV: '371', LT: '370', MT: '356', PL: '48', RO: '40', SK: '421', SI: '386', SE: '46', GB: '44', CH: '41', NO: '47', MC: '377' };
+export function intlPhone(raw, country = 'FR') {
+  let p = String(raw || '').replace(/[^\d+]/g, '');
+  if (!p) return '';
+  if (p.startsWith('00')) p = `+${p.slice(2)}`;
+  if (!p.startsWith('+')) p = `+${DIAL[country] || '33'}${p.replace(/^0/, '')}`;
+  return /^\+\d{8,15}$/.test(p) ? p : '';
+}
+
+// Crée l'envoi chez Boxtal (payant) → { id, status, priceHt (centimes) }
+export async function createShippingOrder(env, body) {
+  const j = await send(env, 'POST', '/shipping/v3.1/shipping-order', body);
+  const o = j.content || {};
+  if (!o.id) throw new BoxtalError('error', 0, 'no_id');
+  return { id: String(o.id), status: o.status || '', priceHt: o.deliveryPriceExclTax?.value != null ? Math.round(o.deliveryPriceExclTax.value * 100) : null };
+}
+export async function shippingOrderStatus(env, id) {
+  const j = await send(env, 'GET', `/shipping/v3.1/shipping-order/${encodeURIComponent(id)}`);
+  return j.content || {};
+}
+// Documents (étiquette PDF…) : souvent vides quelques secondes après la création
+export async function shippingDocuments(env, id) {
+  try {
+    const j = await send(env, 'GET', `/shipping/v3.1/shipping-order/${encodeURIComponent(id)}/shipping-document`);
+    return (j.content || []).filter((d) => d.url);
+  } catch (e) { if (e.status === 404 || e.status === 422) return []; throw e; }
+}
+export async function shippingTracking(env, id) {
+  try {
+    const j = await send(env, 'GET', `/shipping/v3.1/shipping-order/${encodeURIComponent(id)}/tracking`);
+    const t = (j.content || [])[0] || null;
+    return t ? { number: t.trackingNumber || '', url: t.packageTrackingUrl || '', status: t.status || '' } : null;
+  } catch (e) { if (e.status === 404 || e.status === 422) return null; throw e; }
+}
+export const cancelShippingOrder = (env, id) => send(env, 'DELETE', `/shipping/v3.1/shipping-order/${encodeURIComponent(id)}`);

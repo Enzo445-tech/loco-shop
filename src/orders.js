@@ -49,6 +49,7 @@ export async function startCheckout(env, settings, origin, body) {
   for (const k of ['first_name', 'last_name', 'address1', 'postal_code', 'city']) {
     if (!customer[k]) throw new CheckoutError('Please fill in all required fields.');
   }
+  if ((customer.phone.match(/\d/g) || []).length < 6) throw new CheckoutError('Please enter a phone number so the carrier can contact you about your delivery.');
   if (!shippingCountries(settings).includes(customer.country)) throw new CheckoutError('We do not ship to this country yet.');
   if (!body?.terms) throw new CheckoutError('Please accept the Terms and Conditions.');
 

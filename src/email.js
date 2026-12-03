@@ -352,11 +352,11 @@ export async function sampleVars(db, settings, key) {
   if (order) order.items = (await db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').bind(order.id).all()).results;
   else {
     order = { id: 1, number: '#100', token: '', first_name: 'Emma', last_name: 'Martin', email: 'emma@example.com', total_cents: 4900, address1: '12 rue des Lilas', address2: '',
-      postal_code: '75011', city: 'Paris', country: 'FR', shipping_method: 'Lettre suivie', created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      postal_code: '75011', city: 'Paris', country: 'FR', shipping_method: 'Mondial Relay pickup point', created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
       items: [{ name: 'SILVER BASIC NECKLACE', variant_label: '', quantity: 1, unit_price_cents: 1400 }, { name: 'LOCO TEE', variant_label: 'M / Black', quantity: 1, unit_price_cents: 3500 }] };
   }
   const v = orderVars(settings, order, fr);
-  if (!v.tracking_number) { v.tracking_number = '1L01234567890'; v._tracking_url = 'https://www.laposte.fr/outils/suivre-vos-envois?code=1L01234567890'; }
+  if (!v.tracking_number) { v.tracking_number = '12345678'; v._tracking_url = 'https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=75011'; }
   const es = emailSettings(settings);
   const money = fr ? eurFr : eurEn;
   Object.assign(v, {
