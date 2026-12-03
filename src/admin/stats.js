@@ -248,7 +248,7 @@ const statsView = (st, period, live) => {
   </div>
   <div class="chart-tip" data-chart-tip hidden></div>
   <script src="/admin-assets/globe-data.js?v=1" defer></script>
-  <script src="/admin-assets/stats.js?v=2" defer></script>`;
+  <script src="/admin-assets/stats.js?v=3" defer></script>`;
 };
 
 // Visiteurs pour le globe : en ligne (5 min) et dernières 24 h

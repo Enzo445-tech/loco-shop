@@ -75,10 +75,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=16">
+<link rel="stylesheet" href="/css/site.css?v=17">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=13" defer></script>
+<script src="/js/site.js?v=14" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
@@ -104,7 +104,7 @@ ${bare ? '' : html`${banner.length ? html`<div class="banner" data-section="bann
     </nav>
     <div class="hdr-icons">
       <button class="icon-btn" type="button" aria-label="Search" data-search-open>${icons.search()}</button>
-      <a class="icon-btn cart-link" href="/cart" aria-label="Cart">${icons.cart()}<span class="cart-count" data-cart-count hidden></span></a>
+      <a class="icon-btn cart-link" href="/cart" aria-label="Cart" aria-controls="cart-drawer" data-cart-open>${icons.cart()}<span class="cart-count" data-cart-count hidden></span></a>
     </div>
   </div>
   <div class="search-bar" data-search hidden>
@@ -152,6 +152,28 @@ ${cookies ? html`<div class="cookie-bar" data-cookie-bar hidden role="dialog" ar
   <p>${cookies.text} <a href="/cookie-policy">Cookie Policy</a></p>
   <div class="cookie-btns"><button type="button" class="btn btn-outline" data-cookie="essential">Essential only</button><button type="button" class="btn btn-light" data-cookie="all">Accept</button></div>
 </div>` : ''}
+<div class="drawer-shade" data-drawer-shade hidden></div>
+<aside class="drawer" id="cart-drawer" data-drawer role="dialog" aria-modal="true" aria-label="Cart" hidden>
+  <div class="drawer-head">
+    <h2>Cart <span class="muted" data-cart-items></span></h2>
+    <button class="icon-btn" type="button" aria-label="Close cart" data-drawer-close>${icons.close()}</button>
+  </div>
+  <div class="drawer-body">
+    <div class="cart-empty" data-cart-empty hidden>
+      <span class="cart-empty-icon">${icons.cart(20)}</span>
+      <p>Your cart is empty</p>
+      <a class="btn btn-outline" href="/products">Explore Products</a>
+    </div>
+    <ul class="cart-lines" data-cart-lines></ul>
+  </div>
+  <div class="drawer-foot" data-cart-full hidden>
+    <div class="row"><span>Subtotal</span><strong data-cart-subtotal>€0.00</strong></div>
+    <ul class="offer-notes" data-cart-offers hidden></ul>
+    <p class="muted">Shipping calculated at checkout.</p>
+    <a class="btn btn-light" href="/checkout">Checkout</a>
+    <a class="drawer-view" href="/cart">View cart</a>
+  </div>
+</aside>
 `}
 </body>
 </html>`;

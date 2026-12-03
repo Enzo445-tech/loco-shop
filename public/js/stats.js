@@ -90,23 +90,72 @@
   }
 
   let mouse = null;
+  // Physique : le globe suit la souris, garde son élan quand on le lâche, ralentit en douceur,
+  // puis la rotation automatique reprend progressivement (sans à-coup).
+  const SPIN = 0.000095; // rotation automatique, en radians par milliseconde
+  const MAXV = 0.012; // élan maximum
+  const LAT = 80 * RAD;
+  let vLon = 0; let vLat = 0; let spin = reduce ? 0 : SPIN; let prev = 0; let trail = [];
+  const clampLat = (v) => Math.max(-LAT, Math.min(LAT, v));
   const loop = (t) => {
-    if (!dragging && !reduce && t - lastMove > 1500) lon0 += 0.0016; // rotation lente vers l'est
+    const dt = prev ? Math.min(48, t - prev) : 16; prev = t;
+    if (!dragging) {
+      if (Math.abs(vLon) > 1e-6 || Math.abs(vLat) > 1e-6) {
+        lon0 += vLon * dt;
+        const lat = lat0 + vLat * dt;
+        lat0 = clampLat(lat);
+        if (lat !== lat0) vLat *= -0.3; // petit rebond aux pôles
+        const f = Math.pow(0.9965, dt); // frottement : l'élan dure environ une seconde
+        vLon *= f; vLat *= f;
+        lastMove = t;
+      } else { vLon = 0; vLat = 0; }
+      // rotation automatique : reprend 1,5 s après le dernier geste, en accélérant doucement
+      const target = !reduce && t - lastMove > 1500 ? SPIN : 0;
+      spin += (target - spin) * (1 - Math.pow(0.9985, dt));
+      lon0 += spin * dt;
+    }
     draw(t);
     requestAnimationFrame(loop);
   };
-  canvas.addEventListener('pointerdown', (e) => { dragging = [e.clientX, e.clientY, lon0, lat0]; canvas.setPointerCapture(e.pointerId); });
+  canvas.style.touchAction = 'none';
+  canvas.style.cursor = 'grab';
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = [e.clientX, e.clientY, lon0, lat0];
+    vLon = 0; vLat = 0; spin = 0;
+    trail = [[performance.now(), lon0, lat0]];
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+  });
   canvas.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     mouse = [e.clientX - r.left, e.clientY - r.top];
     if (!dragging) return;
-    const k = Math.PI / size;
+    const k = 1 / (size * 0.46); // un pixel déplacé = un pixel de surface : le globe « colle » à la souris
     lon0 = dragging[2] - (e.clientX - dragging[0]) * k;
-    lat0 = Math.max(-80 * RAD, Math.min(80 * RAD, dragging[3] + (e.clientY - dragging[1]) * k));
-    lastMove = performance.now();
+    const lat = dragging[3] + (e.clientY - dragging[1]) * k;
+    lat0 = clampLat(lat);
+    if (lat !== lat0) { dragging[3] -= lat - lat0; } // aux pôles, on repart de là sans « coller »
+    const now = performance.now();
+    trail.push([now, lon0, lat0]);
+    while (trail.length > 2 && now - trail[0][0] > 100) trail.shift();
+    lastMove = now;
   });
-  const stop = () => { dragging = null; lastMove = performance.now(); };
+  const stop = () => {
+    if (!dragging) return;
+    dragging = null;
+    canvas.style.cursor = 'grab';
+    const now = performance.now();
+    const first = trail[0]; const last = trail[trail.length - 1];
+    // élan = vitesse des 100 dernières ms ; rien si la souris était immobile avant de lâcher
+    if (!reduce && first && last && now - last[0] < 60 && last[0] - first[0] > 8) {
+      const d = last[0] - first[0];
+      vLon = Math.max(-MAXV, Math.min(MAXV, (last[1] - first[1]) / d));
+      vLat = Math.max(-MAXV, Math.min(MAXV, (last[2] - first[2]) / d));
+    }
+    lastMove = now;
+  };
   canvas.addEventListener('pointerup', stop);
+  canvas.addEventListener('pointercancel', stop);
   canvas.addEventListener('pointerleave', () => { mouse = null; });
   addEventListener('resize', resize);
 

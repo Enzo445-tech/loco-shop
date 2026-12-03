@@ -189,10 +189,7 @@
       if (!v || v.stock <= 0 || buy.hasAttribute('data-upcoming')) return;
       addToCart(v.id, qty.clamp());
       if (e.submitter?.value === 'buy') { location.href = '/cart'; return; }
-      const msg = $('[data-added]');
-      msg.hidden = false;
-      clearTimeout(msg._t);
-      msg._t = setTimeout(() => { msg.hidden = true; }, 5000);
+      openDrawer(); // l'article ajouté s'affiche dans le panier coulissant
     });
   }
 
@@ -460,7 +457,51 @@
 
   // ---------- Page panier ----------
   const cartPage = $('[data-cart-page]');
-  if (cartPage) renderCart();
+  if (cartPage) renderCart(cartPage);
+
+  // ---------- Panier coulissant (icône du panier, ajout d'un article) ----------
+  const drawer = $('[data-drawer]');
+  const shade = $('[data-drawer-shade]');
+  let lastFocus = null;
+  function openDrawer() {
+    if (!drawer) { location.href = '/cart'; return; }
+    lastFocus = document.activeElement;
+    setMenu(false); closeDd();
+    renderCart(drawer);
+    drawer.hidden = false; shade.hidden = false;
+    document.body.classList.add('drawer-open');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      drawer.classList.add('is-open'); shade.classList.add('is-open');
+      $('[data-drawer-close]', drawer).focus({ preventScroll: true });
+    }));
+  }
+  function closeDrawer() {
+    if (!drawer || drawer.hidden) return;
+    drawer.classList.remove('is-open'); shade.classList.remove('is-open');
+    document.body.classList.remove('drawer-open');
+    const done = () => { if (!drawer.classList.contains('is-open')) { drawer.hidden = true; shade.hidden = true; } };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 320);
+    lastFocus?.focus?.({ preventScroll: true });
+  }
+  $$('[data-cart-open]').forEach((a) => a.addEventListener('click', (e) => {
+    if (cartPage || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // page panier déjà ouverte, ou nouvel onglet
+    e.preventDefault();
+    openDrawer();
+  }));
+  $('[data-drawer-close]')?.addEventListener('click', closeDrawer);
+  shade?.addEventListener('click', closeDrawer);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDrawer();
+    // Tab reste dans le panier tant qu'il est ouvert
+    if (e.key === 'Tab' && drawer && !drawer.hidden) {
+      const f = $$('a[href], button:not([disabled]), input', drawer).filter((x) => x.offsetParent);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  // Le panier a changé dans un autre onglet
+  addEventListener('storage', (e) => { if (e.key === CART_KEY) { updateCount(); if (drawer && !drawer.hidden) renderCart(drawer); if (cartPage) renderCart(cartPage); } });
 
   // Offres : celles qui s'appliquent (cochées) et celles presque atteintes
   function offerNotes(box, t) {
@@ -471,7 +512,9 @@
     box.hidden = !on.length && !next.length;
   }
 
-  async function renderCart() {
+  // Remplit le panier (page Panier ou panier coulissant) : root contient les zones data-cart-*
+  async function renderCart(root) {
+    const q$ = (sel) => $(sel, root);
     const items = readCart();
     let lines = [];
     if (items.length) {
@@ -486,11 +529,12 @@
     if (kept.length !== items.length) writeCart(kept);
 
     const n = kept.reduce((s, i) => s + i.q, 0);
-    $('[data-cart-items]').textContent = `${n} ITEM${n === 1 ? '' : 'S'}`;
-    $('[data-cart-empty]').hidden = kept.length > 0;
-    $('[data-cart-full]').hidden = kept.length === 0;
+    q$('[data-cart-items]').textContent = root === drawer ? (n ? `(${n})` : '') : `${n} ITEM${n === 1 ? '' : 'S'}`;
+    q$('[data-cart-empty]').hidden = kept.length > 0;
+    q$('[data-cart-full]').hidden = kept.length === 0;
+    q$('[data-cart-lines]').hidden = kept.length === 0;
     let subtotal = 0;
-    $('[data-cart-lines]').innerHTML = kept.map((i) => {
+    q$('[data-cart-lines]').innerHTML = kept.map((i) => {
       const l = byId.get(i.v);
       subtotal += l.price_cents * i.q;
       const opts = [l.size, l.color].filter(Boolean).join(' / ');
@@ -511,25 +555,25 @@
         <div class="line-total">${money(l.price_cents * i.q)}</div>
       </li>`;
     }).join('');
-    $('[data-cart-subtotal]').textContent = money(subtotal);
+    q$('[data-cart-subtotal]').textContent = money(subtotal);
     // Offres en cours (cadeau, remise…) et ce qu'il manque pour en profiter
     if (kept.length) {
       fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: kept }) })
-        .then((r) => r.json()).then((t) => offerNotes($('[data-cart-offers]'), {
+        .then((r) => r.json()).then((t) => offerNotes(q$('[data-cart-offers]'), {
           offers: t.offers,
           hints: t.hints,
         })).catch(() => {});
-    } else offerNotes($('[data-cart-offers]'), {});
+    } else offerNotes(q$('[data-cart-offers]'), {});
 
-    $$('.cart-line').forEach((li) => {
+    $$('.cart-line', root).forEach((li) => {
       const v = +li.dataset.v;
       bindQty($('[data-qty]', li), (q) => {
         writeCart(readCart().map((i) => (i.v === v ? { ...i, q } : i)));
-        renderCart();
+        renderCart(root);
       });
       $('[data-remove]', li).addEventListener('click', () => {
         writeCart(readCart().filter((i) => i.v !== v));
-        renderCart();
+        renderCart(root);
       });
     });
   }
