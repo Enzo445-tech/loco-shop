@@ -45,7 +45,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
   - `src/admin/shop.js` — livraison, pages, codes promo, sauvegardes (+ anciennes pages Apparence/Diaporama, plus dans le menu)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0011` — toutes appliquées en local et en ligne
+  - `migrations/0001…0012` — toutes appliquées en local et en ligne
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, transporteur ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
@@ -97,11 +97,18 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 14. **Stock rapide** (onglet « Stock rapide » de Produits, `/admin/stock`) : toutes les variantes de tous les produits, champ stock + boutons − / +, recherche et filtre « stock bas » dans le navigateur, lignes modifiées surlignées, Entrée = ligne suivante, alerte si on quitte sans enregistrer. Le serveur applique la **différence** (`o_<id>` = valeur d'origine, `s_<id>` = nouvelle) pour ne pas effacer une vente faite entre-temps.
 
+15. **Statistiques** (menu « Statistiques », `src/admin/stats.js` + `public/js/stats.js`, enregistrement `src/stats.js`, migration 0012) :
+   - Compteur **sans cookie** : `site.js` envoie `POST /api/hit` (vue, puis « ping » toutes les 60 s si l'onglet est visible). Visiteur = SHA-256(jour | IP | navigateur | SESSION_SECRET) tronqué, change chaque jour ; IP jamais stockée. Robots, admin connectée, `?_preview` et navigateurs automatisés ignorés.
+   - Tables `stats_hits` (gardées 400 jours) et `stats_live` (ville approximative via `req.cf`, arrondie, gardée 24 h) ; ménage dans la tâche de nuit (`pruneStats`).
+   - Page : **globe 3D** (canvas, continents en points `public/js/globe-data.js` tiré de world-atlas, en ligne = 5 dernières minutes, rafraîchi toutes les 15 s via `/admin/stats/live`), résumé en phrases, 6 chiffres clés comparés à la période d'avant, graphiques ventes et visites, parcours (visite → produit → panier → paiement → commande), provenance (Instagram, TikTok, Google…), produits (vues, vendus, ventes), pays avec drapeaux. Périodes 7 j / 30 j / 90 j / 12 mois.
+   - Ventes = commandes payées ; commandes de test comptées seulement tant que `payment_test_mode = 1`.
+   - Confidentialité et cookies mentionnent la mesure d'audience sans cookie.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
 2. ~~Prix barré, dupliquer un produit, stock rapide~~ — fait (voir points 12 et 14).
-3. **Statistiques** : visites (compteur sans cookie), ventes par mois / produit / pays, taux de conversion.
+3. ~~Statistiques~~ — fait (voir point 15).
 4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.
 5. Retours éventuels sur l'éditeur visuel après ses essais.
 

@@ -6,6 +6,8 @@ import adminCss from '../public/css/admin.css';
 import adminJs from '../public/js/admin.js';
 import editorJs from '../public/js/editor.js';
 import editorFrameJs from '../public/js/editor-frame.js';
+import statsJs from '../public/js/stats.js';
+import globeDataJs from '../public/js/globe-data.js';
 import robotoMono from '../public/fonts/roboto-mono-400.woff2';
 import openSans400 from '../public/fonts/open-sans-400.woff2';
 import openSans700 from '../public/fonts/open-sans-700.woff2';
@@ -19,6 +21,8 @@ const files = {
   '/admin-assets/admin.js': [adminJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/editor.js': [editorJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/editor-frame.js': [editorFrameJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/stats.js': [statsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/globe-data.js': [globeDataJs, 'text/javascript; charset=utf-8', 'public, max-age=86400'],
   '/fonts/roboto-mono-400.woff2': [robotoMono, 'font/woff2', year],
   '/fonts/open-sans-400.woff2': [openSans400, 'font/woff2', year],
   '/fonts/open-sans-700.woff2': [openSans700, 'font/woff2', year],

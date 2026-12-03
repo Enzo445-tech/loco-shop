@@ -12,6 +12,7 @@ import { editorRoutes } from './editor.js';
 import { customerRoutes } from './customers.js';
 import { offerRoutes } from './offers.js';
 import { domainRoutes } from './domain.js';
+import { statsRoutes } from './stats.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
@@ -337,6 +338,7 @@ returnRoutes(admin, page);
 customerRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
+statsRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

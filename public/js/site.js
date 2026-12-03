@@ -534,3 +534,15 @@
     });
   }
 })();
+
+// ---------- Statistiques de visites : sans cookie, rien n'est stocké sur l'appareil ----------
+(() => {
+  if (new URLSearchParams(location.search).has('_preview') || navigator.webdriver) return;
+  const send = (t) => {
+    const body = JSON.stringify({ t, p: location.pathname, r: t === 'view' ? document.referrer : '' });
+    if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hit', body))) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {});
+  };
+  send('view');
+  // Tant que la page reste ouverte et visible : signal discret toutes les 60 s (visiteurs « en ce moment »)
+  setInterval(() => { if (document.visibilityState === 'visible') send('ping'); }, 60000);
+})();

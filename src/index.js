@@ -8,6 +8,7 @@ import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadRetu
 import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
+import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { quoteCart } from './promos.js';
@@ -231,6 +232,15 @@ app.post('/api/returns/upload', returnsApi((c) => uploadReturnFile(c.env, c.req.
   c.req.header('content-type'), c.req.header('content-length'), c.req.raw.body)));
 app.post('/api/returns', returnsApi(async (c) => createReturn(c.env, await jsonBody(c))));
 
+// ---------- Statistiques de visites (sans cookie) ----------
+app.post('/api/hit', async (c) => {
+  if (isBot(c.req.header('user-agent')) || await isLoggedIn(c)) return c.body(null, 204); // robots et admin non comptés
+  let body = {};
+  try { body = JSON.parse((await c.req.text()).slice(0, 2000)); } catch { /* vide */ }
+  c.executionCtx.waitUntil(recordHit(c.env, c.req.raw, body).catch((e) => console.error('stats', e)));
+  return c.body(null, 204);
+});
+
 // ---------- API panier : prix et stock à jour ----------
 app.post('/api/cart', async (c) => {
   let items = [];
@@ -338,5 +348,6 @@ export default {
   // Tâche de nuit : sauvegarde automatique
   async scheduled(event, env, ctx) {
     ctx.waitUntil(createBackup(env, 'auto').catch((e) => console.error('backup', e)));
+    ctx.waitUntil(pruneStats(env).catch((e) => console.error('stats', e)));
   },
 };

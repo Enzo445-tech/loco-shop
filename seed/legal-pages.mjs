@@ -51,6 +51,7 @@ export const PRIVACY = `
 <li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
 <li><strong>When you contact us:</strong> your name, email address and message.</li>
 <li><strong>When you browse:</strong> our hosting provider processes technical data (IP address, browser type) to deliver the website and protect it from abuse. We do not use advertising or tracking tools.</li>
+<li><strong>Visit statistics:</strong> to understand how our website is used, we count visits without any cookie and without storing your IP address. We record the page viewed, the website you came from, your country, the type of device (phone or computer) and an anonymous code that changes every day, so we cannot recognise you from one day to the next. Your approximate city (provided by our host from your connection) is kept for 24 hours only, to show how many people are browsing right now. These statistics are only seen by us.</li>
 <li><strong>When you send a form</strong> (contact or return request): Cloudflare Turnstile runs a quick security check in your browser to make sure the form is sent by a person and not a robot. It uses technical data about your browser and connection, only for this purpose.</li>
 </ul>
 
@@ -72,7 +73,7 @@ export const PRIVACY = `
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
 </ul>
 <p>The code of our website is kept on <strong>GitHub</strong> (GitHub, Inc.). It only contains the program that runs the shop: none of your personal data is stored there.</p>
-<p>The fonts and images of our website are hosted on our own servers: your browser does not contact Google Fonts or any advertising or analytics service when you browse. Links to Instagram or TikTok, and the Instagram share button, only open those services if you click them; their own privacy policies then apply.</p>
+<p>The fonts and images of our website are hosted on our own servers: your browser does not contact Google Fonts or any advertising or third-party analytics service when you browse: our visit statistics are counted by our own website. Links to Instagram or TikTok, and the Instagram share button, only open those services if you click them; their own privacy policies then apply.</p>
 <p>We may also disclose data if required by law or by a court or administrative authority.</p>
 
 <h2>Transfers outside the European Union</h2>
@@ -86,6 +87,7 @@ export const PRIVACY = `
 <li>Orders and invoices: 10 years, as required by French accounting law.</li>
 <li>Return requests, videos and photos: up to 3 years after the request is closed.</li>
 <li>Contact messages: up to 3 years after our last exchange.</li>
+<li>Visit statistics: approximate city 24 hours; anonymous visit counts 13 months.</li>
 <li>Backups of our database are kept for 30 days.</li>
 </ul>
 
@@ -105,7 +107,7 @@ export const COOKIES = `
 <p>This policy explains what is stored on your device when you visit lococlothings.com.</p>
 
 <h2>In short</h2>
-<p>We only use cookies and storage that are <strong>strictly necessary</strong> for the website to work: your cart, the checkout and the secure payment. We use <strong>no advertising cookies, no tracking cookies and no Google Analytics</strong>.</p>
+<p>We only use cookies and storage that are <strong>strictly necessary</strong> for the website to work: your cart, the checkout and the secure payment. We use <strong>no advertising cookies, no tracking cookies and no Google Analytics</strong>. Our visit statistics are counted without any cookie.</p>
 
 <h2>What we store</h2>
 <ul>

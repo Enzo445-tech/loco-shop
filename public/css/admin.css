@@ -623,3 +623,59 @@ input[type=datetime-local], input[type=date] { width: 100%; min-width: 0; max-wi
 .stock-tbl tr.changed td { background: #fff8e1; }
 .stock-tbl tr.changed input { border-color: #c48a00; box-shadow: 0 0 0 1px #c48a00; }
 .savebar [data-stock-count] { margin-right: 14px; align-self: center; }
+
+/* Statistiques */
+.viz { --series-1: #257de0; }
+.tabs.seg { margin: 0; background: var(--line2, #ebebeb); padding: 3px; border-radius: 10px; }
+.tabs.seg a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.summary { display: flex; gap: 12px; align-items: flex-start; }
+.summary > .ic { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--muted); }
+.summary p { margin: 0; line-height: 1.7; }
+.summary a { color: var(--ink); text-decoration: underline; }
+.stats-top { display: grid; grid-template-columns: minmax(320px, 460px) 1fr; gap: 16px; margin-bottom: 16px; align-items: start; }
+.globe-head { display: flex; align-items: center; gap: 8px; }
+.globe-head h2 { margin: 0; flex: 1; }
+.globe-head b { font-size: 20px; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: #257de0; box-shadow: 0 0 0 0 rgba(37,125,224,.6); animation: livepulse 1.8s infinite; }
+@keyframes livepulse { to { box-shadow: 0 0 0 9px rgba(37,125,224,0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.globe-wrap { margin: 8px auto 4px; max-width: 420px; }
+.globe-wrap canvas { display: block; cursor: grab; touch-action: none; }
+.globe-wrap canvas:active { cursor: grabbing; }
+.globe-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+.globe-legend .lg { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.globe-legend .lg.live { background: #257de0; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #257de0; }
+.globe-legend .lg.today { background: rgba(37,125,224,.4); margin-left: 10px; }
+.live-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.live-list li { display: flex; gap: 8px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 6px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.kpi { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.05); padding: 16px; display: flex; flex-direction: column; gap: 6px; min-height: 112px; }
+.kpi-l { color: var(--muted); font-size: 13px; font-weight: 550; }
+.kpi-v { font-size: 26px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.kpi-d { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 550; }
+.kpi-d .ic { width: 13px; height: 13px; }
+.kpi-d.up { color: var(--green); }
+.kpi-d.down { color: var(--red); }
+.stats-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.stats-2 > .card { margin: 0; }
+.chart { width: 100%; height: auto; display: block; margin-top: 8px; }
+.chart .grid { stroke: #ebebeb; stroke-width: 1; }
+.chart .axis { stroke: #c9c9c9; stroke-width: 1; }
+.chart .tick { font-size: 11px; fill: #707070; font-variant-numeric: tabular-nums; }
+.chart .bar { fill: #257de0; }
+.chart .hit { fill: transparent; }
+.chart .bar-g:hover .bar { fill: #1b64b8; }
+.chart-tip { position: fixed; z-index: 50; transform: translate(-50%, -100%); background: #1a1a1a; color: #fff; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+.funnel { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.fn-row { display: grid; grid-template-columns: 190px 1fr 56px 64px; align-items: center; gap: 10px; font-size: 13px; }
+.fn-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.fn-p { text-align: right; font-variant-numeric: tabular-nums; }
+.fn-bar { height: 10px; background: #f1f1f1; border-radius: 5px; overflow: hidden; }
+.fn-bar i { display: block; height: 100%; background: #257de0; border-radius: 5px; }
+.pad-h { padding: 16px 16px 4px; }
+.ctry { display: flex; align-items: center; gap: 8px; }
+.ctry img { border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+@media (max-width: 1100px) { .stats-top, .stats-2 { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+.stats-right { display: flex; flex-direction: column; gap: 16px; }
+.stats-right > .card { margin: 0; }
+.stats-1 { margin-bottom: 16px; }
