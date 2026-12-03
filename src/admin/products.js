@@ -134,10 +134,18 @@ const editView = ({ p, categories, error }) => {
           <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
           <label class="fld"><span>Prix barré (€)</span><input name="compare_at" value="${euros(p.compare_at_cents)}" inputmode="decimal" placeholder="facultatif"></label>
         </div>
-        <p class="hint">Le prix barré est l'ancien prix, affiché barré à côté du prix (ex. <s>20,00 €</s> 14,00 €), avec la réduction en % sur la photo. Laisse vide s'il n'y a pas de promotion.</p>
+        <p class="hint">Le prix barré est l'ancien prix, affiché barré à côté du prix (ex. <s>20,00 €</s> 14,00 €). Laisse vide s'il n'y a pas de promotion.</p>
         <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
           ${categories.map((c) => html`<option value="${c.id}" ${c.id === p.category_id ? raw('selected') : ''}>${c.name}</option>`)}</select></label>
         <label class="fld"><span>Poids du produit seul (grammes)</span><input name="weight_g" type="number" min="0" max="30000" value="${p.weight_g || 0}" class="num"><small class="hint">Sans l'emballage d'expédition ni les cadeaux : ils sont comptés à part.</small></label>
+      </section>
+      <section class="card">
+        <h2>Étiquette sur la photo</h2>
+        <label class="check"><input type="checkbox" name="badge_on" value="1" data-reveal="badge-box" ${p.badge_on ?? 1 ? raw('checked') : ''}> Afficher une étiquette</label>
+        <div id="badge-box" ${p.badge_on ?? 1 ? '' : raw('hidden')}>
+          <label class="fld"><span>Texte de l'étiquette (anglais)</span><input name="badge_text" value="${p.badge_text || ''}" maxlength="20" placeholder="automatique : -30 %"></label>
+          <p class="hint">Le petit bandeau en haut à gauche de la photo, dans les listes de produits. Exemples : NEW, LIMITED, SALE. Laisse vide pour afficher automatiquement la réduction (ex. -30%) quand il y a un prix barré. « Sold out » et « Available… » restent prioritaires.</p>
+        </div>
       </section>
       <section class="card">
         <h2>Référencement Google</h2>
@@ -207,6 +215,8 @@ function readForm(f) {
     seo_description: String(f.seo_description || '').trim().slice(0, 300),
     price_cents: toCents(f.price),
     compare_at_cents: toCents(f.compare_at),
+    badge_on: f.badge_on ? 1 : 0,
+    badge_text: String(f.badge_text || '').trim().slice(0, 20),
     category_id: Number(f.category_id) || null,
     weight_g: Math.max(0, Math.min(30000, parseInt(f.weight_g, 10) || 0)),
     active: f.active ? 1 : 0,
@@ -302,15 +312,15 @@ export function productRoutes(admin, page) {
     v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);
 
     let id = old?.id;
-    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.category_id, v.active, v.featured, v.weight_g, v.publish_at, v.sales_at];
+    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.badge_on, v.badge_text, v.category_id, v.active, v.featured, v.weight_g, v.publish_at, v.sales_at];
     if (isNew) {
-      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, category_id, active, featured, weight_g, publish_at, sales_at)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, publish_at, sales_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
       id = r.meta.last_row_id;
     }
     const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
     await db.batch([
-      ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, compare_at_cents = ?, category_id = ?,
+      ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, compare_at_cents = ?, badge_on = ?, badge_text = ?, category_id = ?,
                                     active = ?, featured = ?, weight_g = ?, publish_at = ?, sales_at = ? WHERE id = ?`).bind(...fields, id)]),
       db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
       ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
@@ -338,9 +348,9 @@ export function productRoutes(admin, page) {
     if (!p) return c.redirect('/admin/products', 303);
     const name = `${p.name} (copie)`.slice(0, 120);
     const slug = await uniqueSlug(db, 'products', slugify(name));
-    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, category_id, active, featured, weight_g, publish_at, sales_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, NULL, NULL)`)
-      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.category_id, p.weight_g).run();
+    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, publish_at, sales_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, NULL, NULL)`)
+      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.badge_on ?? 1, p.badge_text || '', p.category_id, p.weight_g).run();
     const id = r.meta.last_row_id;
     await db.batch([
       ...p.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),

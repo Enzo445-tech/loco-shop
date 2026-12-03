@@ -45,7 +45,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
   - `src/admin/shop.js` — livraison, pages, codes promo, sauvegardes (+ anciennes pages Apparence/Diaporama, plus dans le menu)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0009` — toutes appliquées en local et en ligne
+  - `migrations/0001…0011` — toutes appliquées en local et en ligne
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, transporteur ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
@@ -87,6 +87,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 12. **Prix barré et duplication** :
    - `products.compare_at_cents` (migration 0010, appliquée local + en ligne) : champ « Prix barré » à côté du prix, doit être plus élevé que le prix. Site : ancien prix barré (`wasPrice`, `salePercent` dans `src/views/layout.js`) sur les cartes + badge « -X% », et sur la fiche produit (mis à jour selon la variante choisie, `data-compare`).
+   - **Étiquette sur la photo** (migration 0011 : `badge_on`, `badge_text`) : carte « Étiquette sur la photo » dans la fiche produit. Texte libre (NEW, SALE…), vide = « -X% » auto si prix barré ; décochée = aucune. « Sold out » / « Available… » restent prioritaires. `productBadge()` dans `src/views/layout.js`.
    - Bouton « Dupliquer » sur la fiche produit admin (`POST /admin/products/:id/duplicate`) : copie masquée « (copie) », mêmes photos (partagées, `cleanupMedia` ne supprime une photo que si plus rien ne l'utilise), variantes avec stock 0 et références vides.
    - Bug corrigé : les routes `:id{[0-9]+|new}` avalaient `/delete`, `/toggle`… (Hono n'encadre pas l'alternative). Toujours écrire `{(?:[0-9]+|new)}`.
 
