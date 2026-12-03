@@ -61,17 +61,25 @@ export const PRIVACY = `
 <li>To keep our accounting records (legal obligation).</li>
 <li>To prevent fraud and keep the website secure (legitimate interest).</li>
 </ul>
-<p>We never sell your data. We only send you marketing emails if you have agreed to it, and you can unsubscribe at any time.</p>
+<p>We only send you marketing emails if you have agreed to it, and you can unsubscribe at any time.</p>
 
 <h2>Who receives it</h2>
-<p>Only the service providers we need to run the shop, and only for that purpose:</p>
+<p>We never sell your data. We only share it with the service providers we need to run the shop, only for the purpose described, and they may not use it for their own purposes.</p>
 <ul>
-<li><strong>SumUp</strong>: payment processing.</li>
-<li><strong>Cloudflare</strong>: website hosting, database, secure storage of files (including return videos and photos) and anti-robot protection of our forms (Turnstile).</li>
-<li><strong>Postal and delivery services</strong> (such as La Poste): delivery of your parcel (name, address and, if needed, phone number).</li>
+<li><strong>Cloudflare</strong> (Cloudflare, Inc.): our technical host. Cloudflare runs the website (Cloudflare Workers), stores our database of orders, customers, messages and return requests (Cloudflare D1), stores files such as product photos, return videos and photos, and our daily backups (Cloudflare R2), protects the website against attacks, and checks that our forms are not sent by robots (Cloudflare Turnstile).</li>
+<li><strong>SumUp</strong>: secure payment processing. You enter your card details directly on SumUp's payment form; SumUp also receives the amount and our order reference.</li>
+<li><strong>Postal and delivery services</strong> (such as La Poste and the carrier you choose at checkout): delivery of your parcel (name, address and, if needed, phone number and email).</li>
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
 </ul>
-<p>Some of these providers may process data outside the European Union. In that case, the transfer is protected by appropriate safeguards, such as the European Commission's standard contractual clauses.</p>
+<p>The code of our website is kept on <strong>GitHub</strong> (GitHub, Inc.). It only contains the program that runs the shop: none of your personal data is stored there.</p>
+<p>The fonts and images of our website are hosted on our own servers: your browser does not contact Google Fonts or any advertising or analytics service when you browse. Links to Instagram or TikTok, and the Instagram share button, only open those services if you click them; their own privacy policies then apply.</p>
+<p>We may also disclose data if required by law or by a court or administrative authority.</p>
+
+<h2>Transfers outside the European Union</h2>
+<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States and may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses.</p>
+
+<h2>Security</h2>
+<p>Our website is only accessible over a secure connection (HTTPS). Access to our shop management is protected by a password and limited to LOCO Clothings. Return videos and photos are stored privately and are never publicly accessible. Backups are encrypted by our host and kept for 30 days.</p>
 
 <h2>How long we keep it</h2>
 <ul>
