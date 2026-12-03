@@ -1,5 +1,6 @@
-// Livraison : pays classés par zone, tarif par zone (prix, livraison offerte, délai affiché)
+// Livraison, façon Shopify : des zones (un nom + des pays), chacune avec un petit tableau de tarifs
 
+// Régions « types » : servent à ranger les pays dans la fenêtre de choix et à créer les zones de départ
 export const ZONES = [
   { id: 'fr', name: 'France métropolitaine', hint: 'Monaco compris (même tarif La Poste).' },
   { id: 'eu', name: 'Union européenne', hint: 'Pas de douane ni de frais d\'import pour le client.' },
@@ -36,86 +37,122 @@ export const zoneOf = (code) => LIST[code]?.[1] || null;
 export const countriesOfZone = (zone) => Object.keys(LIST).filter((k) => LIST[k][1] === zone)
   .sort((a, b) => (a === 'FR' ? -1 : b === 'FR' ? 1 : LIST[a][0].localeCompare(LIST[b][0])));
 
-export function shippingCountries(settings) {
-  return String(settings.shipping_countries || 'FR').split(',').map((c) => c.trim()).filter((c) => LIST[c]);
-}
+export const regionOf = (code) => LIST[code]?.[1] || null;
 
-const int = (v) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) && n >= 0 ? n : null; };
+// ---------- Profil de livraison (réglage JSON « shipping_profile ») ----------
+// {
+//   packaging_g: 0,                         poids de l'emballage, ajouté au poids des articles
+//   zones: [{ id, name, countries: ['FR','MC'], free_over_cents: null,
+//             rates: [{ id, name, days, min_g, max_g, price_cents }] }],
+//   service: ''                             service d'expédition connecté (aucun pour l'instant)
+// }
+// Un tarif sans poids (min_g et max_g vides) vaut pour tous les colis.
+// Plusieurs lignes au même nom = le même choix pour le client, à des poids différents
+// (ex. « Colissimo » 0–250 g 4,90 €, « Colissimo » 251–500 g 6,90 €).
+//
+// Préparé pour un service d'expédition (Boxtal, Sendcloud, Colissimo…) : le jour où on en relie un,
+// `service` dira lequel, et ses prix pourront s'ajouter à ceux du tableau dans methodsFor()
+// (même format de sortie). Le tableau restera la solution de secours si le service ne répond pas.
+export const SHIPPING_SERVICES = [
+  { id: 'boxtal', name: 'Boxtal' },
+  { id: 'sendcloud', name: 'Sendcloud' },
+  { id: 'colissimo', name: 'Colissimo (La Poste)' },
+];
 
-// Tarifs par zone ; à défaut, l'ancien tarif unique s'applique partout
-export function shippingRates(settings) {
-  let saved = {};
-  try { saved = JSON.parse(settings.shipping_rates || '{}') || {}; } catch { /* défaut */ }
-  const oldPrice = int(settings.shipping_price_cents) ?? 0;
-  const oldFree = int(settings.free_shipping_threshold_cents);
-  const DAYS = { fr: '2–4 business days', eu: '3–8 business days', dom: '5–10 business days', europe: '4–10 business days', world: '7–15 business days' };
-  return Object.fromEntries(ZONES.map((z) => {
-    const r = saved[z.id] || {};
-    return [z.id, {
-      price_cents: int(r.price_cents) ?? oldPrice,
-      free_cents: r.price_cents !== undefined ? int(r.free_cents) : (oldFree || null),
-      days: typeof r.days === 'string' ? r.days.slice(0, 60) : DAYS[z.id],
-    }];
+const int = (v) => { if (v === '' || v == null) return null; const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? n : null; };
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+const uid = (p, i) => `${p}${Date.now().toString(36)}${i}`;
+export const DEFAULT_RATE_NAME = 'Standard shipping';
+const DAYS = { fr: '2–4 business days', eu: '3–8 business days', dom: '5–10 business days', europe: '4–10 business days', world: '7–15 business days' };
+
+export function cleanProfile(p) {
+  const used = new Set();
+  const zones = (Array.isArray(p?.zones) ? p.zones : []).slice(0, 30).map((z, i) => ({
+    id: /^[a-z0-9-]{1,30}$/.test(z?.id || '') ? z.id : uid('z', i),
+    name: str(z?.name, 60) || 'Zone',
+    countries: (Array.isArray(z?.countries) ? z.countries : []).filter((c) => LIST[c] && !used.has(c) && used.add(c)),
+    free_over_cents: int(z?.free_over_cents) || null,
+    rates: (Array.isArray(z?.rates) ? z.rates : []).slice(0, 40).map((r, j) => {
+      let min = int(r?.min_g); let max = int(r?.max_g);
+      if (min !== null && max !== null && min > max) [min, max] = [max, min];
+      return {
+        id: /^[a-z0-9-]{1,30}$/.test(r?.id || '') ? r.id : uid('r', `${i}${j}`),
+        name: str(r?.name, 60) || DEFAULT_RATE_NAME,
+        days: str(r?.days, 60),
+        min_g: min || null,
+        max_g: max,
+        price_cents: int(r?.price_cents),
+      };
+    }).filter((r) => r.price_cents !== null),
   }));
+  return { packaging_g: Math.min(5000, int(p?.packaging_g) || 0), zones, service: SHIPPING_SERVICES.some((x) => x.id === p?.service) ? p.service : '' };
 }
 
-// Frais de livraison pour un pays (sans pays : France, ou la première zone active)
+// Anciens réglages (prix par zone, pays cochés, transporteurs) → profil, tant qu'il n'a pas été enregistré
+function legacyProfile(settings) {
+  const on = new Set(String(settings.shipping_countries || 'FR').split(',').map((c) => c.trim()));
+  let old = {};
+  try { old = JSON.parse(settings.shipping_rates || '{}') || {}; } catch { /* rien */ }
+  let methods = [];
+  try { methods = JSON.parse(settings.shipping_methods || '[]') || []; } catch { /* rien */ }
+  const oldPrice = int(settings.shipping_price_cents) ?? 0;
+  const zones = ZONES.map((z) => {
+    const countries = countriesOfZone(z.id).filter((c) => on.has(c));
+    const r = old[z.id] || {};
+    let rates = methods.filter((m) => m?.active !== false && (m?.zones || []).includes(z.id)).flatMap((m) => {
+      let prev = 0;
+      return (m.rates || []).map((t) => { const row = { name: m.name, days: m.days, min_g: prev ? prev + 1 : null, max_g: t.max_g, price_cents: t.price_cents }; prev = t.max_g; return row; });
+    });
+    if (!rates.length) rates = [{ name: DEFAULT_RATE_NAME, days: typeof r.days === 'string' ? r.days : DAYS[z.id], min_g: null, max_g: null, price_cents: int(r.price_cents) ?? oldPrice }];
+    const free = r.price_cents !== undefined ? int(r.free_cents) : int(settings.free_shipping_threshold_cents);
+    return { id: z.id, name: z.name, countries, free_over_cents: free, rates };
+  }).filter((z) => z.countries.length);
+  return cleanProfile({ packaging_g: settings.packaging_weight_g, zones });
+}
+
+export function shippingProfile(settings) {
+  if (settings.shipping_profile) {
+    try { return cleanProfile(JSON.parse(settings.shipping_profile)); } catch { /* repli sur les anciens réglages */ }
+  }
+  return legacyProfile(settings);
+}
+
+const zoneFor = (profile, country) => profile.zones.find((z) => z.countries.includes(country)) || null;
+
+// Pays proposés au client = tous les pays des zones (France d'abord, puis ordre alphabétique)
+export function shippingCountries(settings) {
+  return shippingProfile(settings).zones.flatMap((z) => z.countries)
+    .sort((a, b) => (a === 'FR' ? -1 : b === 'FR' ? 1 : LIST[a][0].localeCompare(LIST[b][0])));
+}
+
+export const packagingWeight = (settings) => shippingProfile(settings).packaging_g;
+const fits = (r, w) => (r.min_g === null || w >= r.min_g) && (r.max_g === null || w <= r.max_g);
+const optionId = (name) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'standard';
+
+// Choix proposés au client pour un pays et un poids d'articles (l'emballage est ajouté ici), du moins cher au plus cher
+// [] = rien ne convient (pays hors zones, ou colis trop lourd pour tous les tarifs)
+export function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false) {
+  const profile = shippingProfile(settings);
+  const zone = zoneFor(profile, country) || (country ? null : profile.zones[0]);
+  if (!zone) return [];
+  const w = (weightG || 0) + profile.packaging_g;
+  const free = freeShipping || (zone.free_over_cents && subtotalCents >= zone.free_over_cents);
+  const seen = new Set();
+  return zone.rates.filter((r) => fits(r, w)).map((r) => {
+    const id = optionId(r.name);
+    if (seen.has(id)) return null;
+    seen.add(id);
+    return { id, name: r.name, description: '', days: r.days, price_cents: free ? 0 : r.price_cents };
+  }).filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
+}
+
 export function shippingFor(settings, subtotalCents, country) {
-  const rates = shippingRates(settings);
-  const zone = zoneOf(country) || zoneOf(shippingCountries(settings)[0]) || 'fr';
-  const r = rates[zone];
-  if (r.free_cents && subtotalCents >= r.free_cents) return 0;
-  return r.price_cents;
+  return methodsFor(settings, country, 0, subtotalCents)[0]?.price_cents ?? 0;
 }
 
 export const deliveryInfo = (settings, country) => {
-  const zone = zoneOf(country);
-  return zone ? { zone, days: shippingRates(settings)[zone].days, customs: zone === 'europe' || zone === 'world' || zone === 'dom' } : null;
+  const zone = zoneFor(shippingProfile(settings), country);
+  if (!zone) return null;
+  const region = regionOf(country);
+  return { zone: zone.id, days: zone.rates[0]?.days || '', customs: region === 'europe' || region === 'world' || region === 'dom' };
 };
-
-// ---------- Transporteurs (réglage JSON « shipping_methods ») ----------
-// { id, name, description, days, zones: ['fr','eu'…], rates: [{ max_g, price_cents }], free_cents, active }
-// Le client choisit un transporteur au paiement ; le prix dépend de la tranche de poids du colis.
-const str = (v, max) => String(v ?? '').trim().slice(0, max);
-const zoneIds = new Set(ZONES.map((z) => z.id));
-
-export function cleanMethods(list) {
-  return (Array.isArray(list) ? list : []).slice(0, 20).map((m, i) => ({
-    id: /^[a-z0-9-]{1,30}$/.test(m?.id || '') ? m.id : `m${Date.now().toString(36)}${i}`,
-    name: str(m?.name, 60),
-    description: str(m?.description, 160),
-    days: str(m?.days, 60),
-    zones: (Array.isArray(m?.zones) ? m.zones : []).filter((z) => zoneIds.has(z)),
-    rates: (Array.isArray(m?.rates) ? m.rates : []).slice(0, 30)
-      .map((r) => ({ max_g: int(r?.max_g), price_cents: int(r?.price_cents) }))
-      .filter((r) => r.max_g && r.price_cents !== null)
-      .sort((a, b) => a.max_g - b.max_g),
-    free_cents: int(m?.free_cents) || null,
-    active: m?.active !== false,
-  })).filter((m) => m.name);
-}
-
-export function shippingMethods(settings) {
-  try { return cleanMethods(JSON.parse(settings.shipping_methods || '[]')); } catch { return []; }
-}
-
-export const packagingWeight = (settings) => int(settings.packaging_weight_g) || 0;
-
-// Transporteurs possibles pour un pays et un poids, avec leur prix
-// Sans transporteur réglé : l'ancien tarif par zone sert de « Standard shipping »
-export function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false) {
-  const zone = zoneOf(country) || zoneOf(shippingCountries(settings)[0]) || 'fr';
-  const all = shippingMethods(settings);
-  if (!all.length) {
-    const r = shippingRates(settings)[zone];
-    const price = freeShipping || (r.free_cents && subtotalCents >= r.free_cents) ? 0 : r.price_cents;
-    return [{ id: 'standard', name: 'Standard shipping', description: '', days: r.days, price_cents: price }];
-  }
-  const w = weightG + packagingWeight(settings);
-  return all.filter((m) => m.active && m.zones.includes(zone)).map((m) => {
-    const rate = m.rates.find((r) => w <= r.max_g);
-    if (!rate) return null; // colis trop lourd pour ce transporteur
-    const free = freeShipping || (m.free_cents && subtotalCents >= m.free_cents);
-    return { id: m.id, name: m.name, description: m.description, days: m.days, price_cents: free ? 0 : rate.price_cents };
-  }).filter(Boolean);
-}

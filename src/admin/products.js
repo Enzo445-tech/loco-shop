@@ -178,6 +178,13 @@ const stockView = ({ rows, threshold }) => html`
     <input type="search" placeholder="Rechercher un produit, une taille, une couleur, une référence…" aria-label="Rechercher" data-stock-search>
     <label class="check"><input type="checkbox" data-stock-low> Stock bas uniquement (${threshold} ou moins)</label>
   </div>
+  <form method="post" action="/admin/stock/threshold" class="card stock-alert">
+    <label for="lst">${icon('alert')}<b>Alerte de stock bas</b> : prévenir quand il reste</label>
+    <input id="lst" name="low_stock_threshold" type="number" min="0" max="999" value="${threshold}" class="num">
+    <span>article(s) ou moins</span>
+    <button class="btn small" type="submit">Enregistrer</button>
+    <small class="hint">Badge « Bas » ici et dans Produits, chiffre sur l'accueil, et e-mail d'alerte quand le seuil est franchi.</small>
+  </form>
   <form method="post" action="/admin/stock" data-stock-form>
     <section class="card flush">
       ${rows.length ? html`<table class="tbl big stock-tbl">
@@ -348,6 +355,13 @@ export function productRoutes(admin, page) {
     }
     if (stmts.length) await db.batch(stmts.slice(0, 2000));
     return c.redirect(`/admin/stock?ok=${stmts.length ? 'stock' : 'nochange'}`, 303);
+  });
+
+  admin.post('/stock/threshold', async (c) => {
+    const f = await c.req.parseBody();
+    const n = Math.max(0, Math.min(999, parseInt(f.low_stock_threshold, 10) || 0));
+    await c.env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind('low_stock_threshold', String(n)).run();
+    return c.redirect('/admin/stock?ok=settings', 303);
   });
 
   const categoriesOf = (db) => db.prepare('SELECT * FROM categories ORDER BY position, id').all().then((r) => r.results);

@@ -374,8 +374,9 @@
       const note = $('[data-sum-delivery]', root);
       if (note) {
         const d = t.delivery;
-        note.hidden = !d;
-        if (d) note.textContent = `Delivery: ${d.days}.${d.customs ? ' Import duties and taxes may apply on delivery.' : ''}`;
+        const txt = d ? [d.days ? `Delivery: ${d.days}.` : '', d.customs ? 'Import duties and taxes may apply on delivery.' : ''].filter(Boolean).join(' ') : '';
+        note.hidden = !txt;
+        note.textContent = txt;
       }
       $('[data-sum-total]', root).textContent = money(t.total);
     };

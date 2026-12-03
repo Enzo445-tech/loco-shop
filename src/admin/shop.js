@@ -2,7 +2,7 @@
 import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { cleanMethods, COUNTRIES, countriesOfZone, packagingWeight, shippingMethods, shippingRates, ZONES } from '../shipping.js';
+import { cleanProfile, COUNTRIES, countriesOfZone, SHIPPING_SERVICES, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
@@ -10,7 +10,7 @@ import { eur, icon } from './views.js';
 import { logoutEverywhere, securityInfo } from './auth.js';
 import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
 
-const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison et stock', 'Prix de la livraison, pays livrés et alerte de stock bas.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
+const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison', 'Où tu livres et combien ça coûte au client.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
 const head = (tab, _t, actions = '') => html`
   <header class="ph"><div><h1>${TITLES[tab][0]}</h1><p class="muted">${TITLES[tab][1]}</p></div>${actions}</header>`;
 
@@ -87,57 +87,43 @@ const lookView = (s) => html`
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 
-// ---------- Livraison et stock ----------
-const flag = (code) => html`<img class="flag" src="/media/flags/${code.toLowerCase()}.svg" alt="" width="20" height="15" loading="lazy">`;
-const shippingView = (s) => {
-  const on = new Set(String(s.shipping_countries || '').split(',').map((x) => x.trim()));
-  const rates = shippingRates(s);
-  const methods = shippingMethods(s);
+// ---------- Livraison (zones + petit tableau de tarifs, façon Shopify) ----------
+// Tout est construit dans le navigateur (public/js/admin.js, [data-ship]) à partir du JSON du profil
+const shippingView = (s, { noWeight }) => {
+  const profile = shippingProfile(s);
+  const countries = ZONES.map((z) => ({ id: z.id, name: z.name, list: countriesOfZone(z.id).map((code) => [code, COUNTRIES[code]]) }));
   return html`
   ${head('shipping', 'Boutique')}
-  <form method="post" action="/admin/shop/settings" class="settings">
+  <form method="post" action="/admin/shop/settings" class="settings" data-ship-form>
     <input type="hidden" name="section" value="shipping">
-    <section class="card">
-      <h2>Transporteurs</h2>
-      <p class="hint">Comme sur Shopify : au moment de payer, le client voit les transporteurs qui livrent son pays et acceptent le poids de son colis, avec le nom, la description, le délai et le prix, et il en choisit un.
-        ${methods.length ? '' : html`<br><b>Aucun transporteur pour l'instant :</b> c'est le prix par zone (plus bas) qui s'applique.`}</p>
-      <input type="hidden" name="shipping_methods" value="${JSON.stringify(methods)}">
-      <div class="carriers" data-carriers data-zones="${JSON.stringify(ZONES.map((z) => ({ id: z.id, name: z.name })))}"></div>
+    <input type="hidden" name="shipping_profile" value="${JSON.stringify(profile)}">
+    <section class="card ship-how">
+      <ol>
+        <li><b>Une zone</b> = un groupe de pays qui ont les mêmes prix (ex. France, Europe).</li>
+        <li><b>Dans chaque zone, un petit tableau de tarifs</b> : nom vu par le client, délai, poids du colis (facultatif) et prix.</li>
+        <li>Au paiement, le client voit les tarifs de sa zone qui correspondent au poids de son colis, et il choisit.</li>
+      </ol>
+      <p class="hint">Poids vide = tous les colis. Deux lignes avec le même nom = un seul choix pour le client, au prix de la ligne qui correspond au poids (ex. « Colissimo » de 0 à 250 g, puis de 251 à 500 g). Le nom et le délai sont en anglais, car le client les voit.</p>
     </section>
+    <div data-ship data-countries="${JSON.stringify(countries)}" data-noweight="${noWeight}"></div>
     <section class="card">
       <h2>Poids de l'emballage</h2>
-      <label class="fld"><span>Ajouté au poids des articles pour choisir la tranche de prix</span><span class="prefix suffix num-wide"><input name="packaging_weight_g" inputmode="numeric" value="${packagingWeight(s) || ''}" placeholder="0"><em>g</em></span></label>
-      <p class="hint">Le poids d'une fiche produit = le produit seul. Mets ici le poids moyen de ton emballage (enveloppe, papier, carte…), pour que le bon tarif soit choisi.</p>
+      <div class="ship-pack">
+        <span class="prefix suffix num-wide"><input inputmode="numeric" value="${profile.packaging_g || ''}" placeholder="0" aria-label="Poids de l'emballage" data-ship-pack><em>g</em></span>
+        <p class="hint">Ajouté au poids des articles pour choisir la bonne ligne du tableau. Le poids d'une fiche produit = le produit seul ; mets ici le poids moyen de ton emballage (enveloppe, papier, carte…).</p>
+      </div>
     </section>
-    <h2 class="sec-h">Pays livrés${methods.length ? '' : ' et prix par zone'}</h2>
-    <p class="hint">Coche les pays où tu livres : seuls ceux-là sont proposés au client au moment de payer.</p>
-    ${ZONES.map((z) => {
-      const r = rates[z.id];
-      const codes = countriesOfZone(z.id);
-      const n = codes.filter((c) => on.has(c)).length;
-      return html`
-      <section class="card zone" data-zone>
-        <header class="zone-head">
-          <div><h2>${z.name}</h2><p class="hint">${z.hint}</p></div>
-          <span class="badge ${n ? 'b-green' : 'b-grey'}" data-zone-count>${n ? `${n} pays actif${n > 1 ? 's' : ''}` : 'Aucun pays'}</span>
-        </header>
-        ${methods.length ? '' : html`<div class="zone-rates">
-          <label class="fld"><span>Prix de la livraison</span><span class="prefix"><em>€</em><input name="price_${z.id}" value="${euros(r.price_cents)}" inputmode="decimal" placeholder="0,00"></span><small class="hint">0 = gratuite</small></label>
-          <label class="fld"><span>Offerte à partir de</span><span class="prefix"><em>€</em><input name="free_${z.id}" value="${euros(r.free_cents)}" inputmode="decimal" placeholder="jamais"></span><small class="hint">Après code promo. Vide = jamais.</small></label>
-          <label class="fld"><span>Délai affiché au client (anglais)</span><input name="days_${z.id}" value="${r.days}" maxlength="60" placeholder="ex. 2–4 business days"></label>
-        </div>`}
-        <div class="zone-countries">
-          <div class="zone-tools"><span class="ef-l">Pays</span>${codes.length > 2 ? html`<button type="button" class="link" data-zone-all>Tout cocher</button><button type="button" class="link" data-zone-none>Tout décocher</button>` : ''}</div>
-          <div class="countries">${codes.map((code) => html`<label class="check country"><input type="checkbox" name="countries" value="${code}" ${checked(on.has(code))}>${flag(code)}<span>${COUNTRIES[code]}</span></label>`)}</div>
-        </div>
-      </section>`;
-    })}
     <section class="card">
-      <h2>Alerte de stock bas</h2>
-      <label class="fld"><span>Prévenir quand il reste … articles ou moins</span><input name="low_stock_threshold" type="number" min="0" max="999" value="${s.low_stock_threshold || 3}" class="num"></label>
-      <p class="hint">Visible sur l'accueil de l'admin et dans la liste des produits.</p>
+      <h2>Tester comme un client</h2>
+      <p class="hint">Choisis un pays et un poids : tu vois exactement ce que le client verra au paiement (avec les réglages de cette page, même pas encore enregistrés).</p>
+      <div class="ship-test" data-ship-test></div>
     </section>
-    <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
+    <section class="card ship-service">
+      <h2>Service d'expédition</h2>
+      <p><span class="badge b-grey">Aucun service connecté</span></p>
+      <p class="hint">Pour l'instant, les prix viennent de ton tableau. Plus tard, tu pourras relier un service comme ${SHIPPING_SERVICES.map((x) => x.name).join(', ')} : il calculera les prix tout seul avec le poids du colis et le pays, et imprimera les étiquettes. Tes zones et ton poids d'emballage serviront tels quels, et ton tableau restera la solution de secours si le service ne répond pas.</p>
+    </section>
+    <div class="savebar"><span class="muted" data-ship-dirty></span><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 };
 
@@ -343,7 +329,11 @@ export function shopRoutes(admin, page) {
     await logoutEverywhere(c);
     return c.redirect('/admin/login', 303);
   });
-  admin.get('/shop/shipping', (c) => page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c)) }));
+  admin.get('/shop/shipping', async (c) => {
+    // Produits en ligne sans poids : utile seulement si des tarifs dépendent du poids (affiché par le navigateur)
+    const r = await c.env.DB.prepare('SELECT COUNT(*) n FROM products WHERE active = 1 AND COALESCE(weight_g, 0) = 0').first();
+    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { noWeight: r?.n || 0 }) });
+  });
 
   admin.post('/shop/settings', async (c) => {
     const f = await c.req.parseBody({ all: true });
@@ -365,24 +355,15 @@ export function shopRoutes(admin, page) {
       if (day('return_ext_from')) out.return_ext_from = day('return_ext_from');
       if (day('return_ext_until')) out.return_ext_until = day('return_ext_until');
     } else if (section === 'shipping') {
-      let methods = [];
-      try { methods = cleanMethods(JSON.parse(one('shipping_methods') || '[]')); } catch { /* vide */ }
-      out.shipping_methods = JSON.stringify(methods);
-      out.packaging_weight_g = String(Math.max(0, Math.min(5000, parseInt(one('packaging_weight_g'), 10) || 0)));
-      const rates = {};
-      // Sans champs de prix par zone (masqués quand il y a des transporteurs), les anciens tarifs sont gardés
-      if (!('price_fr' in f)) Object.assign(rates, JSON.parse(c.get('settings')?.shipping_rates || '{}'));
-      else for (const z of ZONES) {
-        const price = toCents(one(`price_${z.id}`));
-        const free = toCents(one(`free_${z.id}`));
-        if (Number.isNaN(price) || Number.isNaN(free)) return c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(`Montant invalide pour « ${z.name} » (ex. 4,90).`), 303);
-        rates[z.id] = { price_cents: price ?? 0, free_cents: free || null, days: String(one(`days_${z.id}`) || '').trim().slice(0, 60) };
-      }
-      out.shipping_rates = JSON.stringify(rates);
-      out.low_stock_threshold = String(Math.max(0, Math.min(999, parseInt(one('low_stock_threshold'), 10) || 0)));
-      const countries = arr(f.countries).filter((x) => COUNTRIES[x]);
-      if (!countries.length) return c.redirect('/admin/shop/shipping?err=' + encodeURIComponent('Coche au moins un pays de livraison.'), 303);
-      out.shipping_countries = countries.join(',');
+      const back = (msg) => c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(msg), 303);
+      let profile;
+      try { profile = cleanProfile(JSON.parse(one('shipping_profile') || '{}')); } catch { return back('Réglages illisibles, recharge la page.'); }
+      const zones = profile.zones.filter((z) => z.countries.length);
+      if (!zones.length) return back('Ajoute au moins une zone avec un pays.');
+      const empty = zones.find((z) => !z.rates.length);
+      if (empty) return back(`La zone « ${empty.name} » n'a aucun tarif : ajoute au moins une ligne avec un prix (0 pour gratuit).`);
+      out.shipping_profile = JSON.stringify(profile);
+      out.shipping_countries = zones.flatMap((z) => z.countries).join(','); // gardé pour les anciennes sauvegardes
     } else return c.redirect('/admin/shop', 303);
     const db = c.env.DB;
     await db.batch(Object.entries(out).map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, v)));

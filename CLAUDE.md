@@ -43,10 +43,14 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/admin/index.js` — admin (tableau de bord, commandes, remboursements par article, messages) ; `auth.js` connexion
   - `src/admin/editor.js` + `public/js/editor.js` + `public/js/editor-frame.js` — **éditeur visuel** (brouillon dans le réglage `draft`, « Publier » le copie dans les réglages)
   - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
-  - `src/admin/shop.js` — livraison, pages, codes promo, sauvegardes (+ anciennes pages Apparence/Diaporama, plus dans le menu)
+  - `src/admin/shop.js` — Paramètres (TVA, délai de retour, sécurité), Livraison, sauvegardes (+ anciennes pages Apparence/Diaporama/Pages, plus dans le menu)
+  - `src/shipping.js` — **livraison** (zones + tableau de tarifs, voir point 23) ; éditeur côté navigateur en fin de `public/js/admin.js` (`[data-ship]`)
+  - `src/returns.js` + `public/js/returns.js` — formulaire de retour public ; `src/legal.js` — conditions, motifs de refus, `returnDeadline()`
+  - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
+  - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0012` — toutes appliquées en local et en ligne
-  - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, transporteur ; sert à `/api/quote`, au paiement et à la commande
+  - `migrations/0001…0015` — toutes appliquées en local et en ligne
+  - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
 - Mode test SumUp actif (`payment_test_mode = 1`) : les paiements passent par le compte sandbox.
@@ -62,7 +66,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 7. **Pages spéciales et retours** :
    - **Page 404** et **page « boutique fermée »** personnalisables dans l'éditeur visuel (groupe « Pages spéciales »). Interrupteur « Fermer la boutique » : les visiteurs voient la page de fermeture (503), l'admin connectée voit le site avec un bandeau. `/order/…` et `/returns` restent accessibles. Code : `src/special.js`.
-   - **Livraison par zones** (France, Union européenne, Outre-mer, Europe hors UE, Reste du monde) : prix, livraison offerte dès…, délai affiché au client, pays rangés avec petits drapeaux (`seed/media/flags`, servis sur `/media/flags/`). Code : `src/shipping.js` (réglage JSON `shipping_rates`). Les tarifs en ligne sont encore à 0 tant qu'elle ne les a pas saisis.
+   - **Livraison par zones** (France, Union européenne, Outre-mer, Europe hors UE, Reste du monde) : prix, livraison offerte dès…, délai affiché au client, pays rangés avec petits drapeaux (`seed/media/flags`, servis sur `/media/flags/`). **Remplacé par le système du point 23** (zones + tableau de tarifs).
    - **Formulaire de retour** `/returns` (lien « Returns » dans Customer Care, au-dessus de Holiday Returns) : n° de commande + e-mail, choix des articles, remboursement ou échange, motif, description, jusqu'à 6 photos (réduites dans le navigateur) et 1 vidéo (50 Mo max). Fichiers privés dans R2 `returns/<id commande>/` (bloqués sur `/media`, servis seulement via l'admin). Admin : menu **Retours** (`src/admin/returns.js`), statuts Nouvelle → Acceptée → Colis reçu → Remboursée/Échangée (ou Refusée), note interne, encart sur la fiche commande. Code public : `src/returns.js`, `public/js/returns.js`. Table `return_requests` (migration 0008), incluse dans les sauvegardes.
 
 8. **Clients** (`src/admin/customers.js`, menu « Clients ») : liste tirée des commandes payées, regroupée par e-mail (minuscules), recherche (nom, e-mail, téléphone, ville, n° de commande), tri, chiffres (clients, fidèles, dépense moyenne, nouveaux du mois). Fiche `/admin/customers/view?email=…` : total dépensé net, commandes, articles achetés, messages reçus, retours, dernière adresse. Bouton « Fiche client » sur chaque commande. Pas de table dédiée.
@@ -76,7 +80,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Retours** : conditions affichées sur `/returns` = mêmes que dans les CGV (`src/legal.js`) ; **vidéo obligatoire** (produit sous toutes ses faces, en le faisant tourner, problème bien visible, sinon refus possible).
    - **CGV, confidentialité, cookies réécrites** (retour à la charge du client sauf erreur de LOCO ; pas d'identité vendeur pour l'instant, à ajouter plus tard : nom, statut, SIRET, adresse). FAQ et Holiday Returns renvoient vers le formulaire de retour. Si elle modifie le texte de retour dans les CGV via l'éditeur, le formulaire ne suit pas : modifier `src/legal.js` puis régénérer.
    - **Menu Offres** (remplace « Codes promo ») : offres automatiques (produit cadeau précis ajouté à 0 €, remise auto %/€, livraison offerte) avec condition nb d'articles / montant / catégorie, période ; onglet Codes promo. Code et remise auto ne se cumulent pas (le meilleur gagne) ; cadeau et livraison offerte se cumulent. Lignes cadeau : `order_items.is_gift = 1`.
-   - **Transporteurs** (Livraison et stock) : nom, description, délai, zones, tranches de poids → prix, livraison offerte dès…, actif ; le **client choisit** au paiement (`orders.shipping_method`). Poids de l'emballage (`packaging_weight_g`) ajouté pour choisir la tranche. Sans transporteur, l'ancien prix par zone s'applique (« Standard shipping »). En ligne, aucun transporteur saisi pour l'instant.
+   - ~~Transporteurs~~ (**remplacés par le point 23**, ancien fonctionnement : nom, description, délai, zones, tranches de poids → prix, livraison offerte dès…, actif ; le **client choisit** au paiement (`orders.shipping_method`). Poids de l'emballage (`packaging_weight_g`) ajouté pour choisir la tranche. Sans transporteur, l'ancien prix par zone s'applique (« Standard shipping »). En ligne, aucun transporteur n'avait été saisi.)
 
 10. **Numéros de commande `#100, #101, #102…`** (`orderNumber()` dans `src/orders.js` : `#` + 99 + id ; la commande d'id 1 = #100). Les 8 commandes de test ont été renumérotées #100…#107. Formulaire de retour : le client peut taper « 101 », « #101 » ou « n°101 » (anciens LOCO-1001 encore acceptés). La référence envoyée à SumUp reste `LOCO-<id>-…` (sans #). Les numéros de retour restent `RET-…`.
 
@@ -143,14 +147,24 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Bandeau cookies qui clignotait** : le choix est aussi gardé dans un cookie `loco_consent=all|essential` (1 an, posé par `site.js`, recopié depuis l'ancien localStorage) ; si le cookie est présent, le serveur ne met plus le bandeau dans la page (`layout.js`), sauf aperçu de l'éditeur et page Cookie Policy (pour « Change my cookie settings »). Phrase de la Cookie Policy mise à jour (en ligne + `seed/legal-pages.mjs`).
    - **Filtres** (catégories / tri) dans la police du site (`--mono`, 400). **Pied de page** : titres en écriture normale mais un peu plus grands (18 px, 19 px sur ordinateur ; elle a refusé le gras + majuscules), liens un peu atténués. Police `public/fonts/roboto-mono-700.woff2` (latin) disponible.
 
+23. **Livraison refaite, façon Shopify** (3 décembre 2026, elle trouvait l'ancienne page « brouillon ») — menu Réglages → **Livraison** (`/admin/shop/shipping`) :
+   - Un seul réglage JSON **`shipping_profile`** : `{ packaging_g, zones: [{ id, name, countries: [codes], free_over_cents, rates: [{ id, name, days, min_g, max_g, price_cents }] }], service: '' }`. `cleanProfile()` le nettoie (un pays dans une seule zone, poids inversés remis dans l'ordre, lignes sans prix retirées).
+   - Tant qu'il n'a jamais été enregistré, `shippingProfile()` le **déduit des anciens réglages** (`shipping_countries`, `shipping_rates`, `shipping_methods`, `packaging_weight_g`) : c'est le cas **en ligne** (zones France + Union européenne, « Standard shipping » à 0 €). À l'enregistrement, `shipping_countries` est aussi réécrit (pour les anciennes sauvegardes). Les anciens réglages ne servent plus sinon.
+   - Page admin (construite en JS depuis le champ caché `shipping_profile`) : carte par zone (nom modifiable, pays en pastilles avec drapeau → fenêtre « Pays de la zone » rangée par région avec recherche, pays déjà pris grisés), **petit tableau** Nom vu par le client | Délai affiché | Poids de … à … g | Prix, « Ajouter une ligne », « Livraison offerte dès … € » ; « Ajouter une zone » ; poids de l'emballage ; **« Tester comme un client »** (pays + poids + panier → ce que voit le client, même calcul que le serveur) ; carte « Service d'expédition : aucun connecté ». Alertes : produits en ligne sans poids (si des lignes utilisent le poids), poids au-delà duquel plus aucune ligne ne convient.
+   - Règles (`methodsFor`) : poids = articles + cadeaux + emballage ; poids vide = tous les colis ; une ligne convient si `min_g ≤ poids ≤ max_g` ; **lignes au même nom = un seul choix** (id = nom en minuscules, ex. `colissimo`, stable quand le poids change) ; triés du moins cher au plus cher ; gratuits si panier (après réduction) ≥ `free_over_cents` ou offre « livraison offerte ». Aucun choix = la commande est refusée (« We cannot ship… »). Mention douane selon la région du pays (`regionOf` : dom / europe / world). Pays proposés au paiement = pays des zones.
+   - **Préparé pour une API d'expédition** (Boxtal, Sendcloud, Colissimo… `SHIPPING_SERVICES`) : `service` dans le profil, et `methodsFor()` est l'endroit où ajouter les prix du service (même format de sortie), le tableau restant en secours. Rien de branché.
+   - **Stock séparé** : le seuil d'alerte de stock bas (`low_stock_threshold`) se règle maintenant dans Produits → **Stock rapide** (petit encadré, `POST /admin/stock/threshold`).
+   - Le délai vide n'affiche plus « Delivery: . » au paiement (`site.js`).
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0015 appliquées en local et en ligne. Rien en attente de déploiement.
-- Dernières choses faites : statistiques avec globe (point 15), audit et tests de sécurité (point 16).
+- Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
+- Versions des fichiers : site.css v=22, site.js v=18, admin.css v=27, admin.js v=17, editor.js v=10, returns.js v=4.
 - **Prochaine étape prévue : relier Brevo avec elle (point 20, « Reste à faire »)**, puis Postmark (partie B).
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :
   - vérifier la carte Sécurité (Réglages → Paramètres) : si « mot de passe trop court », remplacer le secret `ADMIN_PASSWORD` dans Cloudflare par une phrase de 12 caractères ou plus ;
   - activer la validation en deux étapes sur Cloudflare et GitHub ;
-  - saisir les tarifs de livraison et les transporteurs (encore à 0 en ligne) ;
+  - saisir ses vrais tarifs dans **Livraison** (en ligne : France + UE à 0 € pour l'instant), et les poids des produits si elle met des tarifs au poids ;
   - plus tard : identité vendeur pour les CGV (nom, statut, SIRET, adresse), version noire du logo si fond clair.
 - Facultatif : créer le secret `SESSION_SECRET` en ligne (valeur aléatoire, saisie par elle dans Cloudflare). Pas obligatoire : les stats ont un sel de secours.
 
