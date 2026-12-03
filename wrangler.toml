@@ -12,12 +12,12 @@ crons = ["17 2 * * *"]
 # Fichiers fixes (polices, CSS, JS) intégrés directement dans le code du site
 [[rules]]
 type = "Text"
-globs = ["**/*.css", "**/public/js/*.js"]
+globs = ["**/*.css", "**/public/js/*.js", "**/*.webmanifest"]
 fallthrough = true
 
 [[rules]]
 type = "Data"
-globs = ["**/*.woff2"]
+globs = ["**/*.woff2", "**/*.png"]
 fallthrough = true
 
 # Base de données (produits, catégories, pages, commandes…)

@@ -11,6 +11,10 @@ import globeDataJs from '../public/js/globe-data.js';
 import robotoMono from '../public/fonts/roboto-mono-400.woff2';
 import openSans400 from '../public/fonts/open-sans-400.woff2';
 import openSans700 from '../public/fonts/open-sans-700.woff2';
+import adminIcon180 from '../public/img/admin-icon-180.png';
+import adminIcon192 from '../public/img/admin-icon-192.png';
+import adminIcon512 from '../public/img/admin-icon-512.png';
+import adminManifest from '../public/admin.webmanifest';
 
 const year = 'public, max-age=31536000, immutable';
 const files = {
@@ -23,6 +27,10 @@ const files = {
   '/admin-assets/editor-frame.js': [editorFrameJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/stats.js': [statsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/globe-data.js': [globeDataJs, 'text/javascript; charset=utf-8', 'public, max-age=86400'],
+  '/admin-assets/icon-180.png': [adminIcon180, 'image/png', 'public, max-age=86400'],
+  '/admin-assets/icon-192.png': [adminIcon192, 'image/png', 'public, max-age=86400'],
+  '/admin-assets/icon-512.png': [adminIcon512, 'image/png', 'public, max-age=86400'],
+  '/admin-assets/manifest.webmanifest': [adminManifest, 'application/manifest+json; charset=utf-8', 'public, max-age=3600'],
   '/fonts/roboto-mono-400.woff2': [robotoMono, 'font/woff2', year],
   '/fonts/open-sans-400.woff2': [openSans400, 'font/woff2', year],
   '/fonts/open-sans-700.woff2': [openSans700, 'font/woff2', year],

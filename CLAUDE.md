@@ -132,6 +132,8 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Déclencheurs : paiement validé (`verifyOrderPayment` → `onOrderPaid` : confirmation, alerte propriétaire, stock bas si le seuil est franchi), statut préparation / livrée / annulée, expédition, remboursement (admin/index.js, `later()` = `waitUntil`), commande manuelle (case « Envoyer la confirmation »), retours (création dans `src/returns.js`, statuts dans `src/admin/returns.js`), message de contact.
    - **Reste à faire avec elle** : clé API Brevo → Secret `BREVO_API_KEY` ; adresse d'expédition validée dans Brevo (idéalement @lococlothings.com + authentification du domaine DKIM/SPF dans Brevo, DNS à ajouter après la bascule Cloudflare) ; saisir ses adresses et l'adresse de retour dans Notifications → Réglages ; envoyer un test.
 
+21. **Icône d'écran d'accueil de l'admin** : sac de boutique blanc sur fond noir, sans logo ni texte (`public/img/admin-icon-{180,192,512}.png`, servies sur `/admin-assets/icon-*.png`, + `public/admin.webmanifest` sur `/admin-assets/manifest.webmanifest`, nom « LOCO Admin », ouvre `/admin` en plein écran). Balises dans `adminLayout` et `loginView` (`src/admin/views.js`). Les PNG passent par la règle `Data` de `wrangler.toml`.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0014 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites : statistiques avec globe (point 15), audit et tests de sécurité (point 16).
