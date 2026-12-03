@@ -18,6 +18,7 @@ export const STATUS = {
 export const badge = (status) => { const [l, c] = STATUS[status] || [status, 'grey']; return html`<span class="badge b-${c}">${l}</span>`; };
 
 export const ICONS = {
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   orders: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
   products: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
@@ -92,7 +93,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=16">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=17">
 <script src="/admin-assets/admin.js?v=11" defer></script>
 </head>
 <body>
@@ -119,6 +120,7 @@ ${iconScript}
       <p class="side-title">Boutique en ligne</p>
       ${nav('/admin/editor', 'look', 'Modifier le site')}
       <p class="side-title">Réglages</p>
+      ${nav('/admin/shop/general', 'settings', 'Paramètres')}
       ${nav('/admin/shop/shipping', 'shipping', 'Livraison et stock')}
       ${nav('/admin/shop/backups', 'backups', 'Sauvegardes')}
     </nav>
@@ -134,7 +136,7 @@ ${iconScript}
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=16"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=17"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>

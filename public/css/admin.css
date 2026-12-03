@@ -586,6 +586,7 @@ input[type=datetime-local], input[type=date] { width: 100%; min-width: 0; max-wi
 .vat { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 12px; padding: 10px 12px; background: var(--hover); border-radius: 8px; font-size: 13px; }
 .vat div { display: flex; justify-content: space-between; gap: 10px; }
 .vat span { color: var(--muted); }
+.offer-types.two { grid-template-columns: repeat(2, 1fr); }
 /* Clients */
 .cust-filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .cust-filters input[type=search] { flex: 1 1 260px; }

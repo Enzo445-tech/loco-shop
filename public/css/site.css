@@ -476,3 +476,4 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 /* Prix barré */
 .was { color: var(--muted, #8a8a8a); opacity: .75; text-decoration: line-through; margin-right: .35em; font-size: .8em; }
 .pdp-price .was { font-size: .6em; }
+.vat-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }

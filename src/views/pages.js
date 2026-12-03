@@ -322,7 +322,7 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
   </div>`;
 
 // ---------- Confirmation de commande ----------
-export const orderView = ({ order, countryName }) => {
+export const orderView = ({ order, countryName, vatFree }) => {
   const paid = order.status !== 'pending' && order.status !== 'cancelled';
   return html`
   <div class="container page order-page" ${paid ? raw('data-clear-cart') : ''}>
@@ -344,6 +344,7 @@ export const orderView = ({ order, countryName }) => {
         ${order.discount_cents ? html`<div class="row"><span>Discount${order.promo_code ? ` (${order.promo_code})` : ''}</span><span>−${money(order.discount_cents)}</span></div>` : ''}
         <div class="row"><span>Shipping${order.shipping_method ? ` (${order.shipping_method})` : ''}</span><span>${order.shipping_cents ? money(order.shipping_cents) : 'Free'}</span></div>
         <div class="row total"><span>Total</span><strong>${money(order.total_cents)}</strong></div>
+        <p class="vat-note">${vatFree ? 'VAT not applicable, article 293 B of the French General Tax Code.' : 'Prices include VAT.'}</p>
         <h2 class="co-legend">Shipping to</h2>
         <p class="addr">${order.first_name} ${order.last_name}<br>${order.address1}${order.address2 ? html`<br>${order.address2}` : ''}<br>${order.postal_code} ${order.city}<br>${countryName}</p>
         ${order.tracking_url ? html`<p><a class="btn btn-outline" href="${order.tracking_url}" target="_blank" rel="noopener">Track my package</a></p>` : ''}

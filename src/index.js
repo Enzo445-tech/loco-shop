@@ -176,7 +176,7 @@ app.get('/order/:token', async (c) => {
   }
   c.header('cache-control', 'no-store');
   c.header('x-robots-tag', 'noindex');
-  return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, countryName: COUNTRIES[order.country] || order.country }) }));
+  return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, countryName: COUNTRIES[order.country] || order.country, vatFree: c.get('settings')?.vat_mode === 'franchise' }) }));
 });
 
 const contactPage = (c, props, status) => c.html(layout(c, {

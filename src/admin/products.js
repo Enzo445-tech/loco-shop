@@ -2,6 +2,7 @@
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { eur, icon } from './views.js';
+import { isVatFree } from './shop.js';
 import { frDate, htmlToText, isFuture, parisInputToUtc, sanitizeHtml, slugify, utcToParisInput } from './sanitize.js';
 
 const euros = (cents) => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','));
@@ -55,7 +56,7 @@ const variantRow = (v = {}) => html`<tr>
   <td><button type="button" class="x" data-del-row title="Supprimer cette variante" aria-label="Supprimer cette variante">${icon('trash')}</button></td>
 </tr>`;
 
-const editView = ({ p, categories, error }) => {
+const editView = ({ p, categories, error, vatFree }) => {
   const isNew = !p.id;
   return html`
   <form method="post" action="/admin/products/${isNew ? 'new' : p.id}" class="pform" data-product-form>
@@ -137,10 +138,10 @@ const editView = ({ p, categories, error }) => {
           <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
           <label class="fld"><span>Prix barré (€)</span><input name="compare_at" value="${euros(p.compare_at_cents)}" inputmode="decimal" placeholder="facultatif"></label>
         </div>
-        <div class="vat" data-vat="${VAT_RATE}">
+        ${vatFree ? html`<div class="vat"><div><span>TVA non applicable (micro-entreprise, art. 293 B du CGI)</span></div></div>` : html`<div class="vat" data-vat="${VAT_RATE}">
           <div><span>Dont TVA (${VAT_RATE} %)</span><b data-vat-tax>${p.price_cents > 0 ? `${euros(vatOf(p.price_cents))} €` : '—'}</b></div>
           <div><span>Prix hors taxes</span><b data-vat-ht>${p.price_cents > 0 ? `${euros(p.price_cents - vatOf(p.price_cents))} €` : '—'}</b></div>
-        </div>
+        </div>`}
         <p class="hint">Le prix barré est l'ancien prix, affiché barré à côté du prix (ex. <s>20,00 €</s> 14,00 €). Laisse vide s'il n'y a pas de promotion.</p>
         <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
           ${categories.map((c) => html`<option value="${c.id}" ${c.id === p.category_id ? raw('selected') : ''}>${c.name}</option>`)}</select></label>
@@ -295,13 +296,13 @@ export function productRoutes(admin, page) {
 
   admin.get('/products/new', async (c) => page(c, {
     title: 'Nouveau produit', active: 'products',
-    body: editView({ p: { active: 1, images: [], variants: [] }, categories: await categoriesOf(c.env.DB) }),
+    body: editView({ p: { active: 1, images: [], variants: [] }, categories: await categoriesOf(c.env.DB), vatFree: isVatFree(c.get('settings')) }),
   }));
 
   admin.get('/products/:id{[0-9]+}', async (c) => {
     const p = await loadProduct(c.env.DB, c.req.param('id'));
     if (!p) return c.redirect('/admin/products', 303);
-    return page(c, { title: p.name, active: 'products', body: editView({ p, categories: await categoriesOf(c.env.DB) }) });
+    return page(c, { title: p.name, active: 'products', body: editView({ p, categories: await categoriesOf(c.env.DB), vatFree: isVatFree(c.get('settings')) }) });
   });
 
   admin.post('/products/:id{(?:[0-9]+|new)}', async (c) => {
@@ -313,7 +314,7 @@ export function productRoutes(admin, page) {
     const error = validate(v);
     if (error) {
       return page(c, { title: v.name || 'Produit', active: 'products', status: 400,
-        body: editView({ p: { ...old, ...v, id: old?.id, slug: old?.slug || v.slug }, categories: await categoriesOf(db), error }) });
+        body: editView({ p: { ...old, ...v, id: old?.id, slug: old?.slug || v.slug }, categories: await categoriesOf(db), error, vatFree: isVatFree(c.get('settings')) }) });
     }
     if (!v.seo_description) v.seo_description = htmlToText(v.description_html).slice(0, 160);
     v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);

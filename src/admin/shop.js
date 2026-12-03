@@ -8,7 +8,7 @@ import { createBackup, listBackups } from '../backup.js';
 import { eur, icon } from './views.js';
 import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
 
-const TITLES = { look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison et stock', 'Prix de la livraison, pays livrés et alerte de stock bas.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
+const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison et stock', 'Prix de la livraison, pays livrés et alerte de stock bas.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
 const head = (tab, _t, actions = '') => html`
   <header class="ph"><div><h1>${TITLES[tab][0]}</h1><p class="muted">${TITLES[tab][1]}</p></div>${actions}</header>`;
 
@@ -285,10 +285,31 @@ const SECTIONS = {
   shipping: [],
 };
 
+// Paramètres : statut de l'entreprise pour la TVA
+export const isVatFree = (s) => s?.vat_mode === 'franchise';
+const generalView = (s) => html`
+  ${head('general', 'Réglages')}
+  <form method="post" action="/admin/shop/settings" class="settings">
+    <input type="hidden" name="section" value="general">
+    <section class="card">
+      <h2>TVA</h2>
+      <p class="hint">Les prix que tu saisis sont toujours les prix payés par le client. Ce réglage change seulement ce qui est affiché à propos de la TVA.</p>
+      <div class="offer-types two">
+        <label class="offer-type"><input type="radio" name="vat_mode" value="vat" ${checked(!isVatFree(s))}><span>${icon('promos')}<b>Entreprise soumise à la TVA</b>
+          <small>Tu factures la TVA à 20 %. La fiche produit montre la part de TVA et le prix hors taxes. Le client voit « Prices include VAT ».</small></span></label>
+        <label class="offer-type"><input type="radio" name="vat_mode" value="franchise" ${checked(isVatFree(s))}><span>${icon('user')}<b>Micro-entreprise (franchise en base de TVA)</b>
+          <small>Tu ne factures pas de TVA. Le client voit la mention obligatoire « VAT not applicable, article 293 B of the French General Tax Code ».</small></span></label>
+      </div>
+      <p class="hint">En cas de doute, regarde ton dernier avis de situation ou demande à ton comptable : la franchise s'arrête si ton chiffre d'affaires dépasse le seuil légal.</p>
+    </section>
+    <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
+  </form>`;
+
 export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
   admin.get('/shop', (c) => page(c, { title: 'Apparence', active: 'look', body: lookView(settings(c)) }));
+  admin.get('/shop/general', (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c)) }));
   admin.get('/shop/shipping', (c) => page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c)) }));
 
   admin.post('/shop/settings', async (c) => {
@@ -304,6 +325,8 @@ export function shopRoutes(admin, page) {
       out.tiktok_url = /^https:\/\//i.test(one('tiktok_url').trim()) ? one('tiktok_url').trim().slice(0, 300) : '';
       out.logo_key = validKey(one('logo_key'));
       out.favicon_key = validKey(one('favicon_key'));
+    } else if (section === 'general') {
+      out.vat_mode = one('vat_mode') === 'franchise' ? 'franchise' : 'vat';
     } else if (section === 'shipping') {
       let methods = [];
       try { methods = cleanMethods(JSON.parse(one('shipping_methods') || '[]')); } catch { /* vide */ }
@@ -326,7 +349,7 @@ export function shopRoutes(admin, page) {
     } else return c.redirect('/admin/shop', 303);
     const db = c.env.DB;
     await db.batch(Object.entries(out).map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, v)));
-    return c.redirect(`${section === 'shipping' ? '/admin/shop/shipping' : '/admin/shop'}?ok=settings`, 303);
+    return c.redirect(`${section === 'shipping' ? '/admin/shop/shipping' : section === 'general' ? '/admin/shop/general' : '/admin/shop'}?ok=settings`, 303);
   });
 
   // Diaporama
