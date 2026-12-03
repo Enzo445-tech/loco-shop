@@ -166,7 +166,7 @@ const slidesView = (slides) => html`
   </section>`) : html`<section class="card"><p class="empty">Aucune diapositive.</p></section>`}`;
 
 // ---------- Pages ----------
-export const CORE_PAGES = { faq: 'FAQ (menu + pied de page)', 'terms-and-conditions': 'Pied de page', 'privacy-policy': 'Pied de page', 'cookie-policy': 'Pied de page', 'holiday-season-2026': 'Pied de page (Holiday Returns)', 'ai-disclosure': 'Pied de page' };
+export const CORE_PAGES = { faq: 'FAQ (menu + pied de page)', 'terms-and-conditions': 'Pied de page', 'privacy-policy': 'Pied de page', 'cookie-policy': 'Pied de page', 'ai-disclosure': 'Pied de page' };
 const pageUrl = (slug) => (slug === 'cookie-policy' ? '/cookie-policy' : `/page/${slug}`);
 
 const pagesView = (pages) => html`

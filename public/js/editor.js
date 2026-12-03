@@ -560,11 +560,16 @@
   async function deletePage(slug) {
     const p = data.pages.find((x) => x.slug === slug);
     if (!p || p.core) return;
-    if (!confirm(`Supprimer définitivement la page « ${p.title} » ?\n\nSi un menu ou un bouton mène vers elle, pense à retirer ce lien.`)) return;
+    if (!confirm(`Supprimer définitivement la page « ${p.title} » ?\n\nLes liens vers elle (menu, pied de page, bandeau) seront retirés automatiquement.`)) return;
     await flush();
     const r = await fetch(`/admin/editor/page/${slug}/delete`, { method: 'POST' });
     if (!r.ok) { toast('La page n\'a pas pu être supprimée.', true); return; }
     data.pages.splice(data.pages.indexOf(p), 1);
+    // Mêmes liens retirés dans l'éditeur ouvert (sinon ils reviendraient au prochain enregistrement)
+    state.menu_header = state.menu_header.filter((i) => !(i.href === p.href && !(i.children || []).length && !i.auto_categories))
+      .map((i) => ({ ...i, href: i.href === p.href ? '' : i.href, children: (i.children || []).filter((ch) => ch.href !== p.href) }));
+    state.menu_footer = state.menu_footer.map((col) => ({ ...col, links: col.links.filter((l) => l.href !== p.href) }));
+    state.banner_messages = state.banner_messages.map((m) => (m.link === p.href ? { ...m, link: '', link_text: '' } : m));
     delete pagesDraft[slug];
     pageGroup()?.querySelector(`option[value="${p.href}"]`)?.replaceWith();
     toast(`Page « ${p.title} » supprimée.`);

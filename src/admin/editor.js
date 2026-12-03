@@ -75,7 +75,7 @@ const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=10" defer></script>
-<script src="/admin-assets/editor.js?v=8" defer></script>
+<script src="/admin-assets/editor.js?v=9" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">
@@ -150,15 +150,46 @@ export function editorRoutes(admin) {
     return c.json({ title, slug, href: `/page/${slug}`, core: false });
   });
 
+  // Retire tous les liens vers une page supprimée : menu du haut, pied de page, bandeau d'annonce
+  // (sur le site publié et dans le brouillon), pour ne laisser aucun lien cassé
+  const unlink = (s, href, onlyPresent) => {
+    const out = {};
+    const has = (k) => !onlyPresent || s[k] != null;
+    if (has('menu_header')) {
+      let items = DEFAULT_HEADER;
+      try { if (s.menu_header) items = cleanHeader(JSON.parse(s.menu_header)) || DEFAULT_HEADER; } catch { /* défaut */ }
+      const next = items.filter((i) => !(i.href === href && !i.children?.length && !i.auto_categories))
+        .map((i) => ({ ...i, href: i.href === href ? '' : i.href, children: (i.children || []).filter((ch) => ch.href !== href) }));
+      if (JSON.stringify(next) !== JSON.stringify(items)) out.menu_header = JSON.stringify(next);
+    }
+    if (has('menu_footer')) {
+      const cols = footerMenu(s);
+      const next = cols.map((col) => ({ ...col, links: col.links.filter((l) => l.href !== href) }));
+      if (JSON.stringify(next) !== JSON.stringify(cols)) out.menu_footer = JSON.stringify(next);
+    }
+    if (has('banner_messages') || (!onlyPresent && s.banner_link)) {
+      const msgs = bannerMessages(s);
+      if (msgs.some((m) => m.link === href)) out.banner_messages = JSON.stringify(msgs.map((m) => (m.link === href ? { ...m, link: '', link_text: '' } : m)));
+    }
+    return out;
+  };
+
   // Supprimer une page (sauf les pages indispensables : FAQ, CGV, confidentialité, cookies…)
   admin.post('/editor/page/:slug{[a-z0-9-]+}/delete', async (c) => {
     const slug = c.req.param('slug');
     if (CORE_PAGES[slug]) return c.json({ error: 'Cette page ne peut pas être supprimée.' }, 400);
     const db = c.env.DB;
+    const href = `/page/${slug}`;
     const draft = await loadDraft(db);
-    if (draft.pages?.[slug]) { delete draft.pages[slug]; await saveDraft(db, draft); }
-    await db.prepare('DELETE FROM pages WHERE slug = ?').bind(slug).run();
-    return c.json({ ok: true });
+    if (draft.pages?.[slug]) delete draft.pages[slug];
+    if (draft.settings) Object.assign(draft.settings, unlink(draft.settings, href, true));
+    if (draft.pages || draft.settings) await saveDraft(db, draft);
+    const live = unlink(c.get('settings') || {}, href, false);
+    await db.batch([
+      db.prepare('DELETE FROM pages WHERE slug = ?').bind(slug),
+      ...Object.entries(live).map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, v)),
+    ]);
+    return c.json({ ok: true, unlinked: Object.keys(live).length > 0 });
   });
 
   // Enregistre le brouillon (rien n'est visible des clients avant « Publier »)
