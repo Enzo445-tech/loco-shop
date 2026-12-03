@@ -350,7 +350,8 @@ if (menusForm) {
   const names = Object.fromEntries(regions.flatMap((r) => r.list));
   const boxtal = root.dataset.boxtal === '1';
   const hasFrom = root.dataset.from === '1';
-  const REF = ['FR', 'BE', 'LU', 'DE', 'NL', 'ES', 'IT', 'PT', 'AT', 'IE', 'GB', 'CH', 'US', 'CA']; // pays avec grille Boxtal
+  const REF = (root.dataset.ref || 'FR').split(','); // pays avec grille Boxtal
+  const PREF = ['FR', 'BE', 'DE', 'NL', 'ES', 'IT', 'LU', 'PT', 'GB', 'CH', 'US']; // pays montré en premier
   const profile = JSON.parse(out.value || '{}');
   const ic = (n) => window.iconEl(n);
   const el = (tag, attrs = {}, ...kids) => {
@@ -481,23 +482,41 @@ if (menusForm) {
 
     // Encadré : ce que coûte l'envoi chez Boxtal, pour la zone choisie
     const cost = el('aside', { class: 'cost' });
+    let costTo = ''; // pays choisi dans l'encadré
+    const op = (code) => String(code || '').split('-')[0];
     const showCost = () => {
       if (!d.carrier) { cost.hidden = true; return; }
       cost.hidden = false;
       const z = zones.find((x) => x.id === zoneSel.value);
-      const to = z && (z.countries.includes('FR') ? 'FR' : z.countries.find((x) => REF.includes(x)));
+      const list = z ? z.countries.filter((x) => REF.includes(x)) : [];
+      if (!list.includes(costTo)) costTo = PREF.find((x) => list.includes(x)) || list[0] || '';
+      const to = costTo;
       cost.replaceChildren(el('p', { class: 'cost-h' }, 'Ce que ça te coûte'), el('p', { class: 'muted cost-sub' }, 'Prix Boxtal TTC'));
       if (!boxtal) { cost.append(el('p', { class: 'muted' }, 'Boxtal n\'est pas relié.')); return; }
       if (!hasFrom) { cost.append(el('p', { class: 'cost-err' }, 'Indique ton adresse d\'expédition dans Paramètres.')); return; }
       if (!to) { cost.append(el('p', { class: 'muted' }, 'Pas de grille pour cette zone.')); return; }
+      if (list.length > 1) {
+        cost.append(el('label', { class: 'cost-to' }, el('span', { class: 'muted' }, 'Vers'),
+          el('select', { 'aria-label': 'Pays de destination', onchange: (e) => { costTo = e.target.value; showCost(); } },
+            [...list].sort((a, b) => (names[a] || a).localeCompare(names[b] || b, 'fr')).map((x) => el('option', { value: x, selected: x === to }, names[x] || x)))));
+      }
       const wait = el('p', { class: 'muted' }, 'Chargement…');
       cost.append(wait);
       grid(to).then((g) => {
+        if (to !== costTo) return;
         if (!g.ok) { wait.replaceWith(el('p', { class: 'cost-err' }, g.message)); return; }
-        const o = g.offers.find((x) => x.code === d.carrier);
-        if (!o) { wait.replaceWith(el('p', { class: 'cost-err' }, `Pas proposé vers ${g.dest}.`)); return; }
+        // L'offre exacte, sinon la même marque avec le même type de livraison (le nom change souvent à l'étranger)
+        const same = g.offers.filter((x) => op(x.code) === op(d.carrier));
+        const o = g.offers.find((x) => x.code === d.carrier) || same.find((x) => x.pickup === !!d.pickup);
+        if (!o) {
+          const what = d.pickup ? 'en point relais' : 'à domicile';
+          wait.replaceWith(el('p', { class: 'cost-err' }, same.length
+            ? `${catOf(d.carrier)?.brand || 'Ce transporteur'} ne livre pas ${what} vers ${names[to] || g.dest} avec Boxtal (seulement ${same[0].pickup ? 'en point relais' : 'à domicile'}).`
+            : `${catOf(d.carrier)?.brand || 'Ce transporteur'} ne livre pas vers ${names[to] || g.dest} avec Boxtal.`));
+          return;
+        }
         wait.replaceWith(el('table', { class: 'cost-tbl' }, el('tbody', {}, g.weights.map((w, i) => el('tr', {}, el('td', {}, `jusqu'à ${kg(w)}`), el('td', { class: 'r' }, o.prices[i] ? el('b', {}, eur(o.prices[i].ttc)) : '—'))))),
-        el('p', { class: 'muted cost-foot' }, `Vers ${g.dest}.`));
+        el('p', { class: 'muted cost-foot' }, `Vers ${g.dest}${o.code !== d.carrier ? ` (${o.operator} ${o.service})` : ''}.`));
       });
     };
     zoneSel.addEventListener('change', () => {

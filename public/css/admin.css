@@ -904,6 +904,8 @@ label.check.card { align-items: flex-start; }
 .cost-tbl td { padding: 4px 0; border-top: 1px solid var(--line); }
 .cost-tbl tr:first-child td { border-top: 0; }
 .cost-foot { font-size: 11.5px; }
+.cost-to { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.cost-to select { flex: 1; min-width: 0; font-size: 13px; padding: 4px 6px; }
 .cost-err { color: #7a4f00; font-size: 12.5px; margin-top: 4px !important; }
 .ship-none { margin: 0 16px 12px; color: var(--muted); }
 .ship-zf { justify-content: space-between; }

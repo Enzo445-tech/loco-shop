@@ -109,7 +109,11 @@ const V1 = (env) => (env.BOXTAL_V1_BASE || 'https://www.envoimoinscher.com/api/v
 export const REF_CITIES = {
   FR: ['75001', 'Paris'], BE: ['1000', 'Bruxelles'], LU: ['1111', 'Luxembourg'], DE: ['10115', 'Berlin'], NL: ['1011', 'Amsterdam'],
   ES: ['28001', 'Madrid'], IT: ['00118', 'Roma'], PT: ['1100-148', 'Lisboa'], AT: ['1010', 'Wien'], IE: ['D01', 'Dublin'],
-  GB: ['SW1A 1AA', 'London'], CH: ['1201', 'Genève'], US: ['10001', 'New York'], CA: ['H2X 1Y4', 'Montréal'],
+  BG: ['1000', 'Sofia'], HR: ['10000', 'Zagreb'], CY: ['1010', 'Nicosia'], CZ: ['11000', 'Praha'], DK: ['1050', 'København'],
+  EE: ['10111', 'Tallinn'], FI: ['00100', 'Helsinki'], GR: ['10431', 'Athina'], HU: ['1051', 'Budapest'], LV: ['1050', 'Riga'],
+  LT: ['01100', 'Vilnius'], MT: ['VLT 1000', 'Valletta'], PL: ['00-001', 'Warszawa'], RO: ['010011', 'Bucuresti'], SK: ['81101', 'Bratislava'],
+  SI: ['1000', 'Ljubljana'], SE: ['11120', 'Stockholm'],
+  GB: ['SW1A 1AA', 'London'], CH: ['1201', 'Genève'], NO: ['0150', 'Oslo'], US: ['10001', 'New York'], CA: ['H2X 1Y4', 'Montréal'],
 };
 export const GRID_WEIGHTS = [250, 500, 1000, 2000, 5000];
 

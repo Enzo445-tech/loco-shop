@@ -99,7 +99,7 @@ const shippingView = (s, { boxtal }) => {
   <form method="post" action="/admin/shop/settings" class="settings" data-ship-form>
     <input type="hidden" name="section" value="shipping">
     <input type="hidden" name="shipping_profile" value="${JSON.stringify(profile)}">
-    <div data-ship data-countries="${JSON.stringify(countries)}" data-boxtal="${boxtal ? 1 : 0}" data-from="${s.ship_from_postal && s.ship_from_city ? 1 : 0}"></div>
+    <div data-ship data-countries="${JSON.stringify(countries)}" data-boxtal="${boxtal ? 1 : 0}" data-ref="${Object.keys(REF_CITIES).join(',')}" data-from="${s.ship_from_postal && s.ship_from_city ? 1 : 0}"></div>
   </form>`;
 };
 

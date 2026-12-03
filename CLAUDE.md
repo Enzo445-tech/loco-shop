@@ -179,11 +179,13 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Poids sur la fiche produit** (migration 0016, `products.ship_pack_g`, appliquée en local et en ligne) : « Poids du produit dans son emballage » (`weight_g`, ex. chaîne + pochette) et « Poids de l'emballage d'expédition » (`ship_pack_g`, carton / enveloppe + petits cadeaux). Poids du colis = somme des produits + l'emballage d'expédition **le plus lourd** du panier, compté une fois (`quoteCart` dans `src/promos.js`, commande manuelle `src/admin/manual.js`).
    - Correctif : le gestionnaire global « anti double clic » (`submit` dans `admin.js`) ignore maintenant les formulaires `method="dialog"` (sinon une fenêtre restait bloquée après un message d'erreur).
    - Elle a demandé de **ne pas toucher au site public** pour l'instant (le choix du point relais au paiement viendra après).
+   - Encadré « Ce que ça te coûte » : menu « Vers » pour choisir le pays de la zone (par défaut France, sinon Belgique, Allemagne…, `PREF` dans `admin.js`) ; `REF_CITIES` couvre les 27 pays de l'UE + GB, CH, NO, US, CA (liste passée au navigateur par `data-ref`). Si l'offre exacte n'existe pas vers ce pays, on prend la même marque avec le même type (point relais / domicile), sinon message « ne livre pas … vers … avec Boxtal ». La zone « Union européenne » a 26 pays : la France est dans sa propre zone (un pays = une seule zone).
+   - **Grille Boxtal vue en ligne avec ses vraies clés** (elle a eu « pas disponible vers Wien » pour Mondial Relay) : le devis v1 fonctionne donc avec ses clés.
 
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0016 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=22, site.js v=18, admin.css v=32, admin.js v=20, editor.js v=10, returns.js v=4.
+- Versions des fichiers : site.css v=22, site.js v=18, admin.css v=33, admin.js v=21, editor.js v=10, returns.js v=4.
 - **Prochaine étape prévue : relier Brevo avec elle (point 20, « Reste à faire »)**, puis Postmark (partie B).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :
