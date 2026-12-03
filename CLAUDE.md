@@ -115,6 +115,10 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Route messages corrigée en `{(?:read|unread|delete)}` (même piège Hono que le point 12).
    - Déjà en place et vérifié : requêtes SQL toujours paramétrées, prix recalculés côté serveur, webhook SumUp re-vérifié auprès de SumUp, jetons de commande aléatoires, cookies admin `HttpOnly`/`SameSite=Strict`/`Secure`, contrôle d'origine sur les POST admin, `/media/backups/` et `/media/returns/` bloqués, SVG servis en bac à sable, `npm audit` : 0 vulnérabilité.
 
+17. **Panier coulissant et globe** (3 décembre 2026, demandés par elle) :
+   - L'icône du panier ouvre un **panier coulissant** à droite (`[data-drawer]` dans `src/views/layout.js`, `openDrawer`/`closeDrawer` + `renderCart(root)` dans `public/js/site.js`, styles `.drawer` en fin de `site.css`). Il s'ouvre aussi après « Add to cart ». Fermeture : croix, Échap, clic sur le fond. Sur téléphone il prend 88 % de la largeur. La page `/cart` existe toujours (lien « View cart », et sans JavaScript).
+   - Globe des statistiques : suit la souris (1 px = 1 px de surface), garde son **élan** quand on le lâche, frottement d'environ 1 s, petit rebond aux pôles, rotation automatique qui reprend en douceur (`public/js/stats.js`).
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0012 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites : statistiques avec globe (point 15), audit et tests de sécurité (point 16).
