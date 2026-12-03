@@ -2,7 +2,7 @@
 import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { boxtalConfigured, boxtalReasonFr, GRID_WEIGHTS, quoteGrid, REF_CITIES } from '../boxtal.js';
+import { boxtalConfigured, boxtalReasonFr, GRID_WEIGHTS, quote, quoteGrid, REF_CITIES } from '../boxtal.js';
 import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
@@ -333,6 +333,18 @@ export function shopRoutes(admin, page) {
     } catch (e) {
       return c.json({ ok: false, message: `${boxtalReasonFr(e.message)}${e.status ? ` (code ${e.status}${e.code ? `, ${e.code}` : ''})` : e.code ? ` (${e.code})` : ''}` });
     }
+  });
+
+  // Offres Boxtal vers un pays (colis de 250 g) : sert à savoir quels pays chaque transporteur dessert
+  admin.get('/shop/shipping/offers', async (c) => {
+    const to = String(c.req.query('to') || '').slice(0, 2).toUpperCase();
+    if (!REF_CITIES[to]) return c.json({ ok: false, unknown: true });
+    const st = settings(c);
+    if (!boxtalConfigured(c.env) || !st.ship_from_postal || !st.ship_from_city) return c.json({ ok: false });
+    try {
+      const offers = await quote(c.env, { fromPc: st.ship_from_postal, fromCity: st.ship_from_city, to, weightG: 250, box: { l: 25, w: 18, h: 3 } });
+      return c.json({ ok: true, offers: offers.map((o) => ({ code: o.code, pickup: o.pickup, ttc: o.ttc })) });
+    } catch (e) { return c.json({ ok: false, message: boxtalReasonFr(e.message) }); }
   });
 
   admin.post('/shop/settings', async (c) => {

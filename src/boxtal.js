@@ -147,7 +147,7 @@ export function parseQuote(xml) {
 
 const quoteCache = new Map(); // devis gardés 6 h tant que le worker reste en mémoire
 
-async function quote(env, { fromPc, fromCity, to, weightG, box }) {
+export async function quote(env, { fromPc, fromCity, to, weightG, box, timeout = 15000 }) {
   const [toPc, toCity] = REF_CITIES[to];
   const q = new URLSearchParams({
     'colis_1.poids': String(Math.max(0.01, weightG / 1000)), 'colis_1.longueur': String(box.l), 'colis_1.largeur': String(box.w), 'colis_1.hauteur': String(box.h),
@@ -160,7 +160,7 @@ async function quote(env, { fromPc, fromCity, to, weightG, box }) {
   if (!boxtalConfigured(env)) throw new BoxtalError('not_configured');
   let res;
   try {
-    res = await fetch(url, { headers: { Authorization: `Basic ${btoa(`${env.BOXTAL_ACCESS_KEY}:${env.BOXTAL_SECRET_KEY}`)}`, Accept: 'application/xml' }, signal: AbortSignal.timeout(15000) });
+    res = await fetch(url, { headers: { Authorization: `Basic ${btoa(`${env.BOXTAL_ACCESS_KEY}:${env.BOXTAL_SECRET_KEY}`)}`, Accept: 'application/xml' }, signal: AbortSignal.timeout(timeout) });
   } catch { throw new BoxtalError('unreachable'); }
   if (res.status === 401 || res.status === 403) throw new BoxtalError('refused', res.status);
   const offers = parseQuote(await res.text());
@@ -178,4 +178,17 @@ export async function quoteGrid(env, { fromPc, fromCity, to, box }) {
     map.get(o.code).prices[i] = { ht: o.ht, ttc: o.ttc };
   }));
   return [...map.values()].sort((a, b) => (a.prices[0]?.ttc ?? 1e9) - (b.prices[0]?.ttc ?? 1e9));
+}
+
+// Offre d'un transporteur dans un devis : l'offre exacte, sinon la même marque avec le même type (point relais / domicile)
+export function matchOffer(offers, code, pickup) {
+  const op = String(code || '').split('-')[0];
+  return offers.find((o) => o.code === code) || offers.find((o) => o.code.split('-')[0] === op && o.pickup === !!pickup) || null;
+}
+
+// Prix automatique : prix Boxtal TTC, moins ce que la boutique prend à sa charge, arrondi au x,90 € au-dessus si demandé
+export function autoPrice(ttc, { minus = 0, round = false } = {}) {
+  let p = Math.max(0, ttc - (minus || 0));
+  if (round && p > 0) { const e = Math.floor(p / 100) * 100 + 90; p = e >= p ? e : e + 100; }
+  return p;
 }

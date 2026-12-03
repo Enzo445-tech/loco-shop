@@ -71,7 +71,7 @@ function hint(o, m) {
  * Codes promo et remises automatiques ne se cumulent pas : la plus avantageuse s'applique.
  * Les cadeaux et la livraison offerte se cumulent avec tout.
  */
-export async function quoteCart(db, settings, rawItems, { code: rawCode = '', country = '', method = '' } = {}) {
+export async function quoteCart(db, settings, rawItems, { code: rawCode = '', country = '', method = '', env = null } = {}) {
   const lines = await cartLines(db, rawItems);
   const subtotal = lines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
   const offers = await activeOffers(db);
@@ -132,7 +132,7 @@ export async function quoteCart(db, settings, rawItems, { code: rawCode = '', co
   // Transporteurs : poids des articles + cadeaux
   // Poids du colis : produits (dans leur emballage) + l'emballage d'expédition le plus lourd, compté une fois
   const weight = [...lines, ...gifts].reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0) + Math.max(0, ...lines.map((l) => l.ship_pack_g || 0));
-  const methods = lines.length ? methodsFor(settings, country, weight, subtotal - discount, freeShipping) : [];
+  const methods = lines.length ? await methodsFor(settings, country, weight, subtotal - discount, freeShipping, env) : [];
   const chosen = methods.find((m) => m.id === method) || methods[0] || null;
   const shipping = chosen ? chosen.price_cents : 0;
   const info = deliveryInfo(settings, country);

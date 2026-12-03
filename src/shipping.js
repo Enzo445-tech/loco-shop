@@ -1,5 +1,7 @@
 // Livraison, façon Shopify : des zones (un nom + des pays), chacune avec un petit tableau de tarifs
 
+import { autoPrice, boxtalConfigured, matchOffer, quote, REF_CITIES } from './boxtal.js';
+
 // Régions « types » : servent à ranger les pays dans la fenêtre de choix et à créer les zones de départ
 export const ZONES = [
   { id: 'fr', name: 'France métropolitaine', hint: 'Monaco compris (même tarif La Poste).' },
@@ -88,6 +90,12 @@ export function cleanProfile(p) {
         carrier: /^[A-Z0-9]{2,8}-[A-Za-z0-9]{1,60}$/.test(r?.carrier || '') ? r.carrier : '', // code d'offre Boxtal, ex. MONR-CpourToi
         carrier_label: str(r?.carrier_label, 80),
         pickup: r?.pickup === true,
+        // Pays de la zone que ce transporteur dessert ([] = tous)
+        countries: (Array.isArray(r?.countries) ? r.countries : []).filter((c) => LIST[c]).slice(0, 300),
+        // Prix automatique (devis Boxtal au paiement) ; price_cents sert alors de prix de secours
+        auto: r?.auto === true && /^[A-Z0-9]{2,8}-/.test(r?.carrier || ''),
+        auto_minus_cents: Math.min(100000, int(r?.auto_minus_cents) || 0),
+        auto_round: r?.auto_round === true,
       };
     }).filter((r) => r.price_cents !== null),
   }));
@@ -134,8 +142,9 @@ export function shippingProfile(settings) {
 const zoneFor = (profile, country) => profile.zones.find((z) => z.countries.includes(country)) || null;
 
 // Pays proposés au client = tous les pays des zones (France d'abord, puis ordre alphabétique)
+const serves = (r, country) => !r.countries.length || r.countries.includes(country);
 export function shippingCountries(settings) {
-  return shippingProfile(settings).zones.filter((z) => z.rates.length).flatMap((z) => z.countries)
+  return shippingProfile(settings).zones.flatMap((z) => z.countries.filter((c) => z.rates.some((r) => serves(r, c))))
     .sort((a, b) => (a === 'FR' ? -1 : b === 'FR' ? 1 : LIST[a][0].localeCompare(LIST[b][0])));
 }
 
@@ -145,23 +154,42 @@ const optionId = (name) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9
 
 // Choix proposés au client pour un pays et un poids d'articles (l'emballage est ajouté ici), du moins cher au plus cher
 // [] = rien ne convient (pays hors zones, ou colis trop lourd pour tous les tarifs)
-export function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false) {
+// Avec env : les transporteurs en prix automatique demandent leur prix à Boxtal (sinon prix de secours)
+export async function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false, env = null) {
   const profile = shippingProfile(settings);
   const zone = zoneFor(profile, country) || (country ? null : profile.zones[0]);
   if (!zone) return [];
   const w = (weightG || 0) + profile.packaging_g;
   const free = freeShipping || (zone.free_over_cents && subtotalCents >= zone.free_over_cents);
   const seen = new Set();
-  return zone.rates.filter((r) => fits(r, w)).map((r) => {
+  const picked = zone.rates.filter((r) => serves(r, country) && (r.auto || fits(r, w))).filter((r) => {
     const id = optionId(r.name);
-    if (seen.has(id)) return null;
-    seen.add(id);
-    return { id, name: r.name, description: r.description, days: r.days, price_cents: free ? 0 : r.price_cents, carrier: r.carrier, pickup: r.pickup };
-  }).filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
+    if (seen.has(id)) return false;
+    seen.add(id); return true;
+  });
+  const out = await Promise.all(picked.map(async (r) => {
+    let price = r.price_cents;
+    if (r.auto) {
+      const live = await livePrice(settings, profile, r, country || 'FR', w, env);
+      if (live === false) return null; // Boxtal a répondu : ce transporteur ne prend pas ce colis vers ce pays
+      if (live !== null) price = live;
+    }
+    return { id: optionId(r.name), name: r.name, description: r.description, days: r.days, price_cents: free ? 0 : price, carrier: r.carrier, pickup: r.pickup };
+  }));
+  return out.filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
 }
 
-export function shippingFor(settings, subtotalCents, country) {
-  return methodsFor(settings, country, 0, subtotalCents)[0]?.price_cents ?? 0;
+// Prix Boxtal en direct : nombre (centimes), false = offre absente, null = Boxtal indisponible (prix de secours)
+async function livePrice(settings, profile, r, country, weightG, env) {
+  if (!env || !boxtalConfigured(env) || !REF_CITIES[country] || !settings.ship_from_postal || !settings.ship_from_city) return null;
+  try {
+    const offers = await quote(env, {
+      fromPc: settings.ship_from_postal, fromCity: settings.ship_from_city, to: country,
+      weightG: Math.max(50, Math.ceil(weightG / 50) * 50), box: profile.box, timeout: 6000,
+    });
+    const o = matchOffer(offers, r.carrier, r.pickup);
+    return o ? autoPrice(o.ttc, { minus: r.auto_minus_cents, round: r.auto_round }) : false;
+  } catch { return null; }
 }
 
 export const deliveryInfo = (settings, country) => {

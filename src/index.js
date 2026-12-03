@@ -309,7 +309,7 @@ app.post('/api/quote', async (c) => {
   try { body = await c.req.json(); } catch { /* vide */ }
   const settings = await getSettings(c.env.DB);
   const q = await quoteCart(c.env.DB, settings, body.items, {
-    code: body.promo, country: String(body.country || '').toUpperCase().slice(0, 2), method: String(body.method || '').slice(0, 40),
+    code: body.promo, country: String(body.country || '').toUpperCase().slice(0, 2), method: String(body.method || '').slice(0, 40), env: c.env,
   });
   // Le client ne reçoit que ce qui est utile à l'affichage
   const gift = (g) => ({ name: g.name, label: g.label, image_key: g.image_key, quantity: g.quantity });
