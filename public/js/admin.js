@@ -862,3 +862,34 @@ document.querySelectorAll('form[data-reject]').forEach((f) => {
   note.addEventListener('input', check);
   check();
 });
+
+// ---------- Livraison : test de la connexion Boxtal + points relais Mondial Relay ----------
+(() => {
+  const box = document.querySelector('[data-boxtal]');
+  const btn = box?.querySelector('[data-bx-check]');
+  if (!btn) return;
+  const out = box.querySelector('[data-bx-out]');
+  const pc = box.querySelector('[data-bx-pc]');
+  const ic = (n) => window.iconEl(n);
+  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; kids.flat().forEach((k) => k != null && k !== '' && n.append(k)); return n; };
+  const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  const km = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+  const run = async () => {
+    btn.disabled = true; out.hidden = false; out.replaceChildren(el('p', 'muted', 'Connexion à Boxtal…'));
+    try {
+      const r = await fetch(`/admin/shop/shipping/boxtal?pc=${encodeURIComponent(pc.value.trim())}`, { headers: { Accept: 'application/json' } }).then((x) => x.json());
+      if (!r.ok) { out.replaceChildren(el('p', 'note warn', ic('alert'), el('span', '', r.message))); return; }
+      const head = el('p', 'bx-ok', ic('check'), el('b', '', 'Connecté à Boxtal.'));
+      if (r.pointsError) { out.replaceChildren(head, el('p', 'note warn', ic('alert'), el('span', '', `La recherche de points relais n'a pas marché : ${r.pointsError}`))); return; }
+      const pts = r.points || [];
+      out.replaceChildren(head,
+        pts.length ? el('p', 'muted', `${pts.length} points relais Mondial Relay près de ${pc.value.trim()} (ce que verra le client au paiement) :`) : el('p', 'muted', 'Aucun point relais trouvé pour ce code postal.'),
+        pts.length ? el('ul', 'bx-points', pts.map((p) => el('li', '',
+          el('div', '', el('b', '', p.name), el('span', 'muted', `${p.address}, ${p.postalCode} ${p.city}`),
+            el('small', 'muted', p.hours.map((h, i) => (h.length ? `${DAYS[i]} ${h.join(' / ')}` : '')).filter(Boolean).join(' · ') || 'Horaires non communiqués')),
+          el('span', 'muted', km(p.distance))))) : '');
+    } catch { out.replaceChildren(el('p', 'note warn', ic('alert'), el('span', '', 'Erreur de connexion. Recharge la page et réessaie.'))); } finally { btn.disabled = false; }
+  };
+  btn.addEventListener('click', run);
+  pc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+})();

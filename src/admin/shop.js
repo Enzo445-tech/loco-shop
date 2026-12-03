@@ -2,7 +2,8 @@
 import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
-import { cleanProfile, COUNTRIES, countriesOfZone, SHIPPING_SERVICES, shippingProfile, ZONES } from '../shipping.js';
+import { boxtalConfigured, boxtalReasonFr, checkBoxtal, relayPoints } from '../boxtal.js';
+import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
@@ -89,7 +90,7 @@ const lookView = (s) => html`
 
 // ---------- Livraison (zones + petit tableau de tarifs, façon Shopify) ----------
 // Tout est construit dans le navigateur (public/js/admin.js, [data-ship]) à partir du JSON du profil
-const shippingView = (s, { noWeight }) => {
+const shippingView = (s, { noWeight, boxtal }) => {
   const profile = shippingProfile(s);
   const countries = ZONES.map((z) => ({ id: z.id, name: z.name, list: countriesOfZone(z.id).map((code) => [code, COUNTRIES[code]]) }));
   return html`
@@ -118,10 +119,18 @@ const shippingView = (s, { noWeight }) => {
       <p class="hint">Choisis un pays et un poids : tu vois exactement ce que le client verra au paiement (avec les réglages de cette page, même pas encore enregistrés).</p>
       <div class="ship-test" data-ship-test></div>
     </section>
-    <section class="card ship-service">
-      <h2>Service d'expédition</h2>
-      <p><span class="badge b-grey">Aucun service connecté</span></p>
-      <p class="hint">Pour l'instant, les prix viennent de ton tableau. Plus tard, tu pourras relier un service comme ${SHIPPING_SERVICES.map((x) => x.name).join(', ')} : il calculera les prix tout seul avec le poids du colis et le pays, et imprimera les étiquettes. Tes zones et ton poids d'emballage serviront tels quels, et ton tableau restera la solution de secours si le service ne répond pas.</p>
+    <section class="card ship-service" data-boxtal>
+      <h2>Service d'expédition : Boxtal</h2>
+      ${boxtal
+        ? html`<p class="hint">Tes clés Boxtal sont enregistrées dans Cloudflare. Vérifie que le site arrive à se connecter, et regarde les points relais Mondial Relay autour d'un code postal (rien n'est acheté, rien n'est créé chez Boxtal).</p>
+      <div class="bx-test">
+        <label class="fld"><span>Code postal</span><input inputmode="numeric" maxlength="10" value="75011" data-bx-pc></label>
+        <button type="button" class="btn" data-bx-check>${icon('check')}Vérifier la connexion</button>
+      </div>
+      <div class="bx-out" data-bx-out hidden></div>`
+        : html`<p><span class="badge b-grey">Aucun service connecté</span></p>
+      <p class="hint">Pour relier Boxtal, ajoute les Secrets <code>BOXTAL_ACCESS_KEY</code> et <code>BOXTAL_SECRET_KEY</code> dans Cloudflare.</p>`}
+      <p class="hint">Pour l'instant, les prix viennent de ton tableau. Prochaines étapes : choix du point relais Mondial Relay au paiement, puis création des étiquettes depuis la commande.</p>
     </section>
     <div class="savebar"><span class="muted" data-ship-dirty></span><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
@@ -332,7 +341,20 @@ export function shopRoutes(admin, page) {
   admin.get('/shop/shipping', async (c) => {
     // Produits en ligne sans poids : utile seulement si des tarifs dépendent du poids (affiché par le navigateur)
     const r = await c.env.DB.prepare('SELECT COUNT(*) n FROM products WHERE active = 1 AND COALESCE(weight_g, 0) = 0').first();
-    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { noWeight: r?.n || 0 }) });
+    return page(c, { title: 'Livraison', active: 'shipping', body: shippingView(settings(c), { noWeight: r?.n || 0, boxtal: boxtalConfigured(c.env) }) });
+  });
+
+  // Boxtal : test de connexion + points relais Mondial Relay autour d'un code postal (lecture seule)
+  admin.get('/shop/shipping/boxtal', async (c) => {
+    const check = await checkBoxtal(c.env);
+    if (!check.ok) return c.json({ ok: false, message: boxtalReasonFr(check.reason), status: check.status });
+    const pc = String(c.req.query('pc') || '').replace(/[^0-9A-Za-z -]/g, '').slice(0, 10);
+    if (!pc) return c.json({ ok: true, points: [] });
+    try {
+      return c.json({ ok: true, points: await relayPoints(c.env, { country: 'FR', postalCode: pc }) });
+    } catch (e) {
+      return c.json({ ok: true, pointsError: `${boxtalReasonFr(e.message)}${e.status ? ` (code ${e.status}${e.code ? `, ${e.code}` : ''})` : ''}` });
+    }
   });
 
   admin.post('/shop/settings', async (c) => {
