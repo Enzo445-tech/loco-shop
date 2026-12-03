@@ -302,11 +302,16 @@
   // ---------- Bandeau cookies ----------
   const cb = $('[data-cookie-bar]');
   if (cb) {
+    // Le choix est gardé dans le navigateur ET dans un petit cookie : le serveur n'affiche plus le bandeau du tout
+    const remember = (v) => { document.cookie = `loco_consent=${v}; Max-Age=31536000; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; };
     let choice = null;
-    try { choice = localStorage.getItem('loco_consent'); } catch { /* stockage indisponible */ }
-    if (!choice || location.search.includes('_preview=1')) cb.hidden = false;
+    try { choice = JSON.parse(localStorage.getItem('loco_consent') || 'null'); } catch { /* stockage indisponible */ }
+    const cookieChoice = (document.cookie.match(/(?:^|;\s*)loco_consent=(all|essential)/) || [])[1];
+    if (choice?.v && !cookieChoice) remember(choice.v === 'all' ? 'all' : 'essential'); // choix fait avant ce changement
+    if ((!choice && !cookieChoice) || location.search.includes('_preview=1')) cb.hidden = false;
     $$('[data-cookie]', cb).forEach((b) => b.addEventListener('click', () => {
       try { localStorage.setItem('loco_consent', JSON.stringify({ v: b.dataset.cookie, at: new Date().toISOString() })); } catch { /* ignoré */ }
+      remember(b.dataset.cookie === 'all' ? 'all' : 'essential');
       cb.hidden = true;
     }));
     // Lien « Cookie Settings » de la page Cookie Policy : rouvre le bandeau

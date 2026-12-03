@@ -52,7 +52,8 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const favicon = media(s.favicon_key || s.logo_key);
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
   const banner = s.banner_enabled === '1' ? bannerMessages(s).filter((m) => m.text) : [];
-  const cookies = cookieBanner(s);
+  const decided = /(?:^|;\s*)loco_consent=(?:all|essential)(?:;|$)/.test(c.req.header('cookie') || '');
+  const cookies = decided && !c.get('preview') && !['/cookie-policy', '/page/cookie-policy'].includes(url.pathname) ? null : cookieBanner(s);
   const menu = headerMenu(s, cats);
   const footer = footerMenu(s);
   const ext = (href) => (/^https?:/i.test(href) ? raw('target="_blank" rel="noopener"') : '');
@@ -78,7 +79,7 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="stylesheet" href="/css/site.css?v=22">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=16" defer></script>
+<script src="/js/site.js?v=17" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
