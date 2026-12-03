@@ -1010,3 +1010,4 @@ label.check.card { align-items: flex-start; }
 .cost-tbl td.r + td.r { padding-left: 8px; }
 .crow-zone small { display: block; margin-top: 2px; font-size: 12px; }
 @media (max-width: 600px) { .auto-grid { grid-template-columns: 1fr; } }
+.cost-avg { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }

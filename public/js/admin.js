@@ -555,15 +555,12 @@ if (menusForm) {
     const rulesBox = el('div', {},
       el('table', { class: 'tbl rules' }, tbody),
       el('button', { type: 'button', class: 'link', onclick: () => { const last = d.rows[d.rows.length - 1]; d.rows.push({ id: uid('r'), min_g: last?.max_g != null ? last.max_g + 1 : null, max_g: null, price_cents: null }); rowsBox(); } }, ic('plus'), 'Ajouter une règle de poids'));
-    const fallback = d.auto ? d.rows[0]?.price_cents ?? null : null;
     const minusIn = el('input', { value: euros(d.auto_minus_cents || null), inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Je prends à ma charge', oninput: () => showCost() });
     const roundIn = el('input', { type: 'checkbox', checked: !!d.auto_round, onchange: () => showCost() });
-    const fallIn = el('input', { value: euros(fallback), inputmode: 'decimal', placeholder: '0,00', 'aria-label': 'Prix si Boxtal ne répond pas' });
     const autoBox = el('div', { class: 'auto-box' },
       el('p', { class: 'muted' }, 'Le client paie le prix Boxtal de son pays et du poids de son colis.'),
       el('div', { class: 'auto-grid' },
-        el('label', { class: 'fld' }, el('span', {}, 'Je prends à ma charge'), el('span', { class: 'prefix' }, el('em', {}, '€'), minusIn)),
-        el('label', { class: 'fld' }, el('span', {}, 'Prix si Boxtal ne répond pas'), el('span', { class: 'prefix' }, el('em', {}, '€'), fallIn))),
+        el('label', { class: 'fld' }, el('span', {}, 'Je prends à ma charge'), el('span', { class: 'prefix' }, el('em', {}, '€'), minusIn))),
       el('label', { class: 'check' }, roundIn, el('span', {}, 'Arrondir au 0,90 € au-dessus (ex. 4,61 € → 4,90 €)')));
     const modeName = `pm${d.id}`;
     const modeIn = (v, label) => el('label', { class: 'check' }, el('input', { type: 'radio', name: modeName, value: v, checked: (v === 'auto') === !!d.auto, onchange: () => { d.auto = v === 'auto'; showMode(); showCost(); } }), el('span', {}, label));
@@ -604,6 +601,32 @@ if (menusForm) {
             el('td', { class: 'r' }, o.prices[i] ? el('b', {}, eur(o.prices[i].ttc)) : '—'),
             d.auto ? el('td', { class: 'r' }, o.prices[i] ? eur(autoPrice(o.prices[i].ttc, minus, roundIn.checked)) : '—') : '')))),
         el('p', { class: 'muted cost-foot' }, `Vers ${g.dest}${o.code !== d.carrier ? ` (${o.service})` : ''}.`));
+        showAvg();
+      });
+    };
+    // Moyenne pour un colis jusqu'à 250 g sur les pays cochés de la zone (devis déjà demandés pour les pays desservis)
+    const showAvg = () => {
+      cost.querySelector('.cost-avg')?.remove();
+      const z = zoneNow();
+      if (!z || !canCheck) return;
+      const list = z.countries.filter((x) => REF.includes(x) && (sel.has(x) || !sel.size) && status[x] === 'yes');
+      if (list.length < 2) return;
+      const box = el('div', { class: 'cost-avg' });
+      cost.append(box);
+      Promise.all(list.map((x) => offersTo(x).then((j) => (j.ok ? matchOffer(j.offers, d.carrier, d.pickup)?.ttc : null)))).then((prices) => {
+        if (!box.isConnected) return;
+        const ok = prices.filter((x) => x);
+        if (!ok.length) { box.remove(); return; }
+        const avg = Math.round(ok.reduce((a, b) => a + b, 0) / ok.length);
+        const min = Math.min(...ok); const max = Math.max(...ok);
+        const minus = cents(minusIn.value) || 0;
+        box.replaceChildren(
+          el('p', { class: 'cost-h' }, `Moyenne sur ${ok.length} pays`),
+          el('p', { class: 'muted cost-sub' }, 'Colis jusqu\'à 250 g'),
+          el('table', { class: 'cost-tbl' }, el('tbody', {},
+            el('tr', {}, el('td', {}, 'Te coûte en moyenne'), el('td', { class: 'r' }, el('b', {}, eur(avg)))),
+            d.auto ? el('tr', {}, el('td', {}, 'Le client paie en moyenne'), el('td', { class: 'r' }, eur(Math.round(ok.map((x) => autoPrice(x, minus, roundIn.checked)).reduce((a, b) => a + b, 0) / ok.length)))) : '',
+            el('tr', {}, el('td', {}, 'Du moins cher au plus cher'), el('td', { class: 'r' }, `${eur(min)} – ${eur(max)}`)))));
       });
     };
     zoneSel.addEventListener('change', () => {
@@ -638,11 +661,10 @@ if (menusForm) {
       // Tous les pays d'un tarif perso cochés = toute la zone (les pays ajoutés plus tard suivront)
       d.countries = !d.carrier && chosen.length === z.countries.length ? [] : chosen;
       if (d.auto) {
-        const fb = cents(fallIn.value); const minus = cents(minusIn.value);
-        if (fb == null || Number.isNaN(fb)) return stop('Mets un prix de secours (utilisé si Boxtal ne répond pas).');
+        const minus = cents(minusIn.value);
         if (Number.isNaN(minus)) return stop('Montant à ta charge illisible.');
         d.auto_minus_cents = minus || 0; d.auto_round = roundIn.checked;
-        d.rows = [{ id: d.rows[0]?.id || uid('r'), min_g: null, max_g: null, price_cents: fb }];
+        d.rows = [{ id: d.rows[0]?.id || uid('r'), min_g: null, max_g: null, price_cents: 0 }];
       } else if (d.rows.some((r) => r.price_cents == null || Number.isNaN(r.price_cents))) return stop('Mets un prix sur chaque règle (0 pour gratuit).');
       if (carriers.some((x) => x !== c && x.zone === d.zone && x.name.trim().toLowerCase() === d.name.toLowerCase())) return stop('Il y a déjà un transporteur avec ce nom dans cette zone.');
       if (isNew) carriers.push(d); else Object.assign(c, d);

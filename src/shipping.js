@@ -92,7 +92,7 @@ export function cleanProfile(p) {
         pickup: r?.pickup === true,
         // Pays de la zone que ce transporteur dessert ([] = tous)
         countries: (Array.isArray(r?.countries) ? r.countries : []).filter((c) => LIST[c]).slice(0, 300),
-        // Prix automatique (devis Boxtal au paiement) ; price_cents sert alors de prix de secours
+        // Prix automatique (devis Boxtal au paiement, sans prix de secours) ; price_cents vaut alors 0 et ne sert pas
         auto: r?.auto === true && /^[A-Z0-9]{2,8}-/.test(r?.carrier || ''),
         auto_minus_cents: Math.min(100000, int(r?.auto_minus_cents) || 0),
         auto_round: r?.auto_round === true,
@@ -154,7 +154,7 @@ const optionId = (name) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9
 
 // Choix proposés au client pour un pays et un poids d'articles (l'emballage est ajouté ici), du moins cher au plus cher
 // [] = rien ne convient (pays hors zones, ou colis trop lourd pour tous les tarifs)
-// Avec env : les transporteurs en prix automatique demandent leur prix à Boxtal (sinon prix de secours)
+// Avec env : les transporteurs en prix automatique demandent leur prix à Boxtal (sans réponse : non proposés)
 export async function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false, env = null) {
   const profile = shippingProfile(settings);
   const zone = zoneFor(profile, country) || (country ? null : profile.zones[0]);
@@ -171,15 +171,15 @@ export async function methodsFor(settings, country, weightG, subtotalCents, free
     let price = r.price_cents;
     if (r.auto) {
       const live = await livePrice(settings, profile, r, country || 'FR', w, env);
-      if (live === false) return null; // Boxtal a répondu : ce transporteur ne prend pas ce colis vers ce pays
-      if (live !== null) price = live;
+      if (live === null) return null; // pas de prix Boxtal (offre absente ou Boxtal injoignable) : transporteur non proposé
+      price = live;
     }
     return { id: optionId(r.name), name: r.name, description: r.description, days: r.days, price_cents: free ? 0 : price, carrier: r.carrier, pickup: r.pickup };
   }));
   return out.filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
 }
 
-// Prix Boxtal en direct : nombre (centimes), false = offre absente, null = Boxtal indisponible (prix de secours)
+// Prix Boxtal en direct : nombre (centimes), ou null (offre absente, Boxtal injoignable ou non réglé)
 async function livePrice(settings, profile, r, country, weightG, env) {
   if (!env || !boxtalConfigured(env) || !REF_CITIES[country] || !settings.ship_from_postal || !settings.ship_from_city) return null;
   try {
@@ -188,7 +188,7 @@ async function livePrice(settings, profile, r, country, weightG, env) {
       weightG: Math.max(50, Math.ceil(weightG / 50) * 50), box: profile.box, timeout: 6000,
     });
     const o = matchOffer(offers, r.carrier, r.pickup);
-    return o ? autoPrice(o.ttc, { minus: r.auto_minus_cents, round: r.auto_round }) : false;
+    return o ? autoPrice(o.ttc, { minus: r.auto_minus_cents, round: r.auto_round }) : null;
   } catch { return null; }
 }
 
