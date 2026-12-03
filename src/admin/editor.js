@@ -4,7 +4,8 @@ import { media } from '../views/layout.js';
 import { cleanFooter, cleanHeader, footerMenu, DEFAULT_HEADER, safeHref } from '../menus.js';
 import { cleanSections, cleanTheme, FONTS, fontFaces, getHomeSections, getTheme, SECTION_TYPES } from '../theme.js';
 import { getSlides } from '../db.js';
-import { sanitizeHtml } from './sanitize.js';
+import { sanitizeHtml, slugify } from './sanitize.js';
+import { CORE_PAGES } from './shop.js';
 import { icon, iconScript } from './views.js';
 import { clean404, cleanClosed, get404, getClosed } from '../special.js';
 import { BANNER_INTERVALS, bannerInterval, bannerMessages, cleanBannerMessages, DEFAULT_COOKIE_TEXT } from '../banner.js';
@@ -70,11 +71,11 @@ function editorState(settings, draft, legacySlides) {
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=14">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=15">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=10" defer></script>
-<script src="/admin-assets/editor.js?v=7" defer></script>
+<script src="/admin-assets/editor.js?v=8" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">
@@ -117,7 +118,7 @@ export function editorRoutes(admin) {
     const pageHref = (slug) => (slug === 'cookie-policy' ? '/cookie-policy' : `/page/${slug}`);
     const data = {
       categories: cats,
-      pages: pages.map((p) => ({ title: p.title, slug: p.slug, href: pageHref(p.slug) })),
+      pages: pages.map((p) => ({ title: p.title, slug: p.slug, href: pageHref(p.slug), core: Boolean(CORE_PAGES[p.slug]) })),
       products: products.map((p) => ({ name: p.name, slug: p.slug, img: p.img ? media(p.img) : '' })),
       fonts: FONTS.map((f) => ({ id: f.id, name: f.name, family: f.family })),
       sectionTypes: SECTION_TYPES,
@@ -133,6 +134,31 @@ export function editorRoutes(admin) {
     if (!p) return c.json({ error: 'not found' }, 404);
     const d = (await loadDraft(c.env.DB)).pages?.[slug];
     return c.json({ ...p, ...(d || {}) });
+  });
+
+  // Nouvelle page de texte : créée vide, elle n'apparaît dans aucun menu tant qu'on n'y ajoute pas de lien
+  admin.post('/editor/pages', async (c) => {
+    let body = {};
+    try { body = await c.req.json(); } catch { /* vide */ }
+    const title = str(body.title, 120);
+    if (!title) return c.json({ error: 'Le titre est obligatoire.' }, 400);
+    const db = c.env.DB;
+    const base = slugify(title) || 'page';
+    let slug = base;
+    for (let n = 2; ['new', 'cookie-policy'].includes(slug) || await db.prepare('SELECT 1 FROM pages WHERE slug = ?').bind(slug).first(); n++) slug = `${base}-${n}`;
+    await db.prepare("INSERT INTO pages (slug, title, body_html, updated_at) VALUES (?, ?, '<p></p>', datetime('now'))").bind(slug, title).run();
+    return c.json({ title, slug, href: `/page/${slug}`, core: false });
+  });
+
+  // Supprimer une page (sauf les pages indispensables : FAQ, CGV, confidentialité, cookies…)
+  admin.post('/editor/page/:slug{[a-z0-9-]+}/delete', async (c) => {
+    const slug = c.req.param('slug');
+    if (CORE_PAGES[slug]) return c.json({ error: 'Cette page ne peut pas être supprimée.' }, 400);
+    const db = c.env.DB;
+    const draft = await loadDraft(db);
+    if (draft.pages?.[slug]) { delete draft.pages[slug]; await saveDraft(db, draft); }
+    await db.prepare('DELETE FROM pages WHERE slug = ?').bind(slug).run();
+    return c.json({ ok: true });
   });
 
   // Enregistre le brouillon (rien n'est visible des clients avant « Publier »)

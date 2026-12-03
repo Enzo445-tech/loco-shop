@@ -293,6 +293,8 @@
       !isHome && !pageSlug && path !== '/404' && path !== '/__closed' ? el('p', { class: 'ep-note' }, path.startsWith('/product') || path.startsWith('/categ') || path === '/products'
         ? ['Le contenu de cette page vient de tes produits. ', el('a', { href: '/admin/products', target: '_blank', class: 'ext' }, 'Modifier les produits', ic('external', 'ic-s'))]
         : 'Cette page a un contenu fixe. Le bandeau, l\'en-tête, le pied de page et les couleurs se modifient ici.') : null,
+      el('p', { class: 'ep-group' }, 'Pages de texte'),
+      card('pages', 'Toutes les pages', `${data.pages.length} pages · créer, modifier, supprimer`, () => open('pages')),
       el('p', { class: 'ep-group' }, 'En bas de toutes les pages'),
       card('footer', 'Pied de page', 'Liens, réseaux sociaux, copyright', () => open('footer')),
       el('p', { class: 'ep-group' }, 'Style du site'),
@@ -536,6 +538,45 @@
       el('div', { class: 'eserp' }, el('b', {}, state.site_title || 'LOCO Clothings'), el('small', {}, location.host), el('p', {}, state.seo_description)))];
   }
 
+  // Liste des pages de texte (FAQ, CGV…) + création
+  const pageGroup = () => pick.querySelector('optgroup[label="Pages"]');
+  function openPage(p) {
+    if (path !== p.href) { frame.src = `${p.href}?_preview=1`; path = p.href; pick.value = p.href; }
+    open('page', p.slug);
+  }
+  async function newPage() {
+    const title = (prompt('Titre de la nouvelle page (en anglais, ex. « Size guide »)') || '').trim();
+    if (!title) return;
+    await flush();
+    const r = await fetch('/admin/editor/pages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title }) });
+    const p = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(p.error || 'La page n\'a pas pu être créée.', true); return; }
+    data.pages.push(p);
+    data.pages.sort((a, b) => a.title.localeCompare(b.title));
+    pageGroup()?.append(opt(p.title, p.href));
+    toast(`Page « ${p.title} » créée. Écris son texte, puis ajoute un lien vers elle dans l'en-tête ou le pied de page.`);
+    openPage(p);
+  }
+  async function deletePage(slug) {
+    const p = data.pages.find((x) => x.slug === slug);
+    if (!p || p.core) return;
+    if (!confirm(`Supprimer définitivement la page « ${p.title} » ?\n\nSi un menu ou un bouton mène vers elle, pense à retirer ce lien.`)) return;
+    await flush();
+    const r = await fetch(`/admin/editor/page/${slug}/delete`, { method: 'POST' });
+    if (!r.ok) { toast('La page n\'a pas pu être supprimée.', true); return; }
+    data.pages.splice(data.pages.indexOf(p), 1);
+    delete pagesDraft[slug];
+    pageGroup()?.querySelector(`option[value="${p.href}"]`)?.replaceWith();
+    toast(`Page « ${p.title} » supprimée.`);
+    frame.src = '/?_preview=1'; path = '/'; pick.value = '/';
+    view = { kind: 'pages' }; render();
+  }
+  function pagesListView() {
+    return [head('Pages de texte', 'FAQ, conditions, guide des tailles… Clique sur une page pour modifier son texte.'), el('div', { class: 'ep-body' },
+      el('button', { type: 'button', class: 'eadd big', onclick: newPage }, ic('plus'), 'Nouvelle page')),
+      data.pages.map((p) => card('pages', (pagesDraft[p.slug]?.title) || p.title, p.core ? 'Page indispensable' : p.href, () => openPage(p)))];
+  }
+
   function pageView(slug) {
     const p = pagesDraft[slug];
     if (!p) return [head('Contenu de la page'), el('p', { class: 'ep-note' }, 'Chargement…')];
@@ -552,7 +593,10 @@
       el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, 'Texte'), el('div', { class: 'rte' },
         el('div', { class: 'rte-bar' }, cmd('bold', null, el('b', {}, 'G'), 'Gras'), cmd('italic', null, el('i', {}, 'I'), 'Italique'), cmd('formatBlock', '<h3>', 'Titre', 'Petit titre'),
           cmd('formatBlock', '<p>', 'Texte', 'Texte normal'), cmd('insertUnorderedList', null, ic('list'), 'Liste à puces'), cmd('createLink', null, ic('link'), 'Lien')),
-        body)))];
+        body)),
+      data.pages.find((x) => x.slug === slug && !x.core)
+        ? el('div', { class: 'ep-danger' }, el('button', { type: 'button', class: 'link danger', onclick: () => deletePage(slug) }, ic('trash'), 'Supprimer cette page'))
+        : el('p', { class: 'ep-note' }, 'Cette page est indispensable (lien en pied de page ou obligation légale) : elle ne peut pas être supprimée.'))];
   }
 
   function render() {
@@ -568,6 +612,7 @@
     else if (view.kind === 'theme') content = themeView();
     else if (view.kind === 'seo') content = seoView();
     else if (view.kind === 'page') content = pageView(view.id);
+    else if (view.kind === 'pages') content = pagesListView();
     else if (view.kind === 'notfound') content = notFoundPanel();
     else if (view.kind === 'closed') content = closedPanel();
     else if (view.kind === 'cookies') content = cookiesView();

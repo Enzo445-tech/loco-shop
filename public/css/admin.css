@@ -380,6 +380,8 @@ form.inline { display: inline; margin: 0 0 0 6px; }
 .ep-note .ext { display: inline-flex; align-items: center; gap: 4px; color: var(--focus); font-weight: 550; text-decoration: none; }
 .ep-foot { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .ep-foot .et { margin: 0; }
+.ep-danger { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ep-danger .link { display: inline-flex; align-items: center; gap: 6px; }
 .ecard { display: flex; align-items: center; gap: 10px; padding: 6px 8px; margin: 0 8px; border-radius: 8px; cursor: pointer; min-height: 40px; }
 .ecard:hover { background: var(--hover); }
 .ecard.hidden .ecard-t, .ecard.hidden .ecard-ic { opacity: .45; }
