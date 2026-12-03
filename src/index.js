@@ -12,6 +12,7 @@ import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { quoteCart } from './promos.js';
+import { notifyMessage } from './email.js';
 import { ROBOT_MESSAGE, TURNSTILE_SCRIPT, turnstileKey, verifyTurnstile } from './turnstile.js';
 import {
   cartView, categoryView, checkoutView, closedView, contactView, orderView, returnsView, homeView, notFoundView,
@@ -240,6 +241,7 @@ app.post('/contact', async (c) => {
   if (!(await verifyTurnstile(c, f['cf-turnstile-response']))) return contactPage(c, { error: ROBOT_MESSAGE, values: v }, 400);
   await c.env.DB.prepare('INSERT INTO messages (name, email, subject, body) VALUES (?, ?, ?, ?)')
     .bind(v.name, v.email, v.subject, v.message).run();
+  c.executionCtx.waitUntil(notifyMessage(c.env, v).catch((e) => console.error('mail message', e)));
   return c.redirect('/contact?sent=1', 303);
 });
 

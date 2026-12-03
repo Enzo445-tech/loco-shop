@@ -1,6 +1,7 @@
 // Création et suivi des commandes
 import { createCheckout, getCheckout, isConfigured, isTestMode } from './sumup.js';
 import { quoteCart } from './promos.js';
+import { onOrderPaid } from './email.js';
 import { COUNTRIES, shippingCountries, shippingFor } from './shipping.js';
 
 export { COUNTRIES, shippingCountries, shippingFor };
@@ -114,6 +115,8 @@ export async function verifyOrderPayment(env, order) {
     if (res.some((r) => r.meta.changes !== 1)) {
       await env.DB.prepare('UPDATE orders SET stock_issue = 1 WHERE id = ?').bind(order.id).run();
     }
+    // E-mails : confirmation au client, alerte à la propriétaire, stock bas (jamais bloquant)
+    await onOrderPaid(env, order.id);
   }
   return 'paid';
 }

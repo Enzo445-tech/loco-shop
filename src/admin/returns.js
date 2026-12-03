@@ -3,6 +3,7 @@ import { html } from 'hono/html';
 import { media } from '../views/layout.js';
 import { icon } from './views.js';
 import { returnNumber } from '../returns.js';
+import { notifyReturn } from '../email.js';
 
 export const RET_STATUS = {
   new: ['Nouvelle', 'orange'],
@@ -206,6 +207,8 @@ export function returnRoutes(admin, page) {
       db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)')
         .bind(r.order_id, 'return', `Retour ${returnNumber(r.id)} : ${RET_STATUS[r.status][0]} → ${RET_STATUS[to][0]}`),
     ]);
+    const mail = { accepted: 'return_accepted', rejected: 'return_rejected', refunded: 'return_completed', exchanged: 'return_completed' }[to];
+    if (mail) { const p = notifyReturn(c.env, mail, r.id); try { c.executionCtx.waitUntil(p); } catch { await p; } }
     return c.redirect(`/admin/returns/${r.id}?ok=ret_status`, 303);
   });
 

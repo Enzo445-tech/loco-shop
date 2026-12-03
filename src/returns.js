@@ -1,4 +1,5 @@
 // Demandes de retour (page /returns) : recherche de la commande, envoi des photos / vidéo, enregistrement
+import { notifyReturn } from './email.js';
 import { readToken, signToken } from './admin/auth.js';
 
 export const REASONS = [
@@ -131,6 +132,8 @@ export async function createReturn(env, body) {
   const id = res.meta.last_row_id;
   await db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)')
     .bind(order.id, 'return', `Demande de retour ${returnNumber(id)} reçue (${type === 'refund' ? 'remboursement' : 'échange'})`).run();
+  await notifyReturn(env, 'return_received', id);
+  await notifyReturn(env, 'admin_new_return', id);
   return { number: returnNumber(id), order: order.number };
 }
 

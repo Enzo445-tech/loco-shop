@@ -19,7 +19,8 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('submit', (e) => {
   const f = e.target;
-  if (f.dataset.confirm && !confirm(f.dataset.confirm)) { e.preventDefault(); return; }
+  const ask = e.submitter?.dataset.confirm || f.dataset.confirm;
+  if (ask && !confirm(ask)) { e.preventDefault(); return; }
   // Évite les doubles clics (ex. double remboursement)
   if (f.dataset.sent) { e.preventDefault(); return; }
   f.dataset.sent = '1';
@@ -681,4 +682,80 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
   let y0 = null;
   side.addEventListener('touchstart', (e) => { y0 = side.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
   side.addEventListener('touchend', (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) set(false); y0 = null; }, { passive: true });
+})();
+
+// ---------- Notifications : modèle d'e-mail (aperçu en direct, étiquettes d'informations, e-mail de test) ----------
+(() => {
+  const form = document.querySelector('[data-notif-edit]');
+  if (!form) return;
+  const key = form.dataset.notifEdit;
+  const frame = form.querySelector('[data-pv]');
+  const subj = form.querySelector('[data-pv-subject]');
+  const body = form.querySelector('[data-rte="body"]');
+  const draft = () => ({
+    subject: form.subject.value, heading: form.heading.value, body: body.innerHTML,
+    button_label: form.button_label ? form.button_label.value : '',
+  });
+  let timer = null; let seq = 0;
+  async function preview() {
+    const n = ++seq;
+    try {
+      const r = await fetch('/admin/notifications/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...draft() }) });
+      const d = await r.json();
+      if (n !== seq || !r.ok) return;
+      subj.textContent = d.subject;
+      const y = frame.contentWindow?.scrollY || 0;
+      frame.srcdoc = d.html;
+      frame.onload = () => { try { frame.contentWindow.scrollTo(0, y); frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`; } catch { /* ignoré */ } };
+    } catch { /* réseau : prochain essai à la frappe suivante */ }
+  }
+  const soon = () => { clearTimeout(timer); timer = setTimeout(preview, 350); };
+  form.addEventListener('input', soon);
+  preview();
+
+  // Ordinateur / téléphone
+  form.querySelectorAll('[data-pv-size]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    form.querySelectorAll('[data-pv-size]').forEach((x) => x.classList.toggle('on', x === a));
+    form.querySelector('.notif-frame').classList.toggle('is-mobile', a.dataset.pvSize === 'mobile');
+    setTimeout(() => { try { frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`; } catch { /* ignoré */ } }, 50);
+  }));
+
+  // Étiquettes : insèrent {{code}} dans le dernier champ utilisé (objet, titre ou texte)
+  let last = body; let range = null;
+  form.querySelectorAll('[data-nf]').forEach((el) => el.addEventListener('focus', () => { last = el; }));
+  document.addEventListener('selectionchange', () => {
+    const sel = getSelection();
+    if (sel.rangeCount && body.contains(sel.anchorNode)) range = sel.getRangeAt(0).cloneRange();
+  });
+  form.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));
+  form.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('click', () => {
+    const token = `{{${b.dataset.var}}}`;
+    if (last === body) {
+      body.focus();
+      const sel = getSelection();
+      if (range) { sel.removeAllRanges(); sel.addRange(range); } else { sel.selectAllChildren(body); sel.collapseToEnd(); }
+      document.execCommand('insertText', false, token);
+    } else {
+      const i = last.selectionStart ?? last.value.length; const j = last.selectionEnd ?? i;
+      last.value = last.value.slice(0, i) + token + last.value.slice(j);
+      last.focus(); last.setSelectionRange(i + token.length, i + token.length);
+    }
+    soon();
+  }));
+
+  // E-mail de test
+  const to = form.querySelector('[data-test-to]');
+  const send = form.querySelector('[data-test-send]');
+  const msg = form.querySelector('[data-test-msg]');
+  send.addEventListener('click', async () => {
+    send.disabled = true; send.classList.add('busy');
+    try {
+      const r = await fetch(`/admin/notifications/${key}/test`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: to.value, ...draft() }) });
+      const d = await r.json();
+      msg.textContent = d.message || d.error || 'Réponse inattendue.';
+      msg.className = `hint ${d.status === 'sent' ? 'ok-text' : r.ok ? '' : 'neg'}`;
+    } catch { msg.textContent = 'Connexion perdue, réessaie.'; msg.className = 'hint neg'; }
+    send.disabled = false; send.classList.remove('busy');
+  });
 })();

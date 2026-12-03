@@ -6,6 +6,7 @@ import { icon } from './views.js';
 import { COUNTRIES, orderNumber } from '../orders.js';
 import { isTestMode } from '../sumup.js';
 import { parisOffset } from './sanitize.js';
+import { onOrderPaid } from '../email.js';
 
 export const PAYMENT_METHODS = ['Espèces', 'Carte bancaire (terminal SumUp)', 'Virement', 'PayPal', 'Wero / Lydia', 'Autre'];
 
@@ -88,6 +89,7 @@ const manualView = ({ test, countries }) => html`
           </div>
           <label class="fld"><span>E-mail</span><input type="email" name="email" maxlength="200" autocomplete="off"></label>
           <p class="hint">Conseillé : sans e-mail, le client n'apparaît pas dans « Clients » et ne pourra pas faire de demande de retour.</p>
+          <label class="check"><input type="checkbox" name="send_confirmation" value="1" checked> Envoyer la confirmation de commande par e-mail</label>
           <label class="fld"><span>Téléphone</span><input name="phone" maxlength="40"></label>
           <div data-mo-address>
             <h3>Adresse de livraison</h3>
@@ -220,6 +222,9 @@ export function manualOrderRoutes(admin, page) {
     if (res.slice(-lines.length).some((r) => r.meta.changes !== 1)) {
       await db.prepare('UPDATE orders SET stock_issue = 1 WHERE id = ?').bind(orderId).run();
     }
+    // E-mail de confirmation (si demandé et si le client a une adresse) et alerte de stock bas
+    const p = onOrderPaid(c.env, orderId, { customer: Boolean(b.send_confirmation && cu.email), admin: false });
+    try { c.executionCtx.waitUntil(p); } catch { await p; }
     return c.json({ ok: true, url: `/admin/orders/${orderId}?ok=manual` });
   });
 }

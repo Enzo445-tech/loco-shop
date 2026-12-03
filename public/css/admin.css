@@ -697,6 +697,36 @@ label.check.card { align-items: flex-start; }
 .big-btn { width: 100%; min-height: 44px; font-size: 14px; }
 .flash[hidden], .mo [hidden] { display: none !important; }
 
+/* ---------- Notifications (e-mails) ---------- */
+.card-h { margin: 0; padding: 14px 16px 10px; font-size: 14px; }
+.card-h small { font-weight: 400; }
+.notif-ic { width: 40px; color: #4a4a4a; }
+.notif-ic .ic { width: 20px; height: 20px; }
+.notif-setup { display: flex; gap: 14px; align-items: flex-start; background: #fff8e6; box-shadow: inset 0 0 0 1px #f5d98a; }
+.notif-setup h2 { margin: 0 0 6px; }
+.notif-setup p { margin: 0 0 8px; }
+.notif-setup-ic { color: #8a6100; padding-top: 2px; }
+.notif-setup-ic .ic { width: 22px; height: 22px; }
+.steps { margin: 0; padding-left: 20px; line-height: 1.7; }
+.notif-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
+.notif-side { position: sticky; top: 72px; }
+.notif-edit input:not([type=checkbox]) { width: 100%; }
+.notif-edit .rte-body { min-height: 200px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-var { font: inherit; font-size: 12.5px; font-weight: 550; border: 1px solid var(--line2); background: #f6f6f6; color: var(--ink); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.chip-var:hover { background: #ececec; border-color: #c9c9c9; }
+.notif-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.notif-ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--soft); }
+.notif-ph > div { min-width: 0; display: flex; flex-direction: column; }
+.notif-ph b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-ph .tabs { margin: 0; flex: none; }
+.notif-ph .tabs a { padding: 4px 8px; }
+.notif-ph .tabs .ic { width: 16px; height: 16px; }
+.notif-frame { background: #f2f2f2; padding: 0; max-height: calc(100vh - 260px); overflow-y: auto; }
+.notif-frame iframe { display: block; width: 100%; min-height: 520px; border: 0; background: #f2f2f2; margin: 0 auto; transition: width .2s; }
+.notif-frame.is-mobile iframe { width: 375px; max-width: 100%; }
+.ok-text { color: #0c5132; }
+
 /* ---------- Téléphone : barre d'onglets en bas, menu « Plus » qui glisse, tableaux simplifiés ---------- */
 .tabbar, .side-head, .side-shade, .m-only { display: none; }
 @media (max-width: 900px) {
@@ -713,6 +743,9 @@ label.check.card { align-items: flex-start; }
   .cols, .cols.wide { grid-template-columns: 1fr; }
   .card.flush { overflow-x: auto; }
   .m-hide { display: none !important; }
+  .notif-cols { grid-template-columns: minmax(0, 1fr); }
+  .notif-side { position: static; }
+  .notif-frame { max-height: none; }
   .order-cols { display: flex; flex-direction: column; }
   .order-cols > div { display: contents; }
   .order-cols .hist { order: 2; }

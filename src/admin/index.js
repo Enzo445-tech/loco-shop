@@ -14,6 +14,8 @@ import { offerRoutes } from './offers.js';
 import { domainRoutes } from './domain.js';
 import { statsRoutes } from './stats.js';
 import { manualOrderRoutes } from './manual.js';
+import { notificationRoutes } from './notifications.js';
+import { notifyOrder } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
@@ -53,8 +55,18 @@ admin.post('/logout', (c) => {
 admin.use('*', async (c, next) => {
   if (!(await isLoggedIn(c))) return c.redirect('/admin/login', 303);
   if (c.req.method !== 'GET' && !sameOrigin(c)) return c.text('Forbidden', 403);
+  // Adresse du site utilisée dans les e-mails (liens, logo) : celle où l'admin est ouverte (après la bascule : lococlothings.com)
+  const origin = new URL(c.req.url).origin;
+  const s = c.get('settings') || {};
+  if (origin.startsWith('https://') && s.site_url !== origin) {
+    await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('site_url', ?)").bind(origin).run();
+    s.site_url = origin;
+  }
   await next();
 });
+
+// E-mail envoyé après la réponse (la page ne l'attend pas)
+const later = (c, p) => { try { c.executionCtx.waitUntil(p); } catch { return p; } };
 
 // ---------- Outils ----------
 const FLASH = {
@@ -63,6 +75,7 @@ const FLASH = {
   refunded: 'Remboursement envoyé à SumUp.',
   refunded_manual: 'Remboursement enregistré. Pense à rendre l\'argent au client par le même moyen que son paiement.',
   manual: 'Commande créée. Le stock a été mis à jour.',
+  reset_template: 'Texte d\'origine remis.',
   note: 'Note ajoutée.',
   cancelled: 'Commande annulée, stock remis.',
   deleted: 'Message supprimé.',
@@ -245,6 +258,8 @@ admin.post('/orders/:id{[0-9]+}/status', async (c) => {
   if (upd.meta.changes !== 1) return back(c, order.id, 'err=' + encodeURIComponent('La commande a changé entre-temps, recharge la page.'));
   if (to === 'cancelled') await restock(db, order.id);
   await addEvent(db, order.id, 'status', `Statut : ${STATUS[order.status][0]} → ${STATUS[to][0]}${to === 'cancelled' ? ' (stock remis)' : ''}`);
+  const mail = { preparing: 'order_preparing', delivered: 'order_delivered', cancelled: 'order_cancelled' }[to];
+  if (mail) later(c, notifyOrder(c.env, mail, order.id));
   return back(c, order.id, `ok=${to === 'cancelled' ? 'cancelled' : 'status'}`);
 });
 
@@ -266,6 +281,7 @@ admin.post('/orders/:id{[0-9]+}/ship', async (c) => {
                     carrier = ?, tracking_number = ?, tracking_url = ? WHERE id = ?`)
     .bind(carrier, tracking || null, trackingUrl(carrier, tracking), order.id).run();
   await addEvent(db, order.id, 'shipped', `Expédiée${tracking ? ` — suivi ${tracking}` : ' (sans numéro de suivi)'}`);
+  later(c, notifyOrder(c.env, 'order_shipped', order.id));
   return back(c, order.id, 'ok=shipped');
 });
 
@@ -317,6 +333,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   ]);
   const what = [...picked.map((i) => `${i.q} × ${i.name}${i.variant_label ? ` (${i.variant_label})` : ''}`), ...(shipping ? ['livraison'] : [])].join(', ');
   await addEvent(db, order.id, 'refund', `Remboursement${manual ? ' hors site' : ''} de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
+  later(c, notifyOrder(c.env, 'order_refunded', order.id, { refund_cents: amount }));
   return back(c, order.id, manual ? 'ok=refunded_manual' : 'ok=refunded');
 });
 
@@ -346,6 +363,7 @@ offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);
 manualOrderRoutes(admin, page);
+notificationRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 
