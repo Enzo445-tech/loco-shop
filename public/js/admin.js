@@ -759,3 +759,23 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
     send.disabled = false; send.classList.remove('busy');
   });
 })();
+
+// ---------- Refus d'un retour : motif obligatoire, phrase envoyée au client affichée ----------
+document.querySelectorAll('form[data-reject]').forEach((f) => {
+  const sel = f.querySelector('[data-reason]');
+  const en = f.querySelector('[data-reason-en]');
+  const note = f.querySelector('[data-note]');
+  const submit = f.querySelector('[data-submit]');
+  const check = () => {
+    const o = sel.selectedOptions[0];
+    const txt = o?.dataset.en || '';
+    en.hidden = !txt;
+    en.textContent = txt ? `Phrase envoyée au client : « ${txt} »` : '';
+    note.required = sel.value === 'other';
+    note.placeholder = sel.value === 'other' ? 'Explique au client pourquoi (obligatoire pour « Autre »)…' : 'Ex. : The necklace shows marks of wear on the clasp, visible at 0:12 in your video.';
+    submit.disabled = !sel.value || (sel.value === 'other' && !note.value.trim());
+  };
+  sel.addEventListener('change', check);
+  note.addEventListener('input', check);
+  check();
+});

@@ -4,6 +4,7 @@ import { media } from '../views/layout.js';
 import { icon } from './views.js';
 import { returnNumber } from '../returns.js';
 import { notifyReturn } from '../email.js';
+import { REJECT_REASONS } from '../legal.js';
 
 export const RET_STATUS = {
   new: ['Nouvelle', 'orange'],
@@ -124,12 +125,18 @@ const detailView = (r) => {
       <section class="card">
         <h2>Statut</h2>
         ${HELP[r.status] ? html`<p class="hint">${HELP[r.status]}</p>` : ''}
+        ${r.status === 'rejected' && (r.reject_reason || r.reject_note) ? html`<div class="ret-reject">
+          <b>Motif du refus</b>
+          ${REJECT_REASONS[r.reject_reason] ? html`<p>${REJECT_REASONS[r.reject_reason][0]}</p>` : ''}
+          ${r.reject_note ? html`<p class="muted">« ${r.reject_note} »</p>` : ''}</div>` : ''}
         <div class="btn-col">
-          ${(NEXT[r.status] || []).map(([s, label, cls]) => html`<form method="post" action="/admin/returns/${r.id}/status"
-            ${s === 'rejected' ? html`data-confirm="Refuser cette demande de retour ?"` : ''}><input type="hidden" name="status" value="${s}">
+          ${(NEXT[r.status] || []).map(([s, label, cls]) => s === 'rejected'
+            ? html`<button class="btn ${cls}" type="button" data-open="reject-dlg">${label}</button>`
+            : html`<form method="post" action="/admin/returns/${r.id}/status"><input type="hidden" name="status" value="${s}">
             <button class="btn ${cls}" type="submit">${label}</button></form>`)}
         </div>
       </section>
+      ${(NEXT[r.status] || []).some(([s]) => s === 'rejected') ? rejectDialog(r) : ''}
 
       <section class="card">
         <h2>Note interne</h2>
@@ -144,6 +151,25 @@ const detailView = (r) => {
     </div>
   </div>`;
 };
+
+// Fenêtre « Refuser » : motif (phrase toute prête en anglais) + message libre, repris dans l'e-mail
+const rejectDialog = (r) => html`
+  <dialog id="reject-dlg" class="dlg narrow">
+    <form method="post" action="/admin/returns/${r.id}/status" data-reject>
+      <input type="hidden" name="status" value="rejected">
+      <header><h2>Refuser ${returnNumber(r.id)}</h2><button type="button" class="x" data-close aria-label="Fermer">${icon('x')}</button></header>
+      <label class="fld"><span>Motif du refus</span>
+        <select name="reject_reason" required data-reason>
+          <option value="">Choisir un motif…</option>
+          ${Object.entries(REJECT_REASONS).map(([k, [fr, en]]) => html`<option value="${k}" data-en="${en}">${fr}</option>`)}
+        </select></label>
+      <p class="reject-en" data-reason-en hidden></p>
+      <label class="fld"><span>Ton message au client <small class="muted">(facultatif, en anglais)</small></span>
+        <textarea name="reject_note" rows="4" maxlength="1500" data-note placeholder="Ex. : The necklace shows marks of wear on the clasp, visible at 0:12 in your video."></textarea></label>
+      <p class="hint">${icon('notifications')}Le client reçoit un e-mail avec ce motif, ton message et un lien vers les conditions de retour.</p>
+      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>Refuser le retour</button></footer>
+    </form>
+  </dialog>`;
 
 export function returnRoutes(admin, page) {
   const load = (db, id) => db.prepare('SELECT r.*, o.number order_number FROM return_requests r JOIN orders o ON o.id = r.order_id WHERE r.id = ?').bind(id).first();
@@ -200,14 +226,23 @@ export function returnRoutes(admin, page) {
     const db = c.env.DB;
     const r = await load(db, c.req.param('id'));
     if (!r) return c.notFound();
-    const to = String((await c.req.parseBody()).status || '');
+    const body = await c.req.parseBody();
+    const to = String(body.status || '');
     if (!(NEXT[r.status] || []).some(([s]) => s === to)) return c.redirect(`/admin/returns/${r.id}`, 303);
+    // Refus : motif obligatoire (« Autre » demande un message), gardé pour l'e-mail et la fiche
+    let reason = '', note = '';
+    if (to === 'rejected') {
+      reason = REJECT_REASONS[body.reject_reason] ? String(body.reject_reason) : '';
+      note = String(body.reject_note || '').trim().slice(0, 1500);
+      if (!reason || (reason === 'other' && !note)) return c.redirect(`/admin/returns/${r.id}?err=${encodeURIComponent('Choisis un motif de refus (pour « Autre », écris ton message).')}`, 303);
+    }
     await db.batch([
-      db.prepare("UPDATE return_requests SET status = ?, updated_at = datetime('now') WHERE id = ? AND status = ?").bind(to, r.id, r.status),
+      db.prepare("UPDATE return_requests SET status = ?, reject_reason = ?, reject_note = ?, updated_at = datetime('now') WHERE id = ? AND status = ?").bind(to, reason, note, r.id, r.status),
       db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)')
-        .bind(r.order_id, 'return', `Retour ${returnNumber(r.id)} : ${RET_STATUS[r.status][0]} → ${RET_STATUS[to][0]}`),
+        .bind(r.order_id, 'return', `Retour ${returnNumber(r.id)} : ${RET_STATUS[r.status][0]} → ${RET_STATUS[to][0]}${reason ? ` (${REJECT_REASONS[reason][0]})` : ''}`),
     ]);
     const mail = { accepted: 'return_accepted', rejected: 'return_rejected', refunded: 'return_completed', exchanged: 'return_completed' }[to];
+    if (to === 'new') await db.prepare("UPDATE return_requests SET reject_reason = '', reject_note = '' WHERE id = ?").bind(r.id).run();
     if (mail) { const p = notifyReturn(c.env, mail, r.id); try { c.executionCtx.waitUntil(p); } catch { await p; } }
     return c.redirect(`/admin/returns/${r.id}?ok=ret_status`, 303);
   });

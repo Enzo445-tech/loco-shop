@@ -134,8 +134,15 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 21. **Icône d'écran d'accueil de l'admin** : sac de boutique blanc sur fond noir, sans logo ni texte (`public/img/admin-icon-{180,192,512}.png`, servies sur `/admin-assets/icon-*.png`, + `public/admin.webmanifest` sur `/admin-assets/manifest.webmanifest`, nom « LOCO Admin », ouvre `/admin` en plein écran). Balises dans `adminLayout` et `loginView` (`src/admin/views.js`). Les PNG passent par la règle `Data` de `wrangler.toml`.
 
+22. **Retouches du 3 décembre 2026 (soir)** :
+   - **Refus d'un retour** : « Refuser » ouvre une fenêtre (`rejectDialog`, `src/admin/returns.js`) : motif obligatoire (`REJECT_REASONS` dans `src/legal.js` : libellé français + phrase anglaise envoyée), message libre facultatif (obligatoire pour « Autre »). Migration 0015 (`return_requests.reject_reason`, `reject_note`), effacés si on rouvre. E-mail `return_rejected` : `{{reject_reason}}`, `{{reject_note}}` + bouton « Read our return conditions » (`button: 'return_conditions'` → `/returns#conditions`).
+   - **Section Produits de l'accueil** : interrupteur « Afficher le lien en dessous (avec la flèche) » (`show_button`, défaut vrai).
+   - **FAQ** en questions dépliables : sur la page `faq`, chaque `<h3>` (bouton « Titre » de l'éditeur) devient un `<details>` (`faqHtml()` dans `src/views/pages.js`). Texte réécrit (`seed/faq.mjs`, titre « FAQ »), appliqué en local et en ligne ; l'ancien texte est dans les sauvegardes de nuit.
+   - **Recherche** : ligne discrète sous l'en-tête, suggestions en direct (5 max, nom d'abord) via `GET /api/search?q=` (`RL_LOOSE`), flèches + Entrée, Échap / clic à côté pour fermer, lien « View all N results ».
+   - **Filtres** (catégories / tri) dans la police du site (`--mono`, 400). **Pied de page** : titres en gras, majuscules espacées, liens un peu atténués ; police `public/fonts/roboto-mono-700.woff2` (latin) ajoutée.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0014 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0015 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites : statistiques avec globe (point 15), audit et tests de sécurité (point 16).
 - **Prochaine étape prévue : relier Brevo avec elle (point 20, « Reste à faire »)**, puis Postmark (partie B).
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :

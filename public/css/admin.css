@@ -812,3 +812,13 @@ label.check.card { align-items: flex-start; }
   .side-open { overflow: hidden; }
 }
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) { .side, .side-shade { transition: none; } }
+
+/* Refus d'un retour */
+.dlg.narrow { width: 520px; }
+.dlg .fld textarea, .dlg .fld select { width: 100%; }
+.reject-en { margin-top: -4px; padding: 10px 12px; background: var(--soft); border-radius: 10px; font-size: 13px; color: #4a4a4a; }
+.reject-en[hidden] { display: none; }
+.dlg .hint { display: flex; gap: 8px; align-items: flex-start; }
+.dlg .hint .ic { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.ret-reject { background: #fdf2f3; border: 1px solid #f3d0d5; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.ret-reject p { margin: 4px 0 0; }

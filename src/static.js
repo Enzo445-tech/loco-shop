@@ -9,6 +9,7 @@ import editorFrameJs from '../public/js/editor-frame.js';
 import statsJs from '../public/js/stats.js';
 import globeDataJs from '../public/js/globe-data.js';
 import robotoMono from '../public/fonts/roboto-mono-400.woff2';
+import robotoMono700 from '../public/fonts/roboto-mono-700.woff2';
 import openSans400 from '../public/fonts/open-sans-400.woff2';
 import openSans700 from '../public/fonts/open-sans-700.woff2';
 import adminIcon180 from '../public/img/admin-icon-180.png';
@@ -32,6 +33,7 @@ const files = {
   '/admin-assets/icon-512.png': [adminIcon512, 'image/png', 'public, max-age=86400'],
   '/admin-assets/manifest.webmanifest': [adminManifest, 'application/manifest+json; charset=utf-8', 'public, max-age=3600'],
   '/fonts/roboto-mono-400.woff2': [robotoMono, 'font/woff2', year],
+  '/fonts/roboto-mono-700.woff2': [robotoMono700, 'font/woff2', year],
   '/fonts/open-sans-400.woff2': [openSans400, 'font/woff2', year],
   '/fonts/open-sans-700.woff2': [openSans700, 'font/woff2', year],
 };

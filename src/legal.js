@@ -23,3 +23,13 @@ export const RETURN_CONDITIONS = [
 ];
 
 export const returnConditionsHtml = () => `<ol>${RETURN_CONDITIONS.map((c) => `<li>${c}</li>`).join('')}</ol>`;
+
+// Motifs de refus d'un retour : [libellé dans l'admin (français), phrase envoyée au client (anglais)]
+export const REJECT_REASONS = {
+  late: ['Délai de 14 jours dépassé', `Your request was sent after the ${RETURN_WINDOW_DAYS}-day return period.`],
+  video: ['Vidéo manquante ou inexploitable', 'The video does not show the item from every side, or does not show the problem clearly.'],
+  worn: ['Article porté, lavé ou abîmé', 'The item has been worn, washed or damaged after delivery.'],
+  tag: ['Étiquette ou emballage d\'origine manquant', 'The original tag or packaging is missing.'],
+  no_defect: ['Aucun défaut constaté', 'We could not find the problem described on the item.'],
+  other: ['Autre (seulement ton message)', ''],
+};

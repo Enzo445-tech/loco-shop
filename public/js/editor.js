@@ -351,8 +351,11 @@
       body.push(select('Produits affichés', [['featured', 'Produits « mis en avant »'], ['newest', 'Les plus récents'], ['category', "Ceux d'une catégorie"], ['all', 'Tous les produits']], () => s.source, (v) => { s.source = v; }, { rerender: true, hint: s.source === 'featured' ? 'Coche « Mis en avant sur l\'accueil » dans la fiche d\'un produit pour l\'afficher ici.' : null }));
       if (s.source === 'category') body.push(select('Catégorie', [['', '— Choisir —'], ...data.categories.map((c) => [c.slug, c.name])], () => s.category, (v) => { s.category = v; }));
       body.push(select('Nombre maximum', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12'], [16, '16'], [24, '24']], () => s.limit, (v) => { s.limit = +v; }));
-      body.push(text('Texte du lien en dessous', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de lien' }));
-      body.push(linkPick('Le lien mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+      body.push(toggle('Afficher le lien en dessous (avec la flèche)', () => s.show_button !== false, (v) => { s.show_button = v; }, { rerender: true }));
+      if (s.show_button !== false) {
+        body.push(text('Texte du lien', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'ex. Explore Products' }));
+        body.push(linkPick('Le lien mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+      }
     }
     if (s.type === 'quote') body.push(text('Citation', () => s.text, (v) => { s.text = v; }, { multi: true, max: 400 }));
     if (s.type === 'image_text') {
@@ -595,6 +598,7 @@
     } }, label);
     return [head('Contenu de la page', 'Titre et texte de cette page.'), el('div', { class: 'ep-body' },
       text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
+      slug === 'faq' ? el('p', { class: 'ep-note' }, 'Chaque question s\'écrit en « Titre » (bouton Titre de la barre) : sur le site, elle devient une ligne qui se déplie. Le texte en dessous est sa réponse.') : null,
       el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, 'Texte'), el('div', { class: 'rte' },
         el('div', { class: 'rte-bar' }, cmd('bold', null, el('b', {}, 'G'), 'Gras'), cmd('italic', null, el('i', {}, 'I'), 'Italique'), cmd('formatBlock', '<h3>', 'Titre', 'Petit titre'),
           cmd('formatBlock', '<p>', 'Texte', 'Texte normal'), cmd('insertUnorderedList', null, ic('list'), 'Liste à puces'), cmd('createLink', null, ic('link'), 'Lien')),

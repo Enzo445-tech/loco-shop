@@ -4,6 +4,7 @@
 import { getSettings } from './db.js';
 import { orderNumber } from './orders.js';
 import { COUNTRIES } from './shipping.js';
+import { REJECT_REASONS } from './legal.js';
 
 const BREVO = 'https://api.brevo.com/v3/smtp/email';
 export const isEmailConfigured = (env) => Boolean(env.BREVO_API_KEY);
@@ -24,6 +25,8 @@ export const VARS = {
   return_number: 'N° de retour',
   return_address: 'Adresse de retour',
   return_type: 'Type de retour',
+  reject_reason: 'Motif du refus',
+  reject_note: 'Ton message (refus)',
   shop_name: 'Nom de la boutique',
   shop_url: 'Adresse du site',
   customer_email: 'E-mail du client',
@@ -145,15 +148,16 @@ export const TEMPLATES = {
   },
   return_rejected: {
     group: 'client', label: 'Retour refusé', icon: 'x',
-    when: 'Quand tu refuses une demande de retour.',
-    vars: ['first_name', 'order_number', 'return_number', 'shop_name'],
-    button: '',
+    when: 'Quand tu refuses une demande de retour (avec le motif choisi et ton message).',
+    vars: ['first_name', 'order_number', 'return_number', 'reject_reason', 'reject_note', 'shop_name'],
+    button: 'return_conditions',
     d: {
       subject: 'About your return request {{return_number}}',
       heading: 'About your return request',
       body: P('Hi {{first_name}},', 'Unfortunately we cannot accept your return request <strong>{{return_number}}</strong> for order {{order_number}}.',
-        'If you would like more details, simply reply to this email.'),
-      button_label: '',
+        '{{reject_reason}}', '{{reject_note}}',
+        'You can read our return conditions with the button below. If you would like more details, simply reply to this email.'),
+      button_label: 'Read our return conditions',
     },
   },
   return_completed: {
@@ -334,7 +338,7 @@ export function orderVars(settings, order, fr = false) {
 
 export const buttonUrlFor = (tpl, vars, base) => ({
   order: vars._order_url, tracking: vars._tracking_url || vars._order_url, admin_order: vars._admin_order,
-  admin_returns: `${base}/admin/returns`, admin_messages: `${base}/admin/messages`, admin_stock: `${base}/admin/stock`,
+  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: `${base}/admin/messages`, admin_stock: `${base}/admin/stock`,
 }[tpl.button] || '');
 
 // Exemple pour l'aperçu et l'e-mail de test : dernière vraie commande si possible
@@ -355,6 +359,7 @@ export async function sampleVars(db, settings, key) {
   Object.assign(v, {
     refund_amount: money(Math.min(order.total_cents, 1400)), return_number: 'RET-1001', return_type: fr ? 'remboursement' : 'refund',
     return_address: es.return_address || 'LOCO Clothings\n(ton adresse de retour, à saisir dans Réglages)',
+    reject_reason: REJECT_REASONS.video[1], reject_note: 'The clasp of the necklace shows marks of wear, visible at 0:12 in your video.',
     message_name: 'Emma Martin', message_email: 'emma@example.com', message_subject: 'Question about sizes', message_body: 'Hello, does the tee run small or true to size? Thank you!',
   });
   if (key === 'admin_low_stock') {
@@ -480,6 +485,7 @@ export async function notifyReturn(env, key, returnId) {
       items_text: items.map((i) => `${i.qty} × ${i.name}${i.variant_label ? ` (${i.variant_label})` : ''}`).join('\n'),
     };
     if (key === 'return_completed' && r.status === 'exchanged') vars.return_type = 'exchange';
+    if (key === 'return_rejected') { vars.reject_reason = REJECT_REASONS[r.reject_reason]?.[1] || ''; vars.reject_note = r.reject_note || ''; }
     await notify(env, key, vars, { to: r.email, toName: r.name, orderId: r.order_id, settings: s });
   } catch (e) { console.error('notifyReturn', key, e); }
 }

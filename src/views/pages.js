@@ -45,7 +45,7 @@ const SECTIONS = {
   <section class="section container">
     ${sec.title ? html`<h2 class="h2 sec-title">${sec.title}</h2>` : ''}
     ${productGrid(d.products[sec.id] || [])}
-    ${sec.button_text && sec.button_link ? html`<a class="explore" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text} ${icons.arrowRight()}</a>` : ''}
+    ${sec.show_button !== false && sec.button_text && sec.button_link ? html`<a class="explore" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text} ${icons.arrowRight()}</a>` : ''}
   </section>`,
   quote: (sec) => (sec.text ? html`<section class="section container quote"><p>${sec.text}</p></section>` : ''),
   image_text: (sec) => html`
@@ -220,10 +220,24 @@ export function productView({ product: p, others, url }) {
 }
 
 // ---------- Page de texte (FAQ, légal…) ----------
+// FAQ : chaque « Titre » (h3) de l'éditeur devient une question qui se déplie, la suite est sa réponse
+const isEmptyP = /<p>\s*(<br>|<br\/>|&nbsp;)?\s*<\/p>/gi;
+export function faqHtml(body) {
+  const parts = String(body || '').split(/<h3>/i);
+  if (parts.length < 2) return body;
+  const intro = parts.shift().replace(isEmptyP, '').trim();
+  const items = parts.map((p) => {
+    const i = p.search(/<\/h3>/i);
+    return { q: i < 0 ? p : p.slice(0, i), a: (i < 0 ? '' : p.slice(i + 5)).replace(isEmptyP, '').trim() };
+  }).filter((x) => x.q.replace(/<[^>]*>|&nbsp;/g, '').trim());
+  return `${intro ? `<div class="faq-intro">${intro}</div>` : ''}<div class="faq">${items.map(({ q, a }) => `<details class="faq-item">
+    <summary><span>${q}</span><i class="faq-ic" aria-hidden="true"></i></summary><div class="faq-a">${a}</div></details>`).join('')}</div>`;
+}
+
 export const textPageView = (page) => html`
-  <div class="container page text-page" data-section="page" data-id="${page.slug}">
+  <div class="container page text-page${page.slug === 'faq' ? ' faq-page' : ''}" data-section="page" data-id="${page.slug}">
     <h1 class="h1">${page.title}</h1>
-    <div class="rich">${raw(page.body_html)}</div>
+    <div class="rich">${raw(page.slug === 'faq' ? faqHtml(page.body_html) : page.body_html)}</div>
   </div>`;
 
 // ---------- Panier (rempli par le navigateur, prix vérifiés par le serveur) ----------
@@ -400,7 +414,7 @@ export const returnsView = ({ reasons, maxPhotos, siteKey }) => html`
   <div class="container page returns" data-returns data-max-photos="${maxPhotos}">
     <h1 class="h1">Returns</h1>
     <p class="ret-intro">Request a refund or an exchange in a few steps. Have your order number ready: you will find it in your order confirmation.</p>
-    <details class="ret-conditions" open>
+    <details class="ret-conditions" id="conditions" open>
       <summary>Return conditions</summary>
       <div class="rich">${raw(returnConditionsHtml())}</div>
       <p class="muted">These are the same conditions as in our <a href="/page/terms-and-conditions">Terms and Conditions</a>.</p>

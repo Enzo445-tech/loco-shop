@@ -97,7 +97,7 @@ export function cleanSection(x) {
     case 'slideshow': return { ...base, interval: Math.max(3, Math.min(20, Number(x.interval) || 6)),
       slides: (Array.isArray(x.slides) ? x.slides : []).slice(0, 10).map((sl) => ({ image_key: key(sl.image_key), title: s(sl.title, 120), subtitle: s(sl.subtitle, 160), button_text: s(sl.button_text, 40), button_link: link(sl.button_link) })) };
     case 'products': return { ...base, title: s(x.title, 120), source: ['featured', 'newest', 'category', 'all'].includes(x.source) ? x.source : 'featured',
-      category: s(x.category, 80), limit: Math.max(1, Math.min(24, Number(x.limit) || 8)), button_text: s(x.button_text, 40), button_link: link(x.button_link) };
+      category: s(x.category, 80), limit: Math.max(1, Math.min(24, Number(x.limit) || 8)), show_button: x.show_button !== false, button_text: s(x.button_text, 40), button_link: link(x.button_link) };
     case 'quote': return { ...base, text: s(x.text, 400) };
     case 'image_text': return { ...base, image_key: key(x.image_key), title: s(x.title, 120), text: s(x.text, 1500), button_text: s(x.button_text, 40), button_link: link(x.button_link), image_side: x.image_side === 'right' ? 'right' : 'left' };
     case 'image': return { ...base, image_key: key(x.image_key), link: link(x.link), title: s(x.title, 120) };

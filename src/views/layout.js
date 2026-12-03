@@ -75,10 +75,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=17">
+<link rel="stylesheet" href="/css/site.css?v=18">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=14" defer></script>
+<script src="/js/site.js?v=15" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
@@ -108,10 +108,13 @@ ${bare ? '' : html`${banner.length ? html`<div class="banner" data-section="bann
     </div>
   </div>
   <div class="search-bar" data-search hidden>
-    <form class="container" action="/search" method="get" role="search">
-      <input type="search" name="q" placeholder="Search products" aria-label="Search products" autocomplete="off">
-      <button class="icon-btn" type="submit" aria-label="Search">${icons.search()}</button>
+    <form class="container search-form" action="/search" method="get" role="search">
+      ${icons.search()}
+      <input type="search" name="q" placeholder="Search" aria-label="Search products" autocomplete="off" spellcheck="false"
+        role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-search-input>
+      <button class="search-close" type="button" aria-label="Close search" data-search-close>${icons.close()}</button>
     </form>
+    <div class="search-results" id="search-results" role="listbox" data-search-results hidden></div>
   </div>
 </header>
 

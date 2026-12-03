@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
-import { layout } from './views/layout.js';
+import { layout, media, money } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
 import { get404, getClosed, isClosed } from './special.js';
@@ -27,7 +27,7 @@ const app = new Hono();
 const LIMITS = [
   [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/contact'), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')), 'RL_MEDIUM'],
-  [(m, p) => m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit'), 'RL_LOOSE'],
+  [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
 ];
 const TOO_MANY = 'Too many requests. Please wait a minute and try again.';
 app.use('*', async (c, next) => {
@@ -184,6 +184,21 @@ app.get('/search', async (c) => {
   const q = (c.req.query('q') || '').trim().slice(0, 100);
   const products = q ? await listProducts(c.env.DB, { q, sort: 'name-asc' }) : [];
   return c.html(layout(c, { title: 'Search', body: searchView({ q, products }) }));
+});
+
+// Suggestions en direct (barre de recherche) : quelques produits, ceux dont le NOM correspond d'abord
+app.get('/api/search', async (c) => {
+  const q = (c.req.query('q') || '').trim().slice(0, 100);
+  if (q.length < 2 || isClosed(await getSettings(c.env.DB))) return c.json({ items: [], total: 0 });
+  const all = await listProducts(c.env.DB, { q, sort: 'name-asc' });
+  const lq = q.toLowerCase();
+  all.sort((a, b) => (b.name.toLowerCase().includes(lq) ? 1 : 0) - (a.name.toLowerCase().includes(lq) ? 1 : 0));
+  c.header('cache-control', 'no-store');
+  return c.json({
+    total: all.length,
+    items: all.slice(0, 5).map((p) => ({ name: p.name, url: `/product/${p.slug}`, image: media(p.image_key), price: money(p.price_cents),
+      was: p.compare_at_cents > p.price_cents ? money(p.compare_at_cents) : '', soldOut: p.stock <= 0 })),
+  });
 });
 
 const textPage = (slug, active) => async (c) => {

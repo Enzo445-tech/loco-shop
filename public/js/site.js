@@ -66,11 +66,49 @@
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-dd]')) closeDd(); });
 
   // ---------- Recherche ----------
+  // Discrète : une ligne sous l'en-tête, quelques suggestions en direct, rien qui recouvre la page
   const search = $('[data-search]');
-  $('[data-search-open]')?.addEventListener('click', () => {
-    search.hidden = !search.hidden;
-    if (!search.hidden) $('input', search).focus();
-  });
+  if (search) {
+    const input = $('[data-search-input]', search);
+    const box = $('[data-search-results]', search);
+    const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    let timer = 0, seq = 0, active = -1;
+    const links = () => $$('a', box);
+    const setActive = (i) => {
+      const l = links(); active = l.length ? (i + l.length) % l.length : -1;
+      l.forEach((a, n) => a.classList.toggle('is-active', n === active));
+    };
+    const show = (on) => { box.hidden = !on; input.setAttribute('aria-expanded', String(on)); };
+    const openSearch = () => { search.hidden = false; input.focus(); input.select(); };
+    const closeSearch = () => { search.hidden = true; show(false); };
+    const run = async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { show(false); box.innerHTML = ''; return; }
+      const mine = ++seq;
+      let data;
+      try { data = await (await fetch(`/api/search?q=${encodeURIComponent(q)}`)).json(); } catch { return; }
+      if (mine !== seq || !data.items) return;
+      const all = `/search?q=${encodeURIComponent(q)}`;
+      box.innerHTML = '<div class="container sr-in">' + (data.items.length
+        ? `<ul>${data.items.map((p) => `<li><a role="option" href="${esc(p.url)}">
+            <span class="sr-img">${p.image ? `<img src="${esc(p.image)}" alt="" width="44" height="44" loading="lazy">` : ''}</span>
+            <span class="sr-name">${esc(p.name)}</span>
+            <span class="sr-price">${p.soldOut ? 'Sold out' : `${p.was ? `<s>${esc(p.was)}</s> ` : ''}${esc(p.price)}`}</span></a></li>`).join('')}</ul>
+           <a class="sr-all" href="${all}">${data.total > data.items.length ? `View all ${data.total} results` : 'View results'} &rarr;</a>`
+        : `<p class="sr-none">No results for &ldquo;${esc(q)}&rdquo;</p>`) + '</div>';
+      active = -1; show(true);
+    };
+    $('[data-search-open]')?.addEventListener('click', () => (search.hidden ? openSearch() : closeSearch()));
+    $('[data-search-close]', search).addEventListener('click', closeSearch);
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 180); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && !box.hidden) { e.preventDefault(); setActive(active + 1); }
+      else if (e.key === 'ArrowUp' && !box.hidden) { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); links()[active].click(); }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !search.hidden) closeSearch(); });
+    document.addEventListener('click', (e) => { if (!search.hidden && !e.target.closest('[data-search], [data-search-open]')) closeSearch(); });
+  }
 
   // ---------- Filtres (catégorie / tri) ----------
   $$('[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => {
