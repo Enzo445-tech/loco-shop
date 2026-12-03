@@ -70,7 +70,7 @@ app.use('*', async (c, next) => {
     || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/messages/') || p.startsWith('/api/');
   const file = serveStatic(p);
   if (file) {
-    if (hidden) file.headers.set('x-robots-tag', 'noindex, nofollow');
+    if (hidden && !file.headers.has('x-robots-tag')) file.headers.set('x-robots-tag', 'noindex, nofollow');
     return file;
   }
   if (hidden) c.header('x-robots-tag', 'noindex, nofollow');

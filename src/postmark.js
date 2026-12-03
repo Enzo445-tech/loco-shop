@@ -32,7 +32,8 @@ const FILES = {
 
 pm.use('*', async (c, next) => {
   await next();
-  c.header('x-robots-tag', 'noindex, nofollow');
+  c.header('x-robots-tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex');
+  c.header('referrer-policy', 'no-referrer');
   c.header('x-frame-options', 'DENY');
 });
 
