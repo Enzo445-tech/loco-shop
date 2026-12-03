@@ -87,17 +87,21 @@ export const iconScript = raw(`<script>window.ADMIN_ICONS=${JSON.stringify(ICONS
 export const icon = (n, cls = 'ic') => raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`);
 
 export function adminLayout({ title, active, body, settings = {}, counts = {}, flash }) {
+  const tab = (href, key, label, n) => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${n ? html`<b class="count">${n > 99 ? '99+' : n}</b>` : ''}</a>`;
   const nav = (href, key, label, extra = '') => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${extra}</a>`;
   return html`<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1a1a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LOCO Admin">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=23">
-<script src="/admin-assets/admin.js?v=13" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=24">
+<script src="/admin-assets/admin.js?v=14" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -111,7 +115,8 @@ ${iconScript}
   </div>
 </header>
 <div class="shell">
-  <aside class="side">
+  <aside class="side" id="side" data-side>
+    <div class="side-head"><b>Menu</b><button type="button" class="iconbtn" data-side-close aria-label="Fermer le menu">${icon('x')}</button></div>
     <nav>
       ${nav('/admin', 'home', 'Accueil')}
       ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
@@ -135,13 +140,21 @@ ${iconScript}
     ${body}
   </main>
 </div>
+<div class="side-shade" data-side-close hidden></div>
+<nav class="tabbar" aria-label="Accès rapide">
+  ${tab('/admin', 'home', 'Accueil')}
+  ${tab('/admin/orders', 'orders', 'Commandes', counts.todo)}
+  ${tab('/admin/products', 'products', 'Produits')}
+  ${tab('/admin/messages', 'messages', 'Messages', counts.unread)}
+  <button type="button" class="${['home', 'orders', 'products', 'messages'].includes(active) ? '' : 'on'}" data-side-open aria-controls="side" aria-expanded="false">${icon('menus')}<span>Plus</span>${counts.returns ? html`<b class="dot" aria-label="${counts.returns} retour(s) à traiter"></b>` : ''}</button>
+</nav>
 </body>
 </html>`;
 }
 
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=23"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=24"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -217,7 +230,7 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
   <header class="ph">
     <h1>Commandes</h1>
     <div class="ph-actions">
-    <form class="ph-actions" method="get" action="/admin/orders/export.csv">
+    <form class="ph-actions m-hide" method="get" action="/admin/orders/export.csv">
       <label class="export"><span>Export compta</span>
         <select name="month">${months.map((m) => html`<option value="${m.value}">${m.label}</option>`)}</select></label>
       <button class="btn" type="submit">${icon('download')}Télécharger</button>
@@ -235,15 +248,15 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
   ${tab === 'pending' ? html`<p class="hint">Commandes commencées mais jamais payées (client parti avant de payer). Elles ne comptent pas dans les ventes et le stock n'a pas bougé.</p>` : ''}
   <section class="card flush">
     ${orders.length ? html`<table class="tbl big">
-      <thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Pays</th><th class="r">Articles</th><th class="r">Total</th><th>Statut</th></tr></thead>
+      <thead><tr><th>Commande</th><th class="m-hide">Date</th><th>Client</th><th class="m-hide">Pays</th><th class="r m-hide">Articles</th><th class="r">Total</th><th class="m-hide">Statut</th></tr></thead>
       <tbody>${orders.map((o) => html`<tr data-href="/admin/orders/${o.id}">
-        <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.source === 'manual' ? html` <span class="badge b-grey" title="Commande créée dans l'admin, payée hors site">manuelle</span>` : ''}${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}</td>
-        <td>${dt(o.paid_at || o.created_at)}</td>
+        <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.source === 'manual' ? html` <span class="badge b-grey" title="Commande créée dans l'admin, payée hors site">manuelle</span>` : ''}${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}<small class="m-only muted">${dt(o.paid_at || o.created_at)}</small></td>
+        <td class="m-hide">${dt(o.paid_at || o.created_at)}</td>
         <td>${o.first_name} ${o.last_name}<br><small class="muted">${o.email}</small></td>
-        <td>${o.country || '—'}</td>
-        <td class="r">${o.qty}</td>
-        <td class="r">${eur(o.total_cents)}${o.refunded_cents ? html`<br><small class="neg">−${eur(o.refunded_cents)}</small>` : ''}</td>
-        <td>${badge(o.status)}</td></tr>`)}</tbody></table>`
+        <td class="m-hide">${o.country || '—'}</td>
+        <td class="r m-hide">${o.qty}</td>
+        <td class="r">${eur(o.total_cents)}${o.refunded_cents ? html`<br><small class="neg">−${eur(o.refunded_cents)}</small>` : ''}<span class="m-only">${badge(o.status)}</span></td>
+        <td class="m-hide">${badge(o.status)}</td></tr>`)}</tbody></table>`
       : html`<p class="empty pad">Aucune commande ici.</p>`}
   </section>`;
 
@@ -266,7 +279,7 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
       <p class="muted">${o.paid_at ? html`Payée le ${dt(o.paid_at)}${manual ? ` — hors site (${o.payment_method})` : ''}` : html`Créée le ${dt(o.created_at)} — jamais payée`}</p></div>
   </header>
   ${o.stock_issue ? html`<div class="flash err">Attention : un article n'était plus en stock au moment du paiement. Vérifie le stock ou contacte le client.</div>` : ''}
-  <div class="cols wide">
+  <div class="cols wide order-cols">
     <div>
       <section class="card">
         <h2>Articles</h2>
@@ -284,7 +297,7 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
         </dl>
       </section>
 
-      <section class="card">
+      <section class="card hist">
         <h2>Historique</h2>
         <ul class="timeline">
           ${events.map((e) => html`<li><time>${dt(e.created_at)}</time><span>${e.detail}</span></li>`)}

@@ -38,13 +38,13 @@ const listView = ({ rows, q, sort, stats }) => html`
   </form>
   <section class="card flush">
     ${rows.length ? html`<table class="tbl big">
-      <thead><tr><th>Client</th><th>Pays</th><th class="r">Commandes</th><th class="r">Total dépensé</th><th>Dernière commande</th></tr></thead>
+      <thead><tr><th>Client</th><th class="m-hide">Pays</th><th class="r">Commandes</th><th class="r">Total dépensé</th><th class="m-hide">Dernière commande</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr data-href="${customerUrl(r.em)}">
         <td><a href="${customerUrl(r.em)}"><b>${r.first_name} ${r.last_name}</b></a>${r.only_test ? html` <span class="badge b-yellow">test</span>` : ''}<br><small class="muted">${r.em}</small></td>
-        <td>${COUNTRIES[r.country] || r.country}</td>
+        <td class="m-hide">${COUNTRIES[r.country] || r.country}</td>
         <td class="r">${r.orders}${r.orders > 1 ? html` <span class="badge b-green">fidèle</span>` : ''}</td>
         <td class="r"><b>${eur(r.spent || 0)}</b></td>
-        <td>${day(r.last_at)}</td></tr>`)}</tbody></table>`
+        <td class="m-hide">${day(r.last_at)}</td></tr>`)}</tbody></table>`
       : html`<p class="empty pad">${q ? 'Aucun client ne correspond à cette recherche.' : 'Pas encore de client : ils apparaîtront ici dès la première commande payée.'}</p>`}
   </section>
   ${rows.length >= 500 ? html`<p class="hint">Seuls les 500 premiers clients sont affichés : utilise la recherche pour trouver les autres.</p>` : ''}`;

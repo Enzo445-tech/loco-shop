@@ -34,15 +34,15 @@ const listView = ({ products, categories, q, cat, threshold }) => html`
   </form>
   <section class="card flush">
     ${products.length ? html`<table class="tbl big">
-      <thead><tr><th></th><th>Produit</th><th>Catégorie</th><th class="r">Prix</th><th class="r">Stock</th><th>Sur le site</th></tr></thead>
+      <thead><tr><th></th><th>Produit</th><th class="m-hide">Catégorie</th><th class="r m-hide">Prix</th><th class="r">Stock</th><th>Sur le site</th></tr></thead>
       <tbody>${products.map((p) => html`<tr data-href="/admin/products/${p.id}" class="${p.active ? '' : 'dim'}">
         <td class="thumb">${p.image_key ? html`<img src="${media(p.image_key)}" alt="" width="48" height="48" loading="lazy">` : html`<span class="noimg"></span>`}</td>
         <td><a href="/admin/products/${p.id}"><b>${p.name}</b></a>${p.featured ? html` <span class="badge b-yellow" title="Affiché sur l'accueil">${icon('star')}Accueil</span>` : ''}
           ${isFuture(p.publish_at) ? html` <span class="badge b-blue" title="Le produit apparaîtra tout seul à cette date">Visible le ${frDate(p.publish_at)}</span>` : ''}
           ${isFuture(p.sales_at) ? html` <span class="badge b-violet" title="Compte à rebours sur la page, boutons grisés">Ventes le ${frDate(p.sales_at)}</span>` : ''}
-          <br><small class="muted">${p.variants} variante${p.variants > 1 ? 's' : ''}</small></td>
-        <td>${p.category_name || html`<span class="muted">—</span>`}</td>
-        <td class="r">${p.compare_at_cents > p.price_cents ? html`<s class="muted">${eur(p.compare_at_cents)}</s> ` : ''}${eur(p.price_cents)}</td>
+          <br><small class="muted">${p.variants} variante${p.variants > 1 ? 's' : ''}<span class="m-only"> · ${eur(p.price_cents)}</span></small></td>
+        <td class="m-hide">${p.category_name || html`<span class="muted">—</span>`}</td>
+        <td class="r m-hide">${p.compare_at_cents > p.price_cents ? html`<s class="muted">${eur(p.compare_at_cents)}</s> ` : ''}${eur(p.price_cents)}</td>
         <td class="r">${p.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : p.stock <= threshold ? html`<span class="badge b-orange">${p.stock}</span>` : p.stock}</td>
         <td><form method="post" action="/admin/products/${p.id}/toggle"><button type="submit" class="switch ${p.active ? 'on' : ''}" title="${p.active ? 'En ligne — cliquer pour masquer' : 'Masqué — cliquer pour mettre en ligne'}"><i></i><span>${p.active ? 'En ligne' : 'Masqué'}</span></button></form></td>
       </tr>`)}</tbody></table>` : html`<p class="empty pad">Aucun produit. <a href="/admin/products/new">Créer le premier</a></p>`}
@@ -181,12 +181,12 @@ const stockView = ({ rows, threshold }) => html`
   <form method="post" action="/admin/stock" data-stock-form>
     <section class="card flush">
       ${rows.length ? html`<table class="tbl big stock-tbl">
-        <thead><tr><th></th><th>Produit</th><th>Variante</th><th>Référence</th><th class="r">Stock</th></tr></thead>
+        <thead><tr><th></th><th>Produit</th><th class="m-hide">Variante</th><th class="m-hide">Référence</th><th class="r">Stock</th></tr></thead>
         <tbody>${rows.map((r) => html`<tr data-stock-row data-text="${`${r.name} ${r.size} ${r.color} ${r.sku}`.toLowerCase()}" data-low="${r.stock <= threshold ? 1 : 0}" class="${r.active ? '' : 'dim'}">
           <td class="thumb">${r.image_key ? html`<img src="${media(r.image_key)}" alt="" width="40" height="40" loading="lazy">` : html`<span class="noimg"></span>`}</td>
-          <td><a href="/admin/products/${r.product_id}"><b>${r.name}</b></a>${r.active ? '' : html` <span class="badge">Masqué</span>`}</td>
-          <td>${[r.size, r.color].filter(Boolean).join(' / ') || html`<span class="muted">Unique</span>`}</td>
-          <td class="muted">${r.sku || '—'}</td>
+          <td><a href="/admin/products/${r.product_id}"><b>${r.name}</b></a>${r.active ? '' : html` <span class="badge">Masqué</span>`}<small class="m-only muted">${[r.size, r.color].filter(Boolean).join(' / ') || 'Unique'}</small></td>
+          <td class="m-hide">${[r.size, r.color].filter(Boolean).join(' / ') || html`<span class="muted">Unique</span>`}</td>
+          <td class="muted m-hide">${r.sku || '—'}</td>
           <td class="r"><div class="stock-cell">
             ${r.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : r.stock <= threshold ? html`<span class="badge b-orange">Bas</span>` : ''}
             <button type="button" class="iconbtn" data-step="-1" aria-label="Enlever 1" title="Enlever 1">${icon('minus')}</button>

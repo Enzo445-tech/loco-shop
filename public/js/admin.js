@@ -661,3 +661,24 @@ document.querySelectorAll('[data-zone]').forEach((zone) => {
   deliveryUi();
   render();
 })();
+
+// ---------- Téléphone : menu « Plus » (panneau qui monte du bas) ----------
+(() => {
+  const side = document.querySelector('[data-side]');
+  const shade = document.querySelector('.side-shade');
+  const btn = document.querySelector('[data-side-open]');
+  if (!side || !btn) return;
+  const set = (open) => {
+    if (open) shade.hidden = false;
+    requestAnimationFrame(() => document.body.classList.toggle('side-open', open));
+    btn.setAttribute('aria-expanded', String(open));
+    if (!open) setTimeout(() => { if (!document.body.classList.contains('side-open')) shade.hidden = true; }, 300);
+  };
+  btn.addEventListener('click', () => set(!document.body.classList.contains('side-open')));
+  document.querySelectorAll('[data-side-close]').forEach((el) => el.addEventListener('click', () => set(false)));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+  // Glisser le panneau vers le bas pour le fermer
+  let y0 = null;
+  side.addEventListener('touchstart', (e) => { y0 = side.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  side.addEventListener('touchend', (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) set(false); y0 = null; }, { passive: true });
+})();
