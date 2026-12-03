@@ -20,9 +20,8 @@ import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
-import { cancelParcel, createParcel, getParcel, intlPhone, labelPdf, pickMethod, relayPoints, sendcloudConfigured, sendcloudReasonFr, serviceCode, shippingMethods } from '../sendcloud.js';
-import { pickupOf, shippingProfile } from '../shipping.js';
-import { getSettings } from '../db.js';
+import { pickupOf } from '../shipping.js';
+import { addEvent, cancelLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
 
 const admin = new Hono();
 
@@ -127,15 +126,6 @@ const parisDate = (d = new Date()) => new Date(d.getTime() + parisOffset(d) * 60
 const SOLD = "status IN ('paid','preparing','shipped','delivered')";
 const MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
-async function addEvent(db, orderId, type, detail) {
-  await db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)').bind(orderId, type, detail).run();
-}
-
-async function restock(db, orderId) {
-  const { results } = await db.prepare('SELECT variant_id, quantity FROM order_items WHERE order_id = ? AND variant_id IS NOT NULL').bind(orderId).all();
-  if (results.length) await db.batch(results.map((i) => db.prepare('UPDATE variants SET stock = stock + ? WHERE id = ?').bind(i.quantity, i.variant_id)));
-}
-
 const back = (c, id, q) => c.redirect(`/admin/orders/${id}?${q}`, 303);
 
 // ---------- Accueil ----------
@@ -233,14 +223,6 @@ admin.get('/orders/export.csv', async (c) => {
   });
 });
 
-async function loadOrder(db, id) {
-  const order = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(Number(id) || 0).first();
-  if (!order) return null;
-  const { results } = await db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').bind(order.id).all();
-  order.items = results;
-  return order;
-}
-
 admin.get('/orders/:id{[0-9]+}', async (c) => {
   const order = await loadOrder(c.env.DB, c.req.param('id'));
   if (!order) return page(c, { title: 'Introuvable', active: 'orders', body: placeholderView('Commande introuvable', "Cette commande n'existe pas."), status: 404 });
@@ -250,178 +232,58 @@ admin.get('/orders/:id{[0-9]+}', async (c) => {
   ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || order.source === 'manual', label: await labelInfo(c, order) }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || order.source === 'manual', label: await labelInfo(c.env, order) }),
   });
 });
 
-const ALLOWED = { paid: ['preparing', 'cancelled'], preparing: ['paid', 'cancelled'], shipped: ['delivered'] };
-
 admin.post('/orders/:id{[0-9]+}/status', async (c) => {
-  const db = c.env.DB;
-  const order = await loadOrder(db, c.req.param('id'));
+  const order = await loadOrder(c.env.DB, c.req.param('id'));
   if (!order) return c.notFound();
   const to = String((await c.req.parseBody()).status || '');
-  if (!(ALLOWED[order.status] || []).includes(to)) return back(c, order.id, 'err=' + encodeURIComponent('Ce changement de statut n\'est pas possible.'));
-  const upd = await db.prepare(`UPDATE orders SET status = ?, updated_at = datetime('now')${to === 'delivered' ? ", delivered_at = datetime('now')" : ''} WHERE id = ? AND status = ?`)
-    .bind(to, order.id, order.status).run();
-  if (upd.meta.changes !== 1) return back(c, order.id, 'err=' + encodeURIComponent('La commande a changé entre-temps, recharge la page.'));
-  if (to === 'cancelled') await restock(db, order.id);
-  await addEvent(db, order.id, 'status', `Statut : ${STATUS[order.status][0]} → ${STATUS[to][0]}${to === 'cancelled' ? ' (stock remis)' : ''}`);
-  const mail = { preparing: 'order_preparing', delivered: 'order_delivered', cancelled: 'order_cancelled' }[to];
-  if (mail) later(c, notifyOrder(c.env, mail, order.id));
+  try {
+    const mail = await changeStatus(c.env, order, to);
+    if (mail) later(c, mail);
+  } catch (e) { if (e instanceof LabelError) return back(c, order.id, 'err=' + encodeURIComponent(e.message)); throw e; }
   return back(c, order.id, `ok=${to === 'cancelled' ? 'cancelled' : 'status'}`);
 });
 
-export function trackingUrl(carrier, number, postal = '') {
-  if (!number) return null;
-  if (carrier === 'laposte' || carrier === 'colissimo') return `https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(number)}`;
-  if (carrier === 'mondialrelay') return `https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=${encodeURIComponent(number)}&codePostal=${encodeURIComponent(postal)}`;
-  return null;
-}
-const carrierOf = (code) => ({ MR: 'mondialrelay', MONR: 'mondialrelay', COL: 'colissimo', POFR: 'colissimo' }[String(code || '').split('-')[0]] || 'other');
-
-// ---------- Étiquette Sendcloud ----------
-// Ce qu'il faut pour la carte « Étiquette » de la fiche commande
-async function labelInfo(c, o) {
-  if (!o.shipping_carrier || o.source === 'manual' || ['pending', 'cancelled', 'refunded'].includes(o.status)) return null;
-  const s = await getSettings(c.env.DB);
-  const ids = o.items.map((i) => i.product_id).filter(Boolean);
-  const packs = ids.length ? (await c.env.DB.prepare(`SELECT ship_pack_g FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
-  const weight = o.items.reduce((t, i) => t + (i.weight_g || 0) * i.quantity, 0) + Math.max(0, ...packs.map((p) => p.ship_pack_g || 0));
-  const missing = [];
-  if (!sendcloudConfigured(c.env)) missing.push('les clés Sendcloud');
-  if (!serviceCode(o.shipping_carrier)) missing.push('un transporteur Sendcloud pour ce mode de livraison');
-  return { weight: weight || 100, box: shippingProfile(s).box, missing, phone: o.phone || '', carrierLabel: o.shipping_method, cost: o.label_cost_cents };
-}
-
-// Numéro Sendcloud du point relais choisi (les commandes d'avant Sendcloud n'ont que le code Mondial Relay)
-async function servicePoint(env, o, pp) {
-  if (pp.id) return { id: pp.id, locker: !!pp.locker };
-  const points = await relayPoints(env, { country: pp.country || o.country, postalCode: pp.postalCode, city: pp.city, street: pp.address, code: o.shipping_carrier });
-  const p = points.find((x) => x.code === pp.code);
-  return { id: p?.id || '', locker: !!p?.locker };
-}
-
-admin.post('/orders/:id{[0-9]+}/label', async (c) => {
-  const db = c.env.DB;
-  const o = await loadOrder(db, c.req.param('id'));
+// ---------- Étiquette Sendcloud (code commun avec Postmark : src/labels.js) ----------
+const labelRoute = (fn, ok) => async (c) => {
+  const o = await loadOrder(c.env.DB, c.req.param('id'));
   if (!o) return c.notFound();
-  const fail = (msg) => back(c, o.id, 'err=' + encodeURIComponent(msg));
-  if (o.label_id) return fail('Cette commande a déjà une étiquette.');
-  const info = await labelInfo(c, o);
-  if (!info) return fail('Pas d\'étiquette possible pour cette commande.');
-  if (info.missing.length) return fail(`Il manque : ${info.missing.join(', ')}.`);
+  try { await fn(c, o); } catch (e) { if (e instanceof LabelError) return back(c, o.id, 'err=' + encodeURIComponent(e.message)); throw e; }
+  return back(c, o.id, `ok=${ok}`);
+};
+
+admin.post('/orders/:id{[0-9]+}/label', labelRoute(async (c, o) => {
   const f = await c.req.parseBody();
-  const num = (k, d, max) => Math.min(max, Math.max(1, parseInt(f[k], 10) || d));
-  const weightG = num('weight_g', info.weight, 30000);
-  const phone = intlPhone(f.phone || o.phone, o.country);
-  if (!phone) return fail('Le téléphone du client est obligatoire pour l\'étiquette (format 06…, ou +32…).');
-  if (phone !== intlPhone(o.phone, o.country)) await db.prepare('UPDATE orders SET phone = ? WHERE id = ?').bind(String(f.phone).slice(0, 40), o.id).run();
-  let method; let spId = '';
-  try {
-    const list = await shippingMethods(c.env);
-    method = pickMethod(list, o.shipping_carrier, o.country, weightG);
-    const pp = pickupOf(o);
-    if (pp) {
-      const sp = await servicePoint(c.env, o, pp);
-      spId = sp.id;
-      if (!spId) return fail('Le point relais choisi par le client n\'existe plus chez Sendcloud. Contacte le client pour en choisir un autre.');
-      // Casier Mondial Relay : tarif « Locker Delivery » (sinon le tarif point relais)
-      if (sp.locker && serviceCode(o.shipping_carrier).startsWith('MR-')) method = pickMethod(list, 'MR-locker', o.country, weightG) || method;
-    }
-  } catch (e) { return fail(sendcloudReasonFr(e.message)); }
-  if (!method) return fail(`Sendcloud ne propose pas ce transporteur vers ce pays pour un colis de ${weightG} g.`);
-  const parcel = {
-    name: `${o.first_name} ${o.last_name}`.trim().slice(0, 70),
-    address: [o.address1, o.address2].filter(Boolean).join(', ').slice(0, 140),
-    house_number: '',
-    city: o.city,
-    postal_code: o.postal_code,
-    country: o.country,
-    telephone: phone,
-    email: o.email,
-    weight: (Math.round(weightG) / 1000).toFixed(3),
-    length: String(num('l', info.box.l, 150)), width: String(num('w', info.box.w, 150)), height: String(num('h', info.box.h, 150)),
-    order_number: orderNumber(o.id),
-    total_order_value: ((o.subtotal_cents - (o.discount_cents || 0)) / 100).toFixed(2),
-    total_order_value_currency: 'EUR',
-    shipment: { id: method.id },
-    apply_shipping_rules: false,
-    quantity: 1,
-    ...(spId ? { to_service_point: Number(spId) } : {}),
-  };
-  let res;
-  try {
-    res = await createParcel(c.env, parcel);
-  } catch (e) {
-    const why = e.message === 'error' ? `Sendcloud a refusé l'étiquette${e.status ? ` (code ${e.status})` : ''}${e.code ? ` : ${e.code}` : ''}. Vérifie ton adresse d'expédition et ton moyen de paiement dans Sendcloud.` : sendcloudReasonFr(e.message);
-    await addEvent(db, o.id, 'note', `Étiquette Sendcloud refusée${e.code ? ` (${e.code.slice(0, 120)})` : ''}`);
-    return fail(why);
-  }
-  const url = res.trackingUrl || trackingUrl(carrierOf(o.shipping_carrier), res.tracking, o.postal_code) || '';
-  await db.prepare("UPDATE orders SET label_id = ?, label_cost_cents = ?, carrier = ?, tracking_number = ?, tracking_url = ?, updated_at = datetime('now') WHERE id = ?")
-    .bind(res.id, method.ht, carrierOf(o.shipping_carrier), res.tracking.slice(0, 40), res.tracking ? url : '', o.id).run();
-  await addEvent(db, o.id, 'note', `Étiquette Sendcloud créée : ${method.name} (${(method.ht / 100).toFixed(2).replace('.', ',')} € HT)${res.tracking ? `, suivi ${res.tracking}` : ''}`);
-  return back(c, o.id, 'ok=label');
-});
+  await createLabel(c.env, o, { weightG: f.weight_g, phone: f.phone, l: f.l, w: f.w, h: f.h });
+}, 'label'));
 
 // Télécharger l'étiquette (PDF demandé à Sendcloud à chaque fois)
 admin.get('/orders/:id{[0-9]+}/label.pdf', async (c) => {
   const o = await c.env.DB.prepare('SELECT id, label_id FROM orders WHERE id = ?').bind(Number(c.req.param('id'))).first();
   if (!o?.label_id) return c.notFound();
-  const format = c.req.query('format') === 'a6' ? 'a6' : 'a4';
-  try {
-    const res = await labelPdf(c.env, o.label_id, format);
-    return new Response(res.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="etiquette-${orderNumber(o.id).replace('#', '')}.pdf"`, 'cache-control': 'no-store' } });
-  } catch (e) {
-    return back(c, o.id, 'err=' + encodeURIComponent(e.message === 'error' ? 'L\'étiquette est encore en préparation chez Sendcloud. Réessaie dans une minute.' : sendcloudReasonFr(e.message)));
+  try { return await labelPdfResponse(c.env, o, c.req.query('format')); } catch (e) {
+    if (e instanceof LabelError) return back(c, o.id, 'err=' + encodeURIComponent(e.message));
+    throw e;
   }
 });
 
-// Récupérer le numéro de suivi chez Sendcloud
-admin.post('/orders/:id{[0-9]+}/label/refresh', async (c) => {
-  const db = c.env.DB;
-  const o = await loadOrder(db, c.req.param('id'));
-  if (!o?.label_id) return c.notFound();
-  let t;
-  try { t = await getParcel(c.env, o.label_id); } catch (e) { return back(c, o.id, 'err=' + encodeURIComponent(sendcloudReasonFr(e.message))); }
-  if (!t.tracking) return back(c, o.id, 'err=' + encodeURIComponent('Pas encore de numéro de suivi chez Sendcloud. Il arrive en général peu après la création de l\'étiquette.'));
-  const url = t.trackingUrl || trackingUrl(carrierOf(o.shipping_carrier), t.tracking, o.postal_code);
-  await db.prepare("UPDATE orders SET tracking_number = ?, tracking_url = ?, updated_at = datetime('now') WHERE id = ?").bind(t.tracking.slice(0, 40), url || '', o.id).run();
-  if (t.tracking !== o.tracking_number) await addEvent(db, o.id, 'note', `Numéro de suivi : ${t.tracking}`);
-  return back(c, o.id, 'ok=tracking');
-});
+admin.post('/orders/:id{[0-9]+}/label/refresh', labelRoute(async (c, o) => {
+  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  await refreshTracking(c.env, o);
+}, 'tracking'));
 
-admin.post('/orders/:id{[0-9]+}/label/cancel', async (c) => {
-  const db = c.env.DB;
-  const o = await loadOrder(db, c.req.param('id'));
-  if (!o?.label_id) return c.notFound();
-  if (o.status === 'shipped' || o.status === 'delivered') return back(c, o.id, 'err=' + encodeURIComponent('Le colis est déjà expédié : l\'étiquette ne peut plus être annulée ici.'));
-  try { await cancelParcel(c.env, o.label_id); } catch (e) {
-    return back(c, o.id, 'err=' + encodeURIComponent(e.message === 'error' ? `Sendcloud refuse l'annulation${e.code ? ` (${e.code})` : ''} : le colis est peut-être déjà pris en charge.` : sendcloudReasonFr(e.message)));
-  }
-  await db.prepare("UPDATE orders SET label_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = '', updated_at = datetime('now') WHERE id = ?").bind(o.id).run();
-  await addEvent(db, o.id, 'note', 'Étiquette Sendcloud annulée (remboursée par Sendcloud si le colis n\'a pas été pris en charge)');
-  return back(c, o.id, 'ok=label_cancelled');
-});
+admin.post('/orders/:id{[0-9]+}/label/cancel', labelRoute(async (c, o) => {
+  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  await cancelLabel(c.env, o);
+}, 'label_cancelled'));
 
-admin.post('/orders/:id{[0-9]+}/ship', async (c) => {
-  const db = c.env.DB;
-  const order = await loadOrder(db, c.req.param('id'));
-  if (!order) return c.notFound();
+admin.post('/orders/:id{[0-9]+}/ship', labelRoute(async (c, o) => {
   const f = await c.req.parseBody();
-  const carrier = ['mondialrelay', 'colissimo', 'laposte', 'other'].includes(f.carrier) ? f.carrier : 'other';
-  const tracking = String(f.tracking_number || '').replace(/\s+/g, '').toUpperCase().slice(0, 40);
-  // Numéro venu de Sendcloud : on garde son lien de suivi
-  const url = tracking && tracking === order.tracking_number && order.tracking_url ? order.tracking_url : trackingUrl(carrier, tracking, order.postal_code);
-  if (!['paid', 'preparing'].includes(order.status)) return back(c, order.id, 'err=' + encodeURIComponent('Cette commande ne peut pas être expédiée.'));
-  await db.prepare(`UPDATE orders SET status = 'shipped', shipped_at = datetime('now'), updated_at = datetime('now'),
-                    carrier = ?, tracking_number = ?, tracking_url = ? WHERE id = ?`)
-    .bind(carrier, tracking || '', url || '', order.id).run();
-  await addEvent(db, order.id, 'shipped', `Expédiée${tracking ? ` — suivi ${tracking}` : ' (sans numéro de suivi)'}`);
-  later(c, notifyOrder(c.env, 'order_shipped', order.id));
-  return back(c, order.id, 'ok=shipped');
-});
+  later(c, await shipOrder(c.env, o, { carrier: f.carrier, tracking: f.tracking_number }));
+}, 'shipped'));
 
 admin.post('/orders/:id{[0-9]+}/note', async (c) => {
   const order = await loadOrder(c.env.DB, c.req.param('id'));

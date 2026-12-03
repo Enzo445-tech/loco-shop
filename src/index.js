@@ -3,6 +3,7 @@ import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, ge
 import { layout, media, money } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
+import postmark from './postmark.js';
 import { get404, getClosed, isClosed } from './special.js';
 import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadReturnFile } from './returns.js';
 import { isLoggedIn } from './admin/auth.js';
@@ -28,7 +29,7 @@ const app = new Hono();
 // Limites (par adresse IP et par minute, via les « rate limiters » gratuits de Cloudflare) :
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
-  [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
+  [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points', 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
 ];
@@ -65,7 +66,7 @@ app.use('*', async (c, next) => {
   const p = c.req.path;
   // Jamais dans Google : l'admin, l'aperçu de l'éditeur, panier / paiement / commandes,
   // et tout le site de test *.workers.dev (seul le vrai domaine sera référencé)
-  const hidden = new URL(c.req.url).hostname.endsWith('.workers.dev') || p.startsWith('/admin')
+  const hidden = new URL(c.req.url).hostname.endsWith('.workers.dev') || p.startsWith('/admin') || p.startsWith('/postmark')
     || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/messages/') || p.startsWith('/api/');
   const file = serveStatic(p);
   if (file) {
@@ -73,7 +74,8 @@ app.use('*', async (c, next) => {
     return file;
   }
   if (hidden) c.header('x-robots-tag', 'noindex, nofollow');
-  if (p.startsWith('/media/') || p.startsWith('/api/')) return next();
+  // Postmark (appli de préparation des colis) : à part, jamais fermée avec la boutique
+  if (p.startsWith('/media/') || p.startsWith('/api/') || p === '/postmark' || p.startsWith('/postmark/')) return next();
   let [settings, categories] = await Promise.all([getSettings(c.env.DB), getCategories(c.env.DB)]);
   // Aperçu de l'éditeur visuel : les modifications non publiées s'affichent (seulement pour l'admin connecté)
   if (c.req.query('_preview') === '1' && !p.startsWith('/admin') && await isLoggedIn(c)) {
@@ -417,11 +419,13 @@ app.post('/api/sumup/webhook', async (c) => {
 
 // ---------- Admin ----------
 app.route('/admin', admin);
+app.get('/postmark', (c) => c.redirect('/postmark/', 301));
+app.route('/postmark', postmark);
 
 // ---------- SEO ----------
 app.get('/robots.txt', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.text(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nSitemap: ${origin}/sitemap.xml\n`);
+  return c.text(`User-agent: *\nDisallow: /admin\nDisallow: /postmark\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nSitemap: ${origin}/sitemap.xml\n`);
 });
 app.get('/sitemap.xml', async (c) => {
   const origin = new URL(c.req.url).origin;

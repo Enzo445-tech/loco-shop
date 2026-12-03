@@ -12,7 +12,7 @@ crons = ["17 2 * * *"]
 # Fichiers fixes (polices, CSS, JS) intégrés directement dans le code du site
 [[rules]]
 type = "Text"
-globs = ["**/*.css", "**/public/js/*.js", "**/public/vendor/*.js", "**/*.webmanifest"]
+globs = ["**/*.css", "**/public/js/*.js", "**/public/vendor/*.js", "**/*.webmanifest", "**/public/postmark/*.html", "**/public/postmark/*.js", "**/public/postmark/*.json", "**/public/postmark/*.svg"]
 fallthrough = true
 
 [[rules]]

@@ -1,0 +1,209 @@
+// Postmark : l'appli de préparation des colis (iPad), servie sur /postmark/ avec son propre nom et sa propre icône.
+// Les données viennent toutes de la boutique : catalogue, commandes, étiquettes Sendcloud, expédition.
+// Connexion : même mot de passe et même session que l'admin (cookie HttpOnly, SameSite=Strict).
+import { Hono } from 'hono';
+import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './admin/auth.js';
+import { COUNTRIES, orderNumber } from './orders.js';
+import { pickupOf } from './shipping.js';
+import { sendcloudConfigured, serviceCode } from './sendcloud.js';
+import { media } from './views/layout.js';
+import { carrierOf, changeStatus, createLabel, labelPdfResponse, LabelError, loadOrder, refreshTracking, cancelLabel, shipOrder } from './labels.js';
+import indexHtml from '../public/postmark/index.html';
+import pdfJs from '../public/postmark/pdf.min.js';
+import pdfWorkerJs from '../public/postmark/pdf.worker.min.js';
+import manifest from '../public/postmark/manifest.json';
+import favicon from '../public/postmark/favicon.svg';
+import icon192 from '../public/postmark/icon-192.png';
+import icon512 from '../public/postmark/icon-512.png';
+import appleIcon from '../public/postmark/apple-touch-icon.png';
+
+const pm = new Hono();
+
+const FILES = {
+  '/': [indexHtml, 'text/html; charset=utf-8', 'no-cache'],
+  '/pdf.min.js': [pdfJs, 'text/javascript; charset=utf-8', 'public, max-age=604800'],
+  '/pdf.worker.min.js': [pdfWorkerJs, 'text/javascript; charset=utf-8', 'public, max-age=604800'],
+  '/manifest.json': [manifest, 'application/manifest+json; charset=utf-8', 'public, max-age=3600'],
+  '/favicon.svg': [favicon, 'image/svg+xml', 'public, max-age=86400'],
+  '/icon-192.png': [icon192, 'image/png', 'public, max-age=86400'],
+  '/icon-512.png': [icon512, 'image/png', 'public, max-age=86400'],
+  '/apple-touch-icon.png': [appleIcon, 'image/png', 'public, max-age=86400'],
+};
+
+pm.use('*', async (c, next) => {
+  await next();
+  c.header('x-robots-tag', 'noindex, nofollow');
+  c.header('x-frame-options', 'DENY');
+});
+
+// ---------- API (JSON) ----------
+const api = new Hono();
+const fail = (c, message, status = 400) => c.json({ error: message }, status);
+
+api.use('*', async (c, next) => {
+  c.header('cache-control', 'no-store');
+  if (c.req.method !== 'GET' && !sameOrigin(c)) return fail(c, 'Requête refusée.', 403);
+  if (c.req.path.endsWith('/api/login')) return next();
+  if (!(await isLoggedIn(c))) return fail(c, 'Connexion nécessaire.', 401);
+  return next();
+});
+
+api.post('/login', async (c) => {
+  if (!hasPassword(c.env)) return fail(c, 'Le mot de passe de la boutique n\'est pas encore créé.', 503);
+  if (await tooManyAttempts(c)) return fail(c, 'Trop d\'essais. Patiente 15 minutes.', 429);
+  let body = {};
+  try { body = await c.req.json(); } catch { /* vide */ }
+  if (!(await checkPassword(c, String(body.password || '')))) return fail(c, 'Mot de passe incorrect.', 401);
+  await startSession(c);
+  return c.json({ ok: true });
+});
+
+api.post('/logout', (c) => { endSession(c); return c.json({ ok: true }); });
+
+// Variante lisible : « M / Black »
+const vLabel = (v) => [v.size, v.color].filter(Boolean).join(' / ');
+const iso = (d) => (d ? `${String(d).replace(' ', 'T')}${/Z|[+-]\d\d:?\d\d$/.test(d) ? '' : 'Z'}` : null);
+
+// Tout ce dont l'appli a besoin : catalogue (une ligne par variante) + commandes à préparer et expédiées depuis 30 jours
+api.get('/data', async (c) => {
+  const db = c.env.DB;
+  const [vars, ords] = await Promise.all([
+    db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.barcode, coalesce(v.price_cents, p.price_cents) price_cents,
+                       p.name, p.weight_g, p.active,
+                       (SELECT image_key FROM product_images WHERE product_id = p.id ORDER BY position, id LIMIT 1) image_key
+                FROM variants v JOIN products p ON p.id = v.product_id ORDER BY p.name, v.position, v.id`).all(),
+    db.prepare(`SELECT * FROM orders WHERE status IN ('paid','preparing')
+                OR (status IN ('shipped','delivered') AND shipped_at >= datetime('now', '-30 days'))
+                ORDER BY coalesce(paid_at, created_at) LIMIT 300`).all(),
+  ]);
+  const orders = ords.results;
+  const ids = orders.map((o) => o.id);
+  let items = [];
+  if (ids.length) {
+    items = (await db.prepare(`SELECT i.*, coalesce(v.barcode, '') barcode FROM order_items i LEFT JOIN variants v ON v.id = i.variant_id
+                               WHERE i.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id`).bind(...ids).all()).results;
+  }
+  const pids = [...new Set(items.map((i) => i.product_id).filter(Boolean))];
+  const packs = new Map();
+  if (pids.length) {
+    (await db.prepare(`SELECT id, ship_pack_g FROM products WHERE id IN (${pids.map(() => '?').join(',')})`).bind(...pids).all())
+      .results.forEach((p) => packs.set(p.id, p.ship_pack_g || 0));
+  }
+  const ready = sendcloudConfigured(c.env);
+  return c.json({
+    sendcloud: ready,
+    products: vars.results.map((v) => ({
+      id: v.id, productId: v.product_id, name: v.name, variant: vLabel(v), price: (v.price_cents || 0) / 100,
+      weight: v.weight_g || null, sku: v.sku || '', barcode: v.barcode || '', imageUrl: media(v.image_key) || null, active: !!v.active,
+    })),
+    orders: orders.map((o) => {
+      const its = items.filter((i) => i.order_id === o.id);
+      const pp = pickupOf(o);
+      const weight = its.reduce((t, i) => t + (i.weight_g || 0) * i.quantity, 0) + Math.max(0, ...its.map((i) => packs.get(i.product_id) || 0));
+      const service = o.source === 'manual' ? '' : serviceCode(o.shipping_carrier);
+      const country = COUNTRIES[o.country] || o.country;
+      return {
+        id: o.id, number: orderNumber(o.id), date: iso(o.paid_at || o.created_at), status: o.status, source: o.source,
+        test: !!o.test_mode, customer: `${o.first_name} ${o.last_name}`.trim(), email: o.email, phone: o.phone,
+        address: [`${o.first_name} ${o.last_name}`.trim(), o.address1, o.address2, `${o.postal_code} ${o.city}`.trim(), country].filter(Boolean),
+        country: o.country, method: o.shipping_method || '', service,
+        pickup: pp ? { code: pp.code, name: pp.name, address: pp.address, postalCode: pp.postalCode, city: pp.city, locker: !!pp.locker } : null,
+        weight, labelId: o.label_id || '', labelCost: o.label_cost_cents, tracking: o.tracking_number || '', trackingUrl: o.tracking_url || '',
+        canLabel: !!service && ready && ['paid', 'preparing'].includes(o.status),
+        shippedAt: iso(o.shipped_at),
+        items: its.map((i) => ({
+          id: i.id, vid: i.variant_id, pid: i.product_id, name: i.name, variant: i.variant_label || '', sku: i.sku || '', barcode: i.barcode || '',
+          quantity: i.quantity, gift: !!i.is_gift, weight: i.weight_g || null, imageUrl: media(i.image_key) || null,
+        })),
+      };
+    }),
+  });
+});
+
+// Codes-barres créés par Postmark : gardés sur la variante (seulement si elle n'en a pas encore)
+const eanOk = (c) => {
+  if (!/^\d{13}$/.test(c)) return false;
+  let s = 0; for (let i = 0; i < 12; i++) s += Number(c[i]) * (i % 2 ? 3 : 1);
+  return String((10 - (s % 10)) % 10) === c[12];
+};
+api.post('/barcodes', async (c) => {
+  const db = c.env.DB;
+  let body = {};
+  try { body = await c.req.json(); } catch { /* vide */ }
+  const list = (Array.isArray(body.items) ? body.items : []).slice(0, 500)
+    .map((x) => ({ id: Number(x?.id) || 0, barcode: String(x?.barcode || '') })).filter((x) => x.id && eanOk(x.barcode));
+  if (list.length) {
+    const used = new Set((await db.prepare("SELECT barcode FROM variants WHERE barcode != ''").all()).results.map((r) => r.barcode));
+    const stmts = [];
+    for (const x of list) {
+      if (used.has(x.barcode)) continue;
+      used.add(x.barcode);
+      stmts.push(db.prepare("UPDATE variants SET barcode = ? WHERE id = ? AND barcode = ''").bind(x.barcode, x.id));
+    }
+    if (stmts.length) await db.batch(stmts);
+  }
+  const ids = list.map((x) => x.id);
+  const saved = ids.length ? (await db.prepare(`SELECT id, barcode FROM variants WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
+  return c.json({ barcodes: saved });
+});
+
+// Actions sur une commande
+const later = (c, p) => { if (!p) return; try { c.executionCtx.waitUntil(p); } catch { /* local */ } };
+const orderAction = (fn) => async (c) => {
+  const o = await loadOrder(c.env.DB, c.req.param('id'));
+  if (!o) return fail(c, 'Commande introuvable.', 404);
+  let body = {};
+  if (c.req.method === 'POST') { try { body = await c.req.json(); } catch { /* vide */ } }
+  try {
+    const out = await fn(c, o, body);
+    return out instanceof Response ? out : c.json({ ok: true, ...(out || {}) });
+  } catch (e) {
+    if (e instanceof LabelError) return fail(c, e.message);
+    console.error('postmark', e);
+    return fail(c, 'Erreur inattendue. Réessaie dans un instant.', 500);
+  }
+};
+
+// Préparation commencée : « Payée » → « En préparation » (e-mail au client si activé dans Notifications)
+api.post('/orders/:id{[0-9]+}/start', orderAction(async (c, o) => {
+  if (o.status === 'paid') later(c, await changeStatus(c.env, o, 'preparing', 'Postmark'));
+}));
+
+api.post('/orders/:id{[0-9]+}/label', orderAction(async (c, o, b) => {
+  const r = await createLabel(c.env, o, { weightG: b.weight, from: 'Postmark' });
+  return { tracking: r.tracking, method: r.method, cost: r.cost };
+}));
+
+api.get('/orders/:id{[0-9]+}/label.pdf', orderAction(async (c, o) => {
+  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  return labelPdfResponse(c.env, o, 'a6');
+}));
+
+api.post('/orders/:id{[0-9]+}/label/refresh', orderAction(async (c, o) => {
+  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  return { tracking: await refreshTracking(c.env, o) };
+}));
+
+api.post('/orders/:id{[0-9]+}/label/cancel', orderAction(async (c, o) => {
+  if (!o.label_id) throw new LabelError('Pas d\'étiquette pour cette commande.');
+  await cancelLabel(c.env, o);
+}));
+
+// Colis parti : « Expédiée » + e-mail avec le suivi (numéro Sendcloud, ou celui saisi pour une étiquette faite autrement)
+api.post('/orders/:id{[0-9]+}/ship', orderAction(async (c, o, b) => {
+  const tracking = o.label_id ? o.tracking_number : String(b.tracking || '');
+  const carrier = o.label_id ? carrierOf(o.shipping_carrier) : (['mondialrelay', 'colissimo'].includes(b.carrier) ? b.carrier : 'other');
+  later(c, await shipOrder(c.env, o, { carrier, tracking, from: 'Postmark' }));
+}));
+
+pm.route('/api', api);
+pm.all('/api/*', (c) => fail(c, 'Introuvable.', 404));
+
+// ---------- Fichiers de l'appli ----------
+pm.get('/*', (c) => {
+  const f = FILES[c.req.path.slice('/postmark'.length) || '/'];
+  if (!f) return c.notFound();
+  return new Response(f[0], { headers: { 'content-type': f[1], 'cache-control': f[2] } });
+});
+
+export default pm;
