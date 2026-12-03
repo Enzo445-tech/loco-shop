@@ -100,6 +100,7 @@
     };
     $('[data-search-open]')?.addEventListener('click', () => (search.hidden ? openSearch() : closeSearch()));
     $('[data-search-close]', search).addEventListener('click', closeSearch);
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.classList.contains('sr-in')) closeSearch(); }); // clic sur la zone assombrie
     input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 180); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' && !box.hidden) { e.preventDefault(); setActive(active + 1); }
