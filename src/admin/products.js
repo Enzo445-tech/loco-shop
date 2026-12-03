@@ -37,7 +37,7 @@ const listView = ({ products, categories, q, cat, threshold }) => html`
           ${isFuture(p.sales_at) ? html` <span class="badge b-violet" title="Compte à rebours sur la page, boutons grisés">Ventes le ${frDate(p.sales_at)}</span>` : ''}
           <br><small class="muted">${p.variants} variante${p.variants > 1 ? 's' : ''}</small></td>
         <td>${p.category_name || html`<span class="muted">—</span>`}</td>
-        <td class="r">${eur(p.price_cents)}</td>
+        <td class="r">${p.compare_at_cents > p.price_cents ? html`<s class="muted">${eur(p.compare_at_cents)}</s> ` : ''}${eur(p.price_cents)}</td>
         <td class="r">${p.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : p.stock <= threshold ? html`<span class="badge b-orange">${p.stock}</span>` : p.stock}</td>
         <td><form method="post" action="/admin/products/${p.id}/toggle"><button type="submit" class="switch ${p.active ? 'on' : ''}" title="${p.active ? 'En ligne — cliquer pour masquer' : 'Masqué — cliquer pour mettre en ligne'}"><i></i><span>${p.active ? 'En ligne' : 'Masqué'}</span></button></form></td>
       </tr>`)}</tbody></table>` : html`<p class="empty pad">Aucun produit. <a href="/admin/products/new">Créer le premier</a></p>`}
@@ -59,6 +59,7 @@ const editView = ({ p, categories, error }) => {
   <header class="ph">
     <div><a class="back" href="/admin/products">${icon('back')}Produits</a><h1>${isNew ? 'Nouveau produit' : p.name}</h1></div>
     <div class="ph-actions">
+      ${!isNew ? html`<button class="btn" type="submit" form="dup-product" title="Créer une copie de ce produit (masquée), pour en faire un nouveau">${icon('copy')}Dupliquer</button>` : ''}
       ${!isNew && p.active && !isFuture(p.publish_at) ? html`<a class="btn" href="/product/${p.slug}" target="_blank" rel="noopener">${icon('external')}Voir sur le site</a>` : ''}
       <button class="btn primary" type="submit">Enregistrer</button>
     </div>
@@ -129,7 +130,11 @@ const editView = ({ p, categories, error }) => {
       </section>
       <section class="card">
         <h2>Prix et rangement</h2>
-        <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
+        <div class="grid2">
+          <label class="fld"><span>Prix (€)</span><input name="price" value="${euros(p.price_cents)}" inputmode="decimal" required placeholder="ex. 14,00"></label>
+          <label class="fld"><span>Prix barré (€)</span><input name="compare_at" value="${euros(p.compare_at_cents)}" inputmode="decimal" placeholder="facultatif"></label>
+        </div>
+        <p class="hint">Le prix barré est l'ancien prix, affiché barré à côté du prix (ex. <s>20,00 €</s> 14,00 €), avec la réduction en % sur la photo. Laisse vide s'il n'y a pas de promotion.</p>
         <label class="fld"><span>Catégorie</span><select name="category_id"><option value="">— Aucune —</option>
           ${categories.map((c) => html`<option value="${c.id}" ${c.id === p.category_id ? raw('selected') : ''}>${c.name}</option>`)}</select></label>
         <label class="fld"><span>Poids du produit seul (grammes)</span><input name="weight_g" type="number" min="0" max="30000" value="${p.weight_g || 0}" class="num"><small class="hint">Sans l'emballage d'expédition ni les cadeaux : ils sont comptés à part.</small></label>
@@ -143,6 +148,7 @@ const editView = ({ p, categories, error }) => {
     </div>
   </div>
   </form>
+  ${!isNew ? html`<form id="dup-product" method="post" action="/admin/products/${p.id}/duplicate" data-confirm="Créer une copie de « ${p.name} » ? Les modifications non enregistrées de cette page ne seront pas copiées."></form>` : ''}
   ${!isNew ? html`<form id="del-product" method="post" action="/admin/products/${p.id}/delete" data-confirm="Supprimer définitivement « ${p.name} » ? (Pour le cacher seulement, décoche plutôt « En ligne ».)"></form>` : ''}`;
 };
 
@@ -200,6 +206,7 @@ function readForm(f) {
     description_html: sanitizeHtml(f.description_html),
     seo_description: String(f.seo_description || '').trim().slice(0, 300),
     price_cents: toCents(f.price),
+    compare_at_cents: toCents(f.compare_at),
     category_id: Number(f.category_id) || null,
     weight_g: Math.max(0, Math.min(30000, parseInt(f.weight_g, 10) || 0)),
     active: f.active ? 1 : 0,
@@ -228,6 +235,8 @@ function readForm(f) {
 function validate(v) {
   if (!v.name) return 'Le nom est obligatoire.';
   if (v.price_cents == null || Number.isNaN(v.price_cents)) return 'Le prix est invalide (ex. 14,00).';
+  if (Number.isNaN(v.compare_at_cents)) return 'Le prix barré est invalide (ex. 20,00), ou laisse-le vide.';
+  if (v.compare_at_cents != null && v.compare_at_cents <= v.price_cents) return 'Le prix barré doit être plus élevé que le prix (c\'est l\'ancien prix). Sinon, laisse-le vide.';
   if (v.variants.some((x) => Number.isNaN(x.price_cents))) return 'Un prix spécial de variante est invalide.';
   if (v._publish_bad) return 'Choisis la date et l\'heure de mise en ligne (ou décoche la case).';
   if (v._sales_bad) return 'Choisis la date et l\'heure d\'ouverture des ventes (ou décoche la case).';
@@ -278,7 +287,7 @@ export function productRoutes(admin, page) {
     return page(c, { title: p.name, active: 'products', body: editView({ p, categories: await categoriesOf(c.env.DB) }) });
   });
 
-  admin.post('/products/:id{[0-9]+|new}', async (c) => {
+  admin.post('/products/:id{(?:[0-9]+|new)}', async (c) => {
     const db = c.env.DB;
     const isNew = c.req.param('id') === 'new';
     const old = isNew ? null : await loadProduct(db, c.req.param('id'));
@@ -293,15 +302,15 @@ export function productRoutes(admin, page) {
     v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);
 
     let id = old?.id;
-    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.category_id, v.active, v.featured, v.weight_g, v.publish_at, v.sales_at];
+    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.category_id, v.active, v.featured, v.weight_g, v.publish_at, v.sales_at];
     if (isNew) {
-      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, category_id, active, featured, weight_g, publish_at, sales_at)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, category_id, active, featured, weight_g, publish_at, sales_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
       id = r.meta.last_row_id;
     }
     const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
     await db.batch([
-      ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, category_id = ?,
+      ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, compare_at_cents = ?, category_id = ?,
                                     active = ?, featured = ?, weight_g = ?, publish_at = ?, sales_at = ? WHERE id = ?`).bind(...fields, id)]),
       db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
       ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
@@ -319,6 +328,26 @@ export function productRoutes(admin, page) {
   admin.post('/products/:id{[0-9]+}/toggle', async (c) => {
     await c.env.DB.prepare('UPDATE products SET active = 1 - active WHERE id = ?').bind(Number(c.req.param('id'))).run();
     return c.redirect(c.req.header('referer')?.includes('/admin/products') ? new URL(c.req.header('referer')).pathname + new URL(c.req.header('referer')).search : '/admin/products', 303);
+  });
+
+  // Dupliquer : même texte, photos, prix, catégorie, poids et variantes (stock à 0, références vides).
+  // La copie est masquée tant qu'on ne la met pas en ligne.
+  admin.post('/products/:id{[0-9]+}/duplicate', async (c) => {
+    const db = c.env.DB;
+    const p = await loadProduct(db, c.req.param('id'));
+    if (!p) return c.redirect('/admin/products', 303);
+    const name = `${p.name} (copie)`.slice(0, 120);
+    const slug = await uniqueSlug(db, 'products', slugify(name));
+    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, category_id, active, featured, weight_g, publish_at, sales_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, NULL, NULL)`)
+      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.category_id, p.weight_g).run();
+    const id = r.meta.last_row_id;
+    await db.batch([
+      ...p.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
+      ...p.variants.map((x, i) => db.prepare('INSERT INTO variants (product_id, size, color, sku, price_cents, stock, position) VALUES (?, ?, ?, \'\', ?, 0, ?)')
+        .bind(id, x.size, x.color, x.price_cents, i)),
+    ]);
+    return c.redirect(`/admin/products/${id}?ok=duplicated`, 303);
   });
 
   admin.post('/products/:id{[0-9]+}/delete', async (c) => {

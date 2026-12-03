@@ -472,3 +472,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cookie-btns .btn { min-height: 42px; font-size: 14px; padding: 8px 14px; }
 @media (min-width: 768px) { .cookie-bar { flex-direction: row; align-items: center; bottom: 20px; } .cookie-btns { flex-shrink: 0; } .cookie-btns .btn { width: auto; } }
 .captcha { margin: 4px 0 14px; min-height: 0; }
+
+/* Prix barré */
+.was { color: var(--muted, #8a8a8a); opacity: .75; text-decoration: line-through; margin-right: .35em; font-size: .8em; }
+.pdp-price .was { font-size: .6em; }

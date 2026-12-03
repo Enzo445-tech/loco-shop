@@ -202,7 +202,7 @@ export function offerRoutes(admin, page) {
     return page(c, { title: o.name, active: 'promos', body: formView({ o, ...(await formData(c.env.DB)) }) });
   });
 
-  admin.post('/offers/:id{new|[0-9]+}', async (c) => {
+  admin.post('/offers/:id{(?:new|[0-9]+)}', async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
     const { o, error } = readForm(await c.req.parseBody());

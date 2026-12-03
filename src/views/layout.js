@@ -6,16 +6,19 @@ import { bannerInterval, bannerMessages, cookieBanner } from '../banner.js';
 
 export const media = (key) => (key ? `/media/${key.split('/').map(encodeURIComponent).join('/')}` : '');
 export const money = (cents) => `€${(cents / 100).toFixed(2)}`;
+// Prix barré : affiché seulement s'il est plus élevé que le prix de vente
+export const wasPrice = (compare, price) => (compare && compare > price ? compare : 0);
+export const salePercent = (compare, price) => (wasPrice(compare, price) ? Math.round((1 - price / compare) * 100) : 0);
 
 // Carte produit (grilles de l'accueil, de la boutique et des catégories)
 export const productCard = (p) => html`
   <a class="card" href="/product/${p.slug}">
     <div class="card-img">
       ${p.image_key ? html`<img src="${media(p.image_key)}" alt="${p.name}" loading="lazy" width="640" height="640">` : ''}
-      ${p.sales_at ? html`<span class="badge">Available ${new Date(p.sales_at.replace(' ', 'T') + 'Z').toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).replace('/', '.')}</span>` : p.stock <= 0 ? html`<span class="badge">Sold out</span>` : ''}
+      ${p.sales_at ? html`<span class="badge">Available ${new Date(p.sales_at.replace(' ', 'T') + 'Z').toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).replace('/', '.')}</span>` : p.stock <= 0 ? html`<span class="badge">Sold out</span>` : salePercent(p.compare_at_cents, p.price_cents) ? html`<span class="badge">-${salePercent(p.compare_at_cents, p.price_cents)}%</span>` : ''}
     </div>
     <h3 class="card-name">${p.name}</h3>
-    <p class="card-price">${money(p.price_cents)}</p>
+    <p class="card-price">${wasPrice(p.compare_at_cents, p.price_cents) ? html`<s class="was"><span class="sr">Regular price </span>${money(p.compare_at_cents)}</s> ` : ''}<span>${money(p.price_cents)}</span></p>
   </a>`;
 
 export const productGrid = (products) =>
@@ -65,10 +68,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=14">
+<link rel="stylesheet" href="/css/site.css?v=15">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=11" defer></script>
+<script src="/js/site.js?v=12" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">

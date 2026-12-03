@@ -1,6 +1,6 @@
 import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
-import { breadcrumb, media, money, productGrid } from './layout.js';
+import { breadcrumb, media, money, productGrid, wasPrice } from './layout.js';
 import { SORTS } from '../db.js';
 import { SECTION_TYPES } from '../theme.js';
 import { parisToDate, reopenAt } from '../special.js';
@@ -180,7 +180,11 @@ export function productView({ product: p, others, url }) {
 
       <div class="pdp-info">
         <h1 class="pdp-name">${p.name}</h1>
-        <p class="pdp-price" data-price>${money(firstAvail ? firstAvail.price_cents : p.price_cents)}</p>
+        ${(() => {
+          const now = firstAvail ? firstAvail.price_cents : p.price_cents;
+          const was = wasPrice(p.compare_at_cents, now);
+          return html`<p class="pdp-price" data-compare="${p.compare_at_cents || ''}"><s class="was" data-price-was ${was ? '' : raw('hidden')}><span class="sr">Regular price </span><span data-was>${was ? money(was) : ''}</span></s> <span data-price>${money(now)}</span></p>`;
+        })()}
 
         ${upcoming ? html`
         ${countdownBlock({ at: upcoming, label: 'Available in' })}` : ''}

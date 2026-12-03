@@ -85,10 +85,15 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Cloudflare Turnstile** (gratuit) sur Contact et Retours (étape « Find my order », seule porte d'entrée : envoi des fichiers et de la demande exigent son jeton). Code : `src/turnstile.js`. Clé publique `TURNSTILE_SITE_KEY` dans `wrangler.toml` [vars], secret `TURNSTILE_SECRET` (Secret Cloudflare, widget « LOCO formulaires » pour workers.dev + lococlothings.com + www). Sans les deux, pas de vérification. Mode « interaction-only » : invisible sauf doute. Champ piège `website` gardé. En local : clés de test dans `.dev.vars`, et challenges.cloudflare.com est injoignable depuis l'environnement cloud (la vérification laisse passer en cas d'erreur réseau).
    - Confidentialité et cookies mentionnent Turnstile.
 
+12. **Prix barré et duplication** :
+   - `products.compare_at_cents` (migration 0010, appliquée local + en ligne) : champ « Prix barré » à côté du prix, doit être plus élevé que le prix. Site : ancien prix barré (`wasPrice`, `salePercent` dans `src/views/layout.js`) sur les cartes + badge « -X% », et sur la fiche produit (mis à jour selon la variante choisie, `data-compare`).
+   - Bouton « Dupliquer » sur la fiche produit admin (`POST /admin/products/:id/duplicate`) : copie masquée « (copie) », mêmes photos (partagées, `cleanupMedia` ne supprime une photo que si plus rien ne l'utilise), variantes avec stock 0 et références vides.
+   - Bug corrigé : les routes `:id{[0-9]+|new}` avalaient `/delete`, `/toggle`… (Hono n'encadre pas l'alternative). Toujours écrire `{(?:[0-9]+|new)}`.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
-2. **Prix barré** (`compare_at_price` affiché barré sur le site), **dupliquer un produit**, **stock rapide** (tableau de toutes les variantes, modifiable d'un coup).
+2. ~~Prix barré, dupliquer un produit~~ — fait (voir point 12). Reste : **stock rapide** (tableau de toutes les variantes, modifiable d'un coup).
 3. **Statistiques** : visites (compteur sans cookie), ventes par mois / produit / pays, taux de conversion.
 4. **Commande manuelle** : client, articles, livraison, payée hors site ; le stock est décrémenté.
 5. Retours éventuels sur l'éditeur visuel après ses essais.

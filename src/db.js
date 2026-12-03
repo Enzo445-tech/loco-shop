@@ -29,7 +29,7 @@ export const SORTS = {
 };
 
 const LIST_SELECT = `
-  SELECT p.id, p.slug, p.name, p.price_cents, p.category_id, p.created_at,
+  SELECT p.id, p.slug, p.name, p.price_cents, p.compare_at_cents, p.category_id, p.created_at,
     CASE WHEN p.sales_at > datetime('now') THEN p.sales_at END AS sales_at,
     (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image_key,
     (SELECT COALESCE(SUM(stock), 0) FROM variants v WHERE v.product_id = p.id) AS stock

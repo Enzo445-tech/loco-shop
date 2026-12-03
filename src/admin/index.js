@@ -71,6 +71,7 @@ const FLASH = {
   page: 'Page enregistrée.',
   promo: 'Code promo créé.',
   offer: 'Offre enregistrée.',
+  duplicated: 'Copie créée. Elle est masquée : change le nom, les photos ou les variantes, mets le stock, puis coche « En ligne ».',
   backup: 'Sauvegarde créée.',
   ret_status: 'Statut du retour mis à jour.',
   ret_note: 'Note enregistrée.',

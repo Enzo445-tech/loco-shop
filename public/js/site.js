@@ -159,7 +159,14 @@
       const v = current();
       const upcoming = buy.hasAttribute('data-upcoming');
       const ok = !upcoming && v && v.stock > 0;
-      if (v) priceEl.textContent = money(v.price_cents);
+      if (v) {
+        priceEl.textContent = money(v.price_cents);
+        // Prix barré : visible seulement s'il est plus élevé que le prix de la variante choisie
+        const box = priceEl.closest('[data-compare]');
+        const was = Number(box?.dataset.compare) || 0;
+        const wasEl = box?.querySelector('[data-price-was]');
+        if (wasEl) { wasEl.hidden = !(was > v.price_cents); wasEl.querySelector('[data-was]').textContent = was ? money(was) : ''; }
+      }
       note.hidden = ok || upcoming;
       note.textContent = v ? 'Sold out' : 'Unavailable';
       btns.forEach((b) => { b.disabled = !ok; });
