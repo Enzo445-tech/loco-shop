@@ -392,14 +392,11 @@ function labelCard(o, l) {
 `
         : html`
           <form method="post" action="/admin/orders/${o.id}/label" class="label-form" data-confirm="Créer l'étiquette ? Sendcloud te facture l'envoi.">
-            <div class="grid2">
-              <label class="fld"><span>Poids du colis (g)</span><input name="weight_g" value="${l.weight}" inputmode="numeric" maxlength="5"></label>
-              <label class="fld"><span>Téléphone du client</span><input name="phone" value="${l.phone}" maxlength="40" type="tel" placeholder="obligatoire"></label>
-            </div>
+            <p>Poids du colis : <b>${l.weight} g</b> <span class="muted">(fiches produit : produits + emballage d'expédition)</span></p>
+            <label class="fld"><span>Téléphone du client</span><input name="phone" value="${l.phone}" maxlength="40" type="tel" placeholder="obligatoire"></label>
             <div class="fld"><span>Taille du colis (cm)</span><div class="dims">
               <input name="l" value="${l.box.l}" inputmode="numeric" aria-label="Longueur"><em>×</em><input name="w" value="${l.box.w}" inputmode="numeric" aria-label="Largeur"><em>×</em><input name="h" value="${l.box.h}" inputmode="numeric" aria-label="Hauteur"></div></div>
             <button class="btn primary" type="submit">${icon('label')}Créer l'étiquette</button>
-            <p class="hint">Poids calculé : produits + emballage d'expédition. Tu peux le corriger après avoir pesé le colis.</p>
           </form>`}
       </section>`;
 }

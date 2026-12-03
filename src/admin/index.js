@@ -257,7 +257,7 @@ const labelRoute = (fn, ok) => async (c) => {
 
 admin.post('/orders/:id{[0-9]+}/label', labelRoute(async (c, o) => {
   const f = await c.req.parseBody();
-  await createLabel(c.env, o, { weightG: f.weight_g, phone: f.phone, l: f.l, w: f.w, h: f.h });
+  await createLabel(c.env, o, { phone: f.phone, l: f.l, w: f.w, h: f.h });
 }, 'label'));
 
 // Télécharger l'étiquette (PDF demandé à Sendcloud à chaque fois)

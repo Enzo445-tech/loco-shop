@@ -386,7 +386,7 @@ body:not(.test-mode) .test-only{display:none!important}
 .login-card .primary-button{width:100%;justify-content:center}
 .login-error{color:var(--danger)!important;font-weight:550}
 .label-ok{display:flex;align-items:center;gap:8px;margin:4px 0 8px;color:var(--ok);font-weight:650}.label-ok svg{width:20px;height:20px}
-.label-carrier{margin:2px 0 14px;font-size:17px}
+.label-carrier{margin:2px 0 14px;font-size:17px}.label-weight{margin:0 0 2px;font-size:15px}.label-gap{color:var(--danger)!important;font-weight:550}
 .label-card .field{margin-bottom:6px}
 .label-cancel{margin-top:16px;padding-top:12px;border-top:1px solid var(--border);align-items:center}
 </style>
@@ -2075,8 +2075,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.0.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.0.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.0.1', 'Poids du colis calculé uniquement depuis les fiches produit (produit + emballage d’expédition) : plus de saisie ni de pesée.'],
     ['2.0.0', 'Branchée sur la boutique : catalogue et commandes viennent de l’admin, statut mis à jour dans les deux sens, étiquettes Sendcloud achetées depuis la préparation, Étiquette seule gardée ; Gmail, courrier suivi, sauvegarde manuelle, corbeille et mode test retirés.'],
     ['1.9.3', 'Désactiver le mode test efface les commandes de test ; boutons de la corbeille refaits.'],
     ['1.9.2', 'Les Paramètres s’ouvrent toujours sur Général, en haut.'],
@@ -2251,11 +2252,12 @@ body:not(.test-mode) .test-only{display:none!important}
       </div>` + actions(showNext(p) ? `<button class="primary-button" type="button" data-act="next"${allVerified(o, p) ? '' : ' disabled'}>Continuer${ICO('right')}</button>` : '<span></span>');
   }
   // Poids du colis : calculé par la boutique (articles + emballage d'expédition le plus lourd), comme au paiement
+  const gaps = (o) => o.weightGaps || [];
   function weightCard(o) {
-    const missing = o.items.filter((i) => !i.weight && !i.gift).map((i) => i.name);
+    const g = gaps(o);
     return `<section class="card weight-card"><h3 class="pack-h">Poids du colis</h3>
-      <div class="w-total"><b>${o.weight ? (missing.length ? '≥ ' : '') + fmtG(o.weight) : '—'}</b><span>articles + emballage</span></div>
-      ${missing.length ? `<p class="inline-note">Poids inconnu : ${esc(missing.join(', '))}. Complétez-le dans l’admin (fiche produit).</p>` : ''}
+      <div class="w-total"><b>${o.weight ? (g.length ? '≥ ' : '') + fmtG(o.weight) : '—'}</b><span>produits + emballage</span></div>
+      ${g.length ? `<p class="inline-note">Il manque sur la fiche produit : ${esc(g.join(' et '))}. Complétez-le dans l’admin (Produits).</p>` : ''}
       ${o.method ? `<p class="inline-note">Livraison : ${esc(o.method)}</p>` : ''}</section>`;
   }
   function packTile(it) {
@@ -2300,9 +2302,9 @@ body:not(.test-mode) .test-only{display:none!important}
     } else if (o.canLabel) {
       card = `<section class="card label-card"><h3 class="pack-h">Transporteur choisi par le client</h3>
         <p class="label-carrier"><b>${esc(o.method || 'Sendcloud')}</b></p>
-        <div class="field"><label for="label-weight">Poids du colis (g)</label><input id="label-weight" inputmode="numeric" data-caps="none" data-enter="next" value="${esc(o.weight || '')}" placeholder="100"></div>
-        <p class="inline-note">Pré-rempli avec les poids de la boutique (articles + emballage). Corrigez si la balance dit autre chose.</p>
-        <div class="btn-row"><button class="primary-button" type="button" data-act="label-buy">Acheter l’étiquette</button></div></section>`;
+        ${gaps(o).length ? `<p class="inline-note label-gap">Poids inconnu : complétez ${esc(gaps(o).join(' et '))} dans l’admin (Produits), puis revenez à la liste des commandes et touchez « Actualiser ».</p>`
+          : `<p class="label-weight">Poids du colis : <b>${fmtG(o.weight)}</b></p><p class="inline-note">Calculé depuis les fiches produit (produits + emballage d’expédition) : rien à peser.</p>`}
+        <div class="btn-row"><button class="primary-button" type="button" data-act="label-buy"${gaps(o).length ? ' disabled' : ''}>Acheter l’étiquette</button></div></section>`;
     } else {
       const why = o.source === 'manual' ? 'Commande créée à la main dans l’admin : pas de transporteur Sendcloud.'
         : !state.sendcloud ? 'Les clés Sendcloud ne sont pas en place sur la boutique.'
@@ -2429,12 +2431,12 @@ body:not(.test-mode) .test-only{display:none!important}
     if (act === 'label-skip') { p.label = { ...(p.label || {}), skipped: true }; savePrep(p); goStep(5, 'fwd'); return; }
     if (act === 'label-only') { window.Postmark.openLabelOnly(); return; }
     if (act === 'label-buy') {
-      const w = Math.round(Number(String(($('label-weight') || {}).value || '').replace(',', '.')));
-      if (!(w > 0 && w <= 30000)) { toast('Saisissez le poids du colis en grammes.', 'err'); return; }
+      if (gaps(o).length) { toast('Poids inconnu : complétez la fiche produit dans l’admin.', 'err'); return; }
+      const w = o.weight;
       if (!(await confirmBox({ title: 'Acheter l’étiquette ?', text: `${o.method || 'Sendcloud'} · ${fmtG(w)}. L’étiquette est achetée chez Sendcloud et facturée sur ton compte Sendcloud.`, ok: 'Acheter' }))) return;
       await labelAction(b, async () => {
         b.textContent = 'Achat en cours…';
-        const r = await api(`/orders/${o.serverId}/label`, { method: 'POST', body: { weight: w } });
+        const r = await api(`/orders/${o.serverId}/label`, { method: 'POST' });
         Sound.done(); toast(`Étiquette achetée${r.cost ? ' · ' + euro(r.cost) + ' HT' : ''}`);
         await refreshOrder(o);
       });

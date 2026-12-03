@@ -7,7 +7,7 @@ import { COUNTRIES, orderNumber } from './orders.js';
 import { pickupOf } from './shipping.js';
 import { sendcloudConfigured, serviceCode } from './sendcloud.js';
 import { media } from './views/layout.js';
-import { carrierOf, changeStatus, createLabel, labelPdfResponse, LabelError, loadOrder, refreshTracking, cancelLabel, shipOrder } from './labels.js';
+import { carrierOf, changeStatus, createLabel, productWeights, weighItems, weightGaps, labelPdfResponse, LabelError, loadOrder, refreshTracking, cancelLabel, shipOrder } from './labels.js';
 import indexHtml from '../public/postmark/index.html';
 import pdfJs from '../public/postmark/pdf.min.js';
 import pdfWorkerJs from '../public/postmark/pdf.worker.min.js';
@@ -83,12 +83,7 @@ api.get('/data', async (c) => {
     items = (await db.prepare(`SELECT i.*, coalesce(v.barcode, '') barcode FROM order_items i LEFT JOIN variants v ON v.id = i.variant_id
                                WHERE i.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id`).bind(...ids).all()).results;
   }
-  const pids = [...new Set(items.map((i) => i.product_id).filter(Boolean))];
-  const packs = new Map();
-  if (pids.length) {
-    (await db.prepare(`SELECT id, ship_pack_g FROM products WHERE id IN (${pids.map(() => '?').join(',')})`).bind(...pids).all())
-      .results.forEach((p) => packs.set(p.id, p.ship_pack_g || 0));
-  }
+  const prods = await productWeights(db, items);
   const ready = sendcloudConfigured(c.env);
   return c.json({
     sendcloud: ready,
@@ -99,7 +94,7 @@ api.get('/data', async (c) => {
     orders: orders.map((o) => {
       const its = items.filter((i) => i.order_id === o.id);
       const pp = pickupOf(o);
-      const weight = its.reduce((t, i) => t + (i.weight_g || 0) * i.quantity, 0) + Math.max(0, ...its.map((i) => packs.get(i.product_id) || 0));
+      const w = weighItems(its, prods);
       const service = o.source === 'manual' ? '' : serviceCode(o.shipping_carrier);
       const country = COUNTRIES[o.country] || o.country;
       return {
@@ -108,12 +103,12 @@ api.get('/data', async (c) => {
         address: [`${o.first_name} ${o.last_name}`.trim(), o.address1, o.address2, `${o.postal_code} ${o.city}`.trim(), country].filter(Boolean),
         country: o.country, method: o.shipping_method || '', service,
         pickup: pp ? { code: pp.code, name: pp.name, address: pp.address, postalCode: pp.postalCode, city: pp.city, locker: !!pp.locker } : null,
-        weight, labelId: o.label_id || '', labelCost: o.label_cost_cents, tracking: o.tracking_number || '', trackingUrl: o.tracking_url || '',
+        weight: w.grams, weightGaps: weightGaps(w), labelId: o.label_id || '', labelCost: o.label_cost_cents, tracking: o.tracking_number || '', trackingUrl: o.tracking_url || '',
         canLabel: !!service && ready && ['paid', 'preparing'].includes(o.status),
         shippedAt: iso(o.shipped_at),
         items: its.map((i) => ({
           id: i.id, vid: i.variant_id, pid: i.product_id, name: i.name, variant: i.variant_label || '', sku: i.sku || '', barcode: i.barcode || '',
-          quantity: i.quantity, gift: !!i.is_gift, weight: i.weight_g || null, imageUrl: media(i.image_key) || null,
+          quantity: i.quantity, gift: !!i.is_gift, weight: (prods.has(i.product_id) ? prods.get(i.product_id).weight_g : i.weight_g) || null, imageUrl: media(i.image_key) || null,
         })),
       };
     }),
@@ -169,8 +164,8 @@ api.post('/orders/:id{[0-9]+}/start', orderAction(async (c, o) => {
   if (o.status === 'paid') later(c, await changeStatus(c.env, o, 'preparing', 'Postmark'));
 }));
 
-api.post('/orders/:id{[0-9]+}/label', orderAction(async (c, o, b) => {
-  const r = await createLabel(c.env, o, { weightG: b.weight, from: 'Postmark' });
+api.post('/orders/:id{[0-9]+}/label', orderAction(async (c, o) => {
+  const r = await createLabel(c.env, o, { from: 'Postmark' });
   return { tracking: r.tracking, method: r.method, cost: r.cost };
 }));
 

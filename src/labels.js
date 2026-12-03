@@ -39,22 +39,49 @@ export function trackingUrl(carrier, number, postal = '') {
 }
 export const carrierOf = (code) => ({ MR: 'mondialrelay', MONR: 'mondialrelay', COL: 'colissimo', POFR: 'colissimo' }[String(code || '').split('-')[0]] || 'other');
 
-// Poids du colis : articles + emballage d'expédition le plus lourd (même règle qu'au paiement)
-export async function parcelWeight(db, o) {
-  const ids = [...new Set(o.items.map((i) => i.product_id).filter(Boolean))];
-  const packs = ids.length ? (await db.prepare(`SELECT ship_pack_g FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
-  return o.items.reduce((t, i) => t + (i.weight_g || 0) * i.quantity, 0) + Math.max(0, ...packs.map((p) => p.ship_pack_g || 0));
+// Poids du colis, toujours tiré des fiches produit (rien à peser) :
+// somme des « Poids du produit dans son emballage » + le plus lourd des « Poids de l'emballage d'expédition ».
+// products : Map id → { name, weight_g, ship_pack_g }. Produit supprimé : poids gardé dans la commande.
+export function weighItems(items, products) {
+  let grams = 0; let pack = 0; const missing = [];
+  for (const i of items) {
+    const p = products.get(i.product_id);
+    const w = p ? p.weight_g || 0 : i.weight_g || 0;
+    if (!w && !missing.includes(i.name)) missing.push(i.name);
+    grams += w * i.quantity;
+    if (p) pack = Math.max(pack, p.ship_pack_g || 0);
+  }
+  return { grams: grams + pack, missing, noPack: !pack };
 }
+export async function productWeights(db, items) {
+  const ids = [...new Set(items.map((i) => i.product_id).filter(Boolean))];
+  const map = new Map();
+  if (ids.length) {
+    (await db.prepare(`SELECT id, name, weight_g, ship_pack_g FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all())
+      .results.forEach((p) => map.set(p.id, p));
+  }
+  return map;
+}
+export async function parcelWeight(db, o) {
+  return weighItems(o.items, await productWeights(db, o.items));
+}
+// Ce qui manque sur les fiches produit pour connaître le poids (phrases françaises)
+export const weightGaps = (w) => [
+  ...(w.missing.length ? [`le poids du produit (${w.missing.join(', ')})`] : []),
+  ...(w.noPack ? ['le poids de l\'emballage d\'expédition'] : []),
+];
 
 // Ce qu'il faut pour l'étiquette (null = pas d'étiquette Sendcloud pour cette commande)
 export async function labelInfo(env, o) {
   if (!o.shipping_carrier || o.source === 'manual' || ['pending', 'cancelled', 'refunded'].includes(o.status)) return null;
   const s = await getSettings(env.DB);
-  const weight = await parcelWeight(env.DB, o);
+  const w = await parcelWeight(env.DB, o);
   const missing = [];
   if (!sendcloudConfigured(env)) missing.push('les clés Sendcloud');
   if (!serviceCode(o.shipping_carrier)) missing.push('un transporteur Sendcloud pour ce mode de livraison');
-  return { weight: weight || 100, box: shippingProfile(s).box, missing, phone: o.phone || '', carrierLabel: o.shipping_method, cost: o.label_cost_cents };
+  const gaps = weightGaps(w);
+  if (gaps.length) missing.push(`sur la fiche produit dans Produits : ${gaps.join(' et ')}`);
+  return { weight: w.grams, weightGaps: gaps, box: shippingProfile(s).box, missing, phone: o.phone || '', carrierLabel: o.shipping_method, cost: o.label_cost_cents };
 }
 
 // Numéro Sendcloud du point relais choisi (les commandes d'avant Sendcloud n'ont que le code Mondial Relay)
@@ -65,7 +92,7 @@ async function servicePoint(env, o, pp) {
   return { id: p?.id || '', locker: !!p?.locker };
 }
 
-// Achète l'étiquette chez Sendcloud. opts : { weightG, phone, l, w, h } (facultatifs)
+// Achète l'étiquette chez Sendcloud, au poids calculé depuis les fiches produit. opts : { phone, l, w, h } (facultatifs)
 export async function createLabel(env, o, opts = {}) {
   const db = env.DB;
   if (o.label_id) throw new LabelError('Cette commande a déjà une étiquette.');
@@ -73,7 +100,7 @@ export async function createLabel(env, o, opts = {}) {
   if (!info) throw new LabelError('Pas d\'étiquette Sendcloud pour cette commande.');
   if (info.missing.length) throw new LabelError(`Il manque : ${info.missing.join(', ')}.`);
   const num = (v, d, max) => Math.min(max, Math.max(1, parseInt(v, 10) || d));
-  const weightG = num(opts.weightG, info.weight, 30000);
+  const weightG = Math.min(30000, Math.max(1, info.weight));
   const phone = intlPhone(opts.phone || o.phone, o.country);
   if (!phone) throw new LabelError('Le téléphone du client est obligatoire pour l\'étiquette (format 06…, ou +32…).');
   if (opts.phone && phone !== intlPhone(o.phone, o.country)) await db.prepare('UPDATE orders SET phone = ? WHERE id = ?').bind(String(opts.phone).slice(0, 40), o.id).run();
