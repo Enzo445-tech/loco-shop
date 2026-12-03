@@ -37,7 +37,10 @@
     }
     btn.disabled = true;
     try {
-      const data = await post('/api/returns/lookup', { number: findForm.number.value, email: findForm.email.value });
+      const captcha = findForm.querySelector('[name="cf-turnstile-response"]');
+      const data = await post('/api/returns/lookup', {
+        number: findForm.number.value, email: findForm.email.value, website: findForm.website.value, captcha: captcha ? captcha.value : '',
+      });
       token = data.token;
       $('[data-ret-order]').innerHTML = `Order <strong>${esc(data.order.number)}</strong>. Hi ${esc(data.order.name)}, choose what you want to return.`;
       $('[data-ret-items]').innerHTML = data.items.map((it) => `
@@ -52,7 +55,11 @@
       findForm.hidden = true;
       form.hidden = false;
       form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (err) { showError(findForm, err.message); }
+    } catch (err) {
+      showError(findForm, err.message);
+      // Chaque vérification anti-robot ne sert qu'une fois : on en relance une pour le prochain essai
+      if (window.turnstile && findForm.querySelector('.cf-turnstile')) window.turnstile.reset(findForm.querySelector('.cf-turnstile'));
+    }
     btn.disabled = false;
   });
 

@@ -31,3 +31,7 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "loco-shop-media"
+
+# Clé publique de la protection anti-robots (Cloudflare Turnstile). La clé secrète est un Secret : TURNSTILE_SECRET
+[vars]
+TURNSTILE_SITE_KEY = "0x4AAAAAAGd2MT5G1OqvHH4Z"

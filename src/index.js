@@ -11,6 +11,7 @@ import { createBackup } from './backup.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { quoteCart } from './promos.js';
+import { ROBOT_MESSAGE, TURNSTILE_SCRIPT, turnstileKey, verifyTurnstile } from './turnstile.js';
 import {
   cartView, categoryView, checkoutView, closedView, contactView, orderView, returnsView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
@@ -21,8 +22,16 @@ const app = new Hono();
 // Réglages + catégories chargés pour chaque page (menu, bandeau, logo)
 app.use('*', async (c, next) => {
   const p = c.req.path;
+  // Jamais dans Google : l'admin, l'aperçu de l'éditeur, panier / paiement / commandes,
+  // et tout le site de test *.workers.dev (seul le vrai domaine sera référencé)
+  const hidden = new URL(c.req.url).hostname.endsWith('.workers.dev') || p.startsWith('/admin')
+    || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/api/');
   const file = serveStatic(p);
-  if (file) return file;
+  if (file) {
+    if (hidden) file.headers.set('x-robots-tag', 'noindex, nofollow');
+    return file;
+  }
+  if (hidden) c.header('x-robots-tag', 'noindex, nofollow');
   if (p.startsWith('/media/') || p.startsWith('/api/')) return next();
   let [settings, categories] = await Promise.all([getSettings(c.env.DB), getCategories(c.env.DB)]);
   // Aperçu de l'éditeur visuel : les modifications non publiées s'affichent (seulement pour l'admin connecté)
@@ -170,7 +179,10 @@ app.get('/order/:token', async (c) => {
   return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, countryName: COUNTRIES[order.country] || order.country }) }));
 });
 
-app.get('/contact', (c) => c.html(layout(c, { title: 'Contact', body: contactView({ sent: c.req.query('sent') === '1' }) })));
+const contactPage = (c, props, status) => c.html(layout(c, {
+  title: 'Contact', body: contactView({ ...props, siteKey: turnstileKey(c.env) }), scripts: turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [],
+}), status);
+app.get('/contact', (c) => contactPage(c, { sent: c.req.query('sent') === '1' }));
 app.post('/contact', async (c) => {
   const f = await c.req.parseBody();
   const v = {
@@ -181,8 +193,9 @@ app.post('/contact', async (c) => {
   };
   if (f.website) return c.redirect('/contact?sent=1', 303); // robot (champ piège rempli)
   if (!v.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || !v.message || !f.consent) {
-    return c.html(layout(c, { title: 'Contact', body: contactView({ error: 'Please fill in all required fields and accept the terms.', values: v }) }), 400);
+    return contactPage(c, { error: 'Please fill in all required fields and accept the terms.', values: v }, 400);
   }
+  if (!(await verifyTurnstile(c, f['cf-turnstile-response']))) return contactPage(c, { error: ROBOT_MESSAGE, values: v }, 400);
   await c.env.DB.prepare('INSERT INTO messages (name, email, subject, body) VALUES (?, ?, ?, ?)')
     .bind(v.name, v.email, v.subject, v.message).run();
   return c.redirect('/contact?sent=1', 303);
@@ -191,7 +204,8 @@ app.post('/contact', async (c) => {
 // ---------- Retours ----------
 app.get('/returns', (c) => c.html(layout(c, {
   title: 'Returns', description: 'Request a return or an exchange for your LOCO Clothings order.',
-  body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS }), scripts: ['/js/returns.js?v=2'],
+  body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS, siteKey: turnstileKey(c.env) }),
+  scripts: ['/js/returns.js?v=3', ...(turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [])],
 })));
 const returnsApi = (fn) => async (c) => {
   try { return c.json(await fn(c)); } catch (e) {
@@ -201,7 +215,13 @@ const returnsApi = (fn) => async (c) => {
   }
 };
 const jsonBody = async (c) => { try { return await c.req.json(); } catch { throw new ReturnError('Invalid request.'); } };
-app.post('/api/returns/lookup', returnsApi(async (c) => lookupOrder(c.env, await jsonBody(c))));
+// Retrouver la commande : seule porte d'entrée (l'envoi des fichiers et de la demande exige le jeton qu'elle donne)
+app.post('/api/returns/lookup', returnsApi(async (c) => {
+  const body = await jsonBody(c);
+  if (body.website) throw new ReturnError('We could not find an order with this number and email address. Please check both and try again.');
+  if (!(await verifyTurnstile(c, body.captcha))) throw new ReturnError(ROBOT_MESSAGE);
+  return lookupOrder(c.env, body);
+}));
 app.post('/api/returns/upload', returnsApi((c) => uploadReturnFile(c.env, c.req.query('token'),
   c.req.header('content-type'), c.req.header('content-length'), c.req.raw.body)));
 app.post('/api/returns', returnsApi(async (c) => createReturn(c.env, await jsonBody(c))));

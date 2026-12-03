@@ -471,3 +471,4 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cookie-btns { display: flex; gap: 10px; }
 .cookie-btns .btn { min-height: 42px; font-size: 14px; padding: 8px 14px; }
 @media (min-width: 768px) { .cookie-bar { flex-direction: row; align-items: center; bottom: 20px; } .cookie-btns { flex-shrink: 0; } .cookie-btns .btn { width: auto; } }
+.captcha { margin: 4px 0 14px; min-height: 0; }

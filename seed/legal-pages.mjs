@@ -51,6 +51,7 @@ export const PRIVACY = `
 <li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
 <li><strong>When you contact us:</strong> your name, email address and message.</li>
 <li><strong>When you browse:</strong> our hosting provider processes technical data (IP address, browser type) to deliver the website and protect it from abuse. We do not use advertising or tracking tools.</li>
+<li><strong>When you send a form</strong> (contact or return request): Cloudflare Turnstile runs a quick security check in your browser to make sure the form is sent by a person and not a robot. It uses technical data about your browser and connection, only for this purpose.</li>
 </ul>
 
 <h2>Why we use it</h2>
@@ -66,7 +67,7 @@ export const PRIVACY = `
 <p>Only the service providers we need to run the shop, and only for that purpose:</p>
 <ul>
 <li><strong>SumUp</strong>: payment processing.</li>
-<li><strong>Cloudflare</strong>: website hosting, database and secure storage of files (including return videos and photos).</li>
+<li><strong>Cloudflare</strong>: website hosting, database, secure storage of files (including return videos and photos) and anti-robot protection of our forms (Turnstile).</li>
 <li><strong>Postal and delivery services</strong> (such as La Poste): delivery of your parcel (name, address and, if needed, phone number).</li>
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
 </ul>
@@ -104,7 +105,7 @@ export const COOKIES = `
 <li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout and your discount code if you go back a step. Deleted when you close the tab.</li>
 <li><strong>Your cookie choice</strong> (loco_consent, stored in your browser): remembers your answer to the cookie banner so we do not ask again.</li>
 <li><strong>Secure payment</strong>: SumUp's payment form may use its own strictly necessary cookies to process your payment safely and prevent fraud.</li>
-<li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks.</li>
+<li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks. On the contact and return forms, Cloudflare Turnstile checks that you are not a robot; it does not track you across websites and is not used for advertising.</li>
 </ul>
 
 <h2>Your choice</h2>

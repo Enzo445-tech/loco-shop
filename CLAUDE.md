@@ -80,6 +80,11 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 10. **Numéros de commande `#100, #101, #102…`** (`orderNumber()` dans `src/orders.js` : `#` + 99 + id ; la commande d'id 1 = #100). Les 8 commandes de test ont été renumérotées #100…#107. Formulaire de retour : le client peut taper « 101 », « #101 » ou « n°101 » (anciens LOCO-1001 encore acceptés). La référence envoyée à SumUp reste `LOCO-<id>-…` (sans #). Les numéros de retour restent `RET-…`.
 
+11. **Google et anti-robots** :
+   - Jamais référencés (en-tête `x-robots-tag: noindex, nofollow`, middleware de `src/index.js`) : `/admin…`, `/admin-assets/…`, aperçu `?_preview=1`, `/cart`, `/checkout`, `/order/…`, `/api/…`, et **tout le site de test `*.workers.dev`** (seul le vrai domaine sera référencé après la bascule DNS). robots.txt bloque aussi `/admin`.
+   - **Cloudflare Turnstile** (gratuit) sur Contact et Retours (étape « Find my order », seule porte d'entrée : envoi des fichiers et de la demande exigent son jeton). Code : `src/turnstile.js`. Clé publique `TURNSTILE_SITE_KEY` dans `wrangler.toml` [vars], secret `TURNSTILE_SECRET` (Secret Cloudflare, widget « LOCO formulaires » pour workers.dev + lococlothings.com + www). Sans les deux, pas de vérification. Mode « interaction-only » : invisible sauf doute. Champ piège `website` gardé. En local : clés de test dans `.dev.vars`, et challenges.cloudflare.com est injoignable depuis l'environnement cloud (la vérification laisse passer en cas d'erreur réseau).
+   - Confidentialité et cookies mentionnent Turnstile.
+
 ## Feuille de route (la suite, dans l'ordre)
 **A. « Mini Shopify » — déjà validé par elle, à faire :**
 1. ~~Clients~~ — fait (voir point 8 ci-dessus).
@@ -103,7 +108,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 2. Vider `sumup_merchant_code` de test
 3. `payment_test_mode` à 0
 4. Supprimer les commandes de test (#100…) et remettre la numérotation à zéro : `DELETE FROM sqlite_sequence WHERE name = 'orders'` après suppression, pour que la première vraie commande soit **#100**
-5. Bascule DNS de lococlothings.com vers le worker
+5. Bascule DNS de lococlothings.com vers le worker, puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
 6. Fusionner `etape-1-site-public` dans `main`
 
 **En attente :** réponse du support SumUp pour Apple Pay / Google Pay.

@@ -350,7 +350,7 @@ export const orderView = ({ order, countryName }) => {
 };
 
 // ---------- Contact ----------
-export const contactView = ({ sent, error, values = {} }) => html`
+export const contactView = ({ sent, error, values = {}, siteKey }) => html`
   <div class="container page contact">
     <h1 class="h1">Contact Us</h1>
     ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you shortly.</p>` : ''}
@@ -363,6 +363,7 @@ export const contactView = ({ sent, error, values = {} }) => html`
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <label class="consent"><input type="checkbox" name="consent" required>
         <span>By sending a message, I accept the <a href="/page/terms-and-conditions">Terms and Conditions</a>, and the <a href="/page/privacy-policy">Privacy Policy</a>, and I authorize LOCO Clothings to process my data in order to respond to my message.</span></label>
+      ${siteKey ? html`<div class="cf-turnstile captcha" data-sitekey="${siteKey}" data-appearance="interaction-only" data-theme="auto" data-language="en"></div>` : ''}
       <button class="btn btn-light" type="submit">Send</button>
     </form>
   </div>`;
@@ -390,7 +391,7 @@ export const closedView = (p, settings) => html`
   </div>`;
 
 // Demande de retour : 1) retrouver la commande  2) articles, choix, motif, photos / vidéo  3) confirmation
-export const returnsView = ({ reasons, maxPhotos }) => html`
+export const returnsView = ({ reasons, maxPhotos, siteKey }) => html`
   <div class="container page returns" data-returns data-max-photos="${maxPhotos}">
     <h1 class="h1">Returns</h1>
     <p class="ret-intro">Request a refund or an exchange in a few steps. Have your order number ready: you will find it in your order confirmation.</p>
@@ -403,6 +404,8 @@ export const returnsView = ({ reasons, maxPhotos }) => html`
     <form class="form ret-find" data-ret-find novalidate>
       <label class="field"><span class="label">Order number</span><input name="number" required maxlength="30" placeholder="#100" inputmode="text" autocomplete="off"></label>
       <label class="field"><span class="label">Email used for the order</span><input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      ${siteKey ? html`<div class="cf-turnstile captcha" data-sitekey="${siteKey}" data-appearance="interaction-only" data-theme="auto" data-language="en"></div>` : ''}
       <p class="notice err" role="alert" data-ret-error hidden></p>
       <button class="btn btn-light" type="submit">Find my order</button>
     </form>
