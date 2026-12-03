@@ -161,6 +161,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
 - Versions des fichiers : site.css v=22, site.js v=18, admin.css v=27, admin.js v=17, editor.js v=10, returns.js v=4.
 - **Prochaine étape prévue : relier Brevo avec elle (point 20, « Reste à faire »)**, puis Postmark (partie B).
+- **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Rien n'est codé ; elle doit d'abord créer son compte Boxtal.
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :
   - vérifier la carte Sécurité (Réglages → Paramètres) : si « mot de passe trop court », remplacer le secret `ADMIN_PASSWORD` dans Cloudflare par une phrase de 12 caractères ou plus ;
   - activer la validation en deux étapes sur Cloudflare et GitHub ;
@@ -182,6 +183,18 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 3. ~~Statistiques~~ — fait (voir point 15).
 4. ~~Commande manuelle~~ — fait (voir point 18).
 5. Retours éventuels sur l'éditeur visuel après ses essais.
+
+**Expédition : nouvelle stratégie décidée le 3 décembre 2026 (à relire avant de toucher à la livraison) :**
+- **Elle abandonne La Poste / Lettre suivie** : trop de galère (timbre acheté en ligne à la main, adresse, suivi recopié). Avant : Lettre suivie jusqu'à 100 g ≈ 3,47 €, le client payait 1,99 € et elle absorbait le reste.
+- **Elle part sur Boxtal + Mondial Relay** (point relais à 500 m de chez elle). Boxtal = compte gratuit, sans abonnement ni contrat transporteur (Boxtal a ses propres contrats), paiement à l'étiquette, API. Tarif qu'elle a relevé : **Mondial Relay 1–250 g ≈ 3,04 € HT** (une chaîne + emballage ≈ 30 g). Si elle est en franchise de TVA (`vat_mode`), elle paie le TTC (≈ 3,65 €) : le lui rappeler pour ses calculs de marge. Elle veut garder un prix client bas (ex. 1,99 €) en absorbant une partie dans les marges.
+- **Colissimo : plus tard** (« une autre organisation »). Via Boxtal, pas besoin de contrat Colissimo. À vérifier : si une étiquette Colissimo achetée via Boxtal permet le dépôt / l'enlèvement depuis sa boîte aux lettres (son argument pour Colissimo).
+- **Rien n'est encore fait côté code.** Étapes prévues, quand elle dira d'y aller :
+  1. Elle crée son compte Boxtal et met sa clé API en Secret Cloudflare (jamais dans la conversation ; nom à choisir, ex. `BOXTAL_API_KEY` / `BOXTAL_API_SECRET` selon ce que Boxtal fournit). Vérifier la doc API Boxtal à jour à ce moment-là.
+  2. Brancher Boxtal dans `src/shipping.js` (`service: 'boxtal'` dans `shipping_profile`, prix ajoutés dans `methodsFor()`, le tableau reste en secours) — ou plus simple : garder les prix du tableau (ce qu'elle facture) et n'utiliser l'API que pour les points relais et les étiquettes.
+  3. **Choix du point relais au paiement** (Mondial Relay) : liste des points près du code postal via l'API Boxtal (+ carte gratuite facultative, OpenStreetMap/Leaflet), soignée sur téléphone ; point choisi enregistré dans la commande (nouvelle migration), affiché dans l'admin, la page de commande et les e-mails.
+  4. Admin : bouton « Créer l'étiquette » (Boxtal) sur la commande → PDF à imprimer, numéro de suivi rempli automatiquement, e-mail « expédiée ». Remplacer le transporteur « La Poste — Lettre suivie » (`src/admin/views.js`, liens de suivi `src/admin/index.js` ~l. 268) par Mondial Relay (lien de suivi Mondial Relay) ; garder « Autre ».
+  5. Retirer les mentions Lettre suivie restantes (exemple d'e-mail `src/email.js`, placeholder de la commande manuelle `src/admin/manual.js`, indice « tarif La Poste » de la zone France dans `src/shipping.js`), et mettre la FAQ / pages légales à jour si elles parlent de La Poste.
+  6. Dans Réglages → Livraison, elle mettra une ligne « Mondial Relay » (prix qu'elle facture au client, tranches de poids si besoin).
 
 **Poids et expédition (à traiter avec l'étape 4) :**
 - Le poids saisi sur un produit = **le produit seul**, sans emballage d'expédition ni cadeau.
