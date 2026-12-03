@@ -21,6 +21,16 @@ export const ORDER_NUMBER_START = 100;
 export const orderNumber = (id) => `#${ORDER_NUMBER_START - 1 + Number(id)}`;
 
 // Vérifie le panier et les coordonnées, enregistre la commande et crée le paiement SumUp
+// Point relais envoyé par le navigateur : seulement des champs courts et propres
+function cleanPickup(p, country) {
+  if (!p || typeof p !== 'object') return null;
+  const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+  const code = t(p.code, 40);
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(code) || !t(p.name, 80)) return null;
+  if (p.country && t(p.country, 2).toUpperCase() !== country) return null;
+  return { code, name: t(p.name, 80), address: t(p.address, 120), postalCode: t(p.postalCode, 12), city: t(p.city, 60), country };
+}
+
 export async function startCheckout(env, settings, origin, body) {
   if (!isConfigured(env)) throw new CheckoutError('Online payment is not available right now. Please try again later.');
   const c = body?.customer || {};
@@ -54,6 +64,9 @@ export async function startCheckout(env, settings, origin, body) {
   if (price.codeError && body?.promo) throw new CheckoutError(price.codeError);
   if (!price.method) throw new CheckoutError('We cannot ship this order to your country. Please contact us and we will find a solution.');
   if (body?.method && body.method !== price.method) throw new CheckoutError('The delivery option you chose is no longer available. Please choose another one.');
+  const chosen = price.methods.find((m) => m.id === price.method) || {};
+  const pickup = chosen.pickup ? cleanPickup(body?.pickup, customer.country) : null;
+  if (chosen.pickup && !pickup) throw new CheckoutError('Please choose a pickup point for your delivery.');
   const { subtotal, shipping, total, discount } = price;
   const allLines = [...orderLines, ...price.gifts];
   const weight = allLines.reduce((s, l) => s + (l.weight_g || 0) * l.quantity, 0);
@@ -62,11 +75,13 @@ export async function startCheckout(env, settings, origin, body) {
 
   const ins = await env.DB.prepare(
     `INSERT INTO orders (token, email, first_name, last_name, phone, address1, address2, postal_code, city, country,
-       subtotal_cents, shipping_cents, discount_cents, promo_code, total_cents, weight_g, test_mode, shipping_method, offers)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       subtotal_cents, shipping_cents, discount_cents, promo_code, total_cents, weight_g, test_mode, shipping_method, offers,
+       pickup_point, shipping_carrier)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(token, customer.email, customer.first_name, customer.last_name, customer.phone, customer.address1, customer.address2,
     customer.postal_code, customer.city, customer.country, subtotal, shipping, discount, price.code || '', total, weight, test,
-    price.methodName, JSON.stringify(price.offers.map((o) => ({ id: o.id, text: o.text })))).run();
+    price.methodName, JSON.stringify(price.offers.map((o) => ({ id: o.id, text: o.text }))),
+    pickup ? JSON.stringify(pickup) : '', chosen.carrier || '').run();
   const orderId = ins.meta.last_row_id;
   const number = orderNumber(orderId);
   await env.DB.batch([

@@ -2,6 +2,7 @@
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { isClosed } from '../special.js';
+import { COUNTRIES, pickupOf } from '../shipping.js';
 
 export const eur = (cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const dt = (s) => (s ? new Date(s.replace(' ', 'T') + (s.includes('Z') ? '' : 'Z')).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : '—');
@@ -277,6 +278,8 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
   const refundable = o.total_cents - (o.refunded_cents || 0);
   const manual = o.source === 'manual';
   const addr = o.address1 ? [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n') : '';
+  const pp = pickupOf(o);
+  const ppText = pp ? [pp.name, pp.address, `${pp.postalCode} ${pp.city}`, COUNTRIES[pp.country] || pp.country].filter(Boolean).join('\n') : '';
   return html`
   <header class="ph">
     <div><a class="back" href="/admin/orders">${icon('back')}Commandes</a>
@@ -320,7 +323,9 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
       <section class="card">
         <h2>Client</h2>
         <p><b>${o.first_name} ${o.last_name}</b>${o.email ? html`<br><a href="mailto:${o.email}">${o.email}</a>` : html`<br><span class="muted">Pas d'e-mail</span>`}${o.phone ? html`<br>${o.phone}` : ''}</p>
-        ${addr ? html`<h3>Adresse de livraison</h3>
+        ${pp ? html`<h3>Point relais choisi</h3>
+        <pre class="addr">${ppText}</pre><p class="muted small">Code du point : ${pp.code}</p>` : ''}
+        ${addr ? html`<h3>${pp ? 'Adresse du client' : 'Adresse de livraison'}</h3>
         <pre class="addr">${addr}</pre>` : html`<p class="muted">${o.shipping_method || "Pas d'adresse de livraison"}</p>`}
         <div class="row-actions">${addr ? html`<button type="button" class="btn small" data-copy="${addr}">Copier l'adresse</button>` : ''}
           ${o.status !== 'pending' && o.email ? html`<a class="btn small" href="/admin/customers/view?email=${encodeURIComponent(o.email.trim().toLowerCase())}">${icon('customers')}Fiche client</a>` : ''}</div>

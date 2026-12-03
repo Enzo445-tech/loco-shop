@@ -16,6 +16,8 @@ import adminIcon180 from '../public/img/admin-icon-180.png';
 import adminIcon192 from '../public/img/admin-icon-192.png';
 import adminIcon512 from '../public/img/admin-icon-512.png';
 import adminManifest from '../public/admin.webmanifest';
+import leafletJs from '../public/vendor/leaflet.js';
+import leafletCss from '../public/vendor/leaflet.css';
 
 const year = 'public, max-age=31536000, immutable';
 const files = {
@@ -32,6 +34,8 @@ const files = {
   '/admin-assets/icon-192.png': [adminIcon192, 'image/png', 'public, max-age=86400'],
   '/admin-assets/icon-512.png': [adminIcon512, 'image/png', 'public, max-age=86400'],
   '/admin-assets/manifest.webmanifest': [adminManifest, 'application/manifest+json; charset=utf-8', 'public, max-age=3600'],
+  '/vendor/leaflet.js': [leafletJs, 'text/javascript; charset=utf-8', 'public, max-age=604800'],
+  '/vendor/leaflet.css': [leafletCss, 'text/css; charset=utf-8', 'public, max-age=604800'],
   '/fonts/roboto-mono-400.woff2': [robotoMono, 'font/woff2', year],
   '/fonts/roboto-mono-700.woff2': [robotoMono700, 'font/woff2', year],
   '/fonts/open-sans-400.woff2': [openSans400, 'font/woff2', year],

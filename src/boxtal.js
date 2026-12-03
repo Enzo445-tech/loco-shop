@@ -77,17 +77,17 @@ function cleanPoint(item) {
   };
 }
 
-// Points relais Mondial Relay autour d'une adresse (10 au plus, du plus proche au plus loin)
-export async function relayPoints(env, { country = 'FR', postalCode = '', city = '', street = '' }) {
+// Points relais d'un réseau (MONR = Mondial Relay, SOGP = Relais Colis…) autour d'une adresse (10 au plus, du plus proche au plus loin)
+export async function relayPoints(env, { country = 'FR', postalCode = '', city = '', street = '', op = 'MONR' }) {
   const q = { countryIsoCode: country, postalCode, city, street };
   let j;
   try {
-    j = await get(env, '/shipping/v3.2/parcel-point-by-network', { ...q, searchNetworks: ['MONR_NETWORK'] });
+    j = await get(env, '/shipping/v3.2/parcel-point-by-network', { ...q, searchNetworks: [`${op}_NETWORK`] });
   } catch (e) {
     if (['refused', 'not_configured', 'unreachable'].includes(e.message)) throw e;
     // Repli : ancienne recherche, filtrée sur Mondial Relay
     j = await get(env, '/shipping/v3.1/parcel-point', q);
-    j.content = (j.content || []).filter((x) => /^MONR/.test((x.parcelPoint || x.parcelpoint || {}).network || ''));
+    j.content = (j.content || []).filter((x) => String((x.parcelPoint || x.parcelpoint || {}).network || '').startsWith(op));
   }
   return (j.content || []).map(cleanPoint).filter(Boolean)
     .sort((a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9)).slice(0, 10);

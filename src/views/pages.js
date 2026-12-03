@@ -5,6 +5,7 @@ import { SORTS } from '../db.js';
 import { SECTION_TYPES } from '../theme.js';
 import { parisToDate, reopenAt } from '../special.js';
 import { returnConditionsHtml, VIDEO_RULES } from '../legal.js';
+import { pickupOf } from '../shipping.js';
 
 // Compte à rebours (fiche produit, section de page, boutique fermée) ; même présentation partout
 // done : texte affiché à la fin (sinon la page se recharge)
@@ -359,7 +360,10 @@ export const orderView = ({ order, countryName, vatFree }) => {
         <div class="row"><span>Shipping${order.shipping_method ? ` (${order.shipping_method})` : ''}</span><span>${order.shipping_cents ? money(order.shipping_cents) : 'Free'}</span></div>
         <div class="row total"><span>Total</span><strong>${money(order.total_cents)}</strong></div>
         <p class="vat-note">${vatFree ? 'VAT not applicable, article 293 B of the French General Tax Code.' : 'Prices include VAT.'}</p>
-        <h2 class="co-legend">Shipping to</h2>
+        ${pickupOf(order) ? html`<h2 class="co-legend">Pickup point</h2>
+        <p class="addr">${pickupOf(order).name}<br>${pickupOf(order).address}<br>${pickupOf(order).postalCode} ${pickupOf(order).city}</p>
+        <p class="muted small">You will be notified when your parcel is ready to collect. Bring an ID.</p>` : ''}
+        <h2 class="co-legend">${pickupOf(order) ? 'Your details' : 'Shipping to'}</h2>
         <p class="addr">${order.first_name} ${order.last_name}<br>${order.address1}${order.address2 ? html`<br>${order.address2}` : ''}<br>${order.postal_code} ${order.city}<br>${countryName}</p>
         ${order.tracking_url ? html`<p><a class="btn btn-outline" href="${order.tracking_url}" target="_blank" rel="noopener">Track my package</a></p>` : ''}
       </div>

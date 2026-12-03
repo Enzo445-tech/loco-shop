@@ -3,7 +3,7 @@
 // dans l'historique, ce qui permet de vérifier que tout se déclenche au bon moment.
 import { getSettings } from './db.js';
 import { orderNumber } from './orders.js';
-import { COUNTRIES } from './shipping.js';
+import { COUNTRIES, pickupOf } from './shipping.js';
 import { REJECT_REASONS } from './legal.js';
 
 const BREVO = 'https://api.brevo.com/v3/smtp/email';
@@ -317,7 +317,10 @@ export function orderVars(settings, order, fr = false) {
   const base = siteUrl(settings);
   const items = (order.items || []).map((i) => ({ name: i.name, label: [i.variant_label, i.is_gift ? (fr ? 'Cadeau' : 'Gift') : ''].filter(Boolean).join(' · '), qty: i.quantity, price: i.unit_price_cents, image_key: i.image_key }));
   const money = fr ? eurFr : eurEn;
-  const addr = order.address1 ? [`${order.first_name} ${order.last_name}`, order.address1, order.address2, `${order.postal_code} ${order.city}`, COUNTRIES[order.country] || order.country].filter(Boolean).join('\n') : '';
+  const pp = pickupOf(order);
+  const addr = pp
+    ? [`${order.first_name} ${order.last_name}`, `${fr ? 'Point relais : ' : 'Pickup point: '}${pp.name}`, pp.address, `${pp.postalCode} ${pp.city}`, COUNTRIES[pp.country] || pp.country].filter(Boolean).join('\n')
+    : order.address1 ? [`${order.first_name} ${order.last_name}`, order.address1, order.address2, `${order.postal_code} ${order.city}`, COUNTRIES[order.country] || order.country].filter(Boolean).join('\n') : '';
   const d = new Date(String(order.paid_at || order.created_at || '').replace(' ', 'T') + 'Z');
   return {
     shop_name: settings.site_title || 'LOCO Clothings', shop_url: base,

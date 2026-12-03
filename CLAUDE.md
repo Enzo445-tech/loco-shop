@@ -49,7 +49,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
   - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0016` — toutes appliquées en local et en ligne
+  - `migrations/0001…0017` — toutes appliquées en local et en ligne
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
@@ -188,10 +188,18 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Au paiement** : `methodsFor()` est maintenant **async** et reçoit `env` (via `quoteCart(..., { env })`, depuis `/api/quote` et `startCheckout`) ; pour une ligne auto, devis Boxtal (`quote()`, délai 6 s, poids arrondi aux 50 g au-dessus, ville de référence du pays, adresse d'expédition des Paramètres, gardé 6 h) → offre absente ou Boxtal injoignable = transporteur non proposé. `shippingFor()` supprimé (inutilisé). Rien de changé à l'affichage du site public.
    - Testé en local avec le faux Boxtal (Mondial Relay limité à FR/BE/LU/NL/ES/PT/DE) : Belgique 5,07 € − 0,50 € arrondi → 4,90 € ; Autriche : Mondial Relay absent ; Boxtal coupé → transporteur auto absent.
 
+28. **Choix du point relais au paiement** (3 décembre 2026, elle a dit « fais ce qu'il faut, propre ») :
+   - Migration **0017** (local + en ligne) : `orders.pickup_point` (JSON `{ code, name, address, postalCode, city, country }`) et `orders.shipping_carrier` (code d'offre Boxtal, pour les futures étiquettes).
+   - `GET /api/pickup-points?method&country&postal&city` (`src/index.js`, `RL_MEDIUM`, gardé 1 h en mémoire) : retrouve la ligne de tarif (`rateFor()` dans `src/shipping.js`), réseau = opérateur du code d'offre (`MONR` → `MONR_NETWORK`, `relayPoints(..., { op })` dans `src/boxtal.js`). **Vérifié en ligne avec ses vraies clés** (vrais points Mondial Relay à Paris 11e et Bruxelles).
+   - Paiement (`public/js/site.js`, `relayPicker()`) : si le mode choisi a `pickup`, bloc juste sous ce mode « Choose a pickup point » puis carte du point choisi + « Change ». Fenêtre `<dialog class="relay-dlg">` : code postal (pré-rempli depuis l'adresse) + ville, liste numérotée (distance, horaires du jour, semaine complète sur le point sélectionné), carte **Leaflet 1.9.4 hébergée chez nous** (`public/vendor/leaflet.js|css`, servis sur `/vendor/…`, chargés seulement à l'ouverture) avec tuiles OpenStreetMap passées en gris foncé (filtre CSS) et repères numérotés ; plein écran + onglets List / Map sur téléphone, liste à gauche + carte à droite sur ordinateur. « Use this pickup point ». Choix gardé dans `sessionStorage.loco_pickup` (par mode + pays). Sans point : message d'erreur au lieu d'envoyer.
+   - Serveur : `startCheckout` exige un point si le mode est en point relais (`cleanPickup()` dans `src/orders.js` : champs courts, code `[A-Za-z0-9_-]`, même pays).
+   - Affichage : fiche commande admin (« Point relais choisi » + code du point, puis « Adresse du client »), page de commande client (« Pickup point » + « Your details »), e-mails (`{{shipping_address}}` commence par « Pickup point: … » / « Point relais : … »). `pickupOf(order)` dans `src/shipping.js`. Pas encore dans l'export CSV.
+   - **À lui signaler / à faire** : les tuiles de carte viennent d'OpenStreetMap (l'adresse IP du visiteur leur est envoyée quand la carte s'affiche) → ajouter une phrase dans la politique de confidentialité si elle le souhaite. Étape suivante : étiquettes Boxtal (bouton « Créer l'étiquette »), qui utilisera `shipping_carrier` + `pickup_point.code`.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0016 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0017 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=22, site.js v=18, admin.css v=35, admin.js v=23, editor.js v=10, returns.js v=4.
+- Versions des fichiers : site.css v=23, site.js v=19, admin.css v=35, admin.js v=23, editor.js v=10, returns.js v=4.
 - **Prochaine étape prévue : relier Brevo avec elle (point 20, « Reste à faire »)**, puis Postmark (partie B).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :

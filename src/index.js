@@ -12,6 +12,8 @@ import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { quoteCart } from './promos.js';
+import { rateFor } from './shipping.js';
+import { relayPoints } from './boxtal.js';
 import { notifyMessage } from './email.js';
 import { ROBOT_MESSAGE, TURNSTILE_SCRIPT, turnstileKey, verifyTurnstile } from './turnstile.js';
 import {
@@ -26,7 +28,7 @@ const app = new Hono();
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
   [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/contact'), 'RL_STRICT'],
-  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')), 'RL_MEDIUM'],
+  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points', 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
 ];
 const TOO_MANY = 'Too many requests. Please wait a minute and try again.';
@@ -318,6 +320,31 @@ app.post('/api/quote', async (c) => {
     gifts: q.gifts.map(gift), offers: q.offers.map((o) => o.text), hints: q.hints,
     methods: q.methods, method: q.method, shipping: q.shipping, total: q.total, delivery: q.delivery,
   });
+});
+
+// Points relais près d'une adresse, pour le transporteur choisi au paiement
+const pointCache = new Map(); // gardés 1 h tant que le worker reste en mémoire
+app.get('/api/pickup-points', async (c) => {
+  const q = (k, n) => String(c.req.query(k) || '').trim().slice(0, n);
+  const country = q('country', 2).toUpperCase();
+  const postalCode = q('postal', 12).replace(/[^0-9A-Za-z -]/g, '');
+  const city = q('city', 60);
+  if (!postalCode) return c.json({ error: 'Please enter a postal code.' }, 400);
+  const settings = await getSettings(c.env.DB);
+  const rate = rateFor(settings, country, q('method', 40));
+  if (!rate?.pickup || !rate.carrier) return c.json({ error: 'This delivery option has no pickup points.' }, 400);
+  const op = rate.carrier.split('-')[0];
+  const key = [op, country, postalCode.toUpperCase(), city.toLowerCase()].join('|');
+  const hit = pointCache.get(key);
+  if (hit && hit.until > Date.now()) return c.json({ points: hit.points });
+  try {
+    const points = await relayPoints(c.env, { country, postalCode, city, op });
+    pointCache.set(key, { points, until: Date.now() + 3600e3 });
+    if (pointCache.size > 500) pointCache.delete(pointCache.keys().next().value);
+    return c.json({ points });
+  } catch {
+    return c.json({ error: 'We could not load pickup points right now. Please try again in a moment.' }, 502);
+  }
 });
 
 // ---------- API paiement ----------

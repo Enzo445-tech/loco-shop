@@ -325,6 +325,143 @@
   const co = $('[data-checkout]');
   if (co) initCheckout(co);
 
+  // ---------- Choix du point relais (liste + carte OpenStreetMap / Leaflet) ----------
+  let leaflet = null;
+  const loadLeaflet = () => leaflet || (leaflet = new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = '/vendor/leaflet.css?v=1';
+    document.head.append(css);
+    const js = document.createElement('script');
+    js.src = '/vendor/leaflet.js?v=1';
+    js.onload = () => resolve(window.L);
+    js.onerror = () => { leaflet = null; reject(new Error('map')); };
+    document.head.append(js);
+  }));
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dist = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+
+  function relayPicker(onPick) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'relay-dlg';
+    dlg.setAttribute('aria-labelledby', 'relay-title');
+    dlg.innerHTML = `<div class="relay-panel">
+      <header class="relay-head"><h2 id="relay-title">Choose a pickup point</h2><button type="button" class="relay-x" data-close aria-label="Close">${'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</button></header>
+      <form class="relay-search" data-search>
+        <label class="sr-only" for="relay-pc">Postal code</label><input id="relay-pc" name="postal" placeholder="Postal code" autocomplete="postal-code" maxlength="12" required>
+        <label class="sr-only" for="relay-city">City</label><input id="relay-city" name="city" placeholder="City (optional)" autocomplete="address-level2" maxlength="60">
+        <button type="submit" class="btn btn-light">Search</button>
+      </form>
+      <div class="relay-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-view="list">List</button><button type="button" role="tab" aria-selected="false" data-view="map">Map</button></div>
+      <div class="relay-body" data-body="list">
+        <div class="relay-listwrap"><p class="relay-msg" data-msg role="status"></p><ul class="relay-list" data-list></ul></div>
+        <div class="relay-map" data-map></div>
+      </div>
+      <footer class="relay-foot"><button type="button" class="btn btn-light" data-use disabled>Use this pickup point</button></footer>
+    </div>`;
+    document.body.append(dlg);
+    const list = $('[data-list]', dlg); const msg = $('[data-msg]', dlg); const body = $('.relay-body', dlg);
+    const use = $('[data-use]', dlg); const search = $('[data-search]', dlg);
+    let ctx = {}; let points = []; let sel = -1; let map = null; let layer = null; let markers = [];
+
+    const close = () => dlg.close();
+    $('[data-close]', dlg).addEventListener('click', close);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+    const setView = (v) => {
+      body.dataset.body = v;
+      dlg.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+      if (v === 'map') setTimeout(() => { map?.invalidateSize(); focusSel(); }, 30);
+    };
+    dlg.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+    const hoursHtml = (p) => {
+      const today = (new Date().getDay() + 6) % 7;
+      return `<table class="relay-hours">${p.hours.map((h, i) => `<tr${i === today ? ' class="today"' : ''}><th>${DAYS[i]}</th><td>${h.length ? esc(h.join(', ')) : 'Closed'}</td></tr>`).join('')}</table>`;
+    };
+    const todayText = (p) => {
+      const h = p.hours?.[(new Date().getDay() + 6) % 7] || [];
+      return h.length ? `Today ${h.join(', ')}` : 'Closed today';
+    };
+    const pin = (i, on) => window.L.divIcon({ className: '', html: `<span class="relay-pin${on ? ' on' : ''}">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+    const focusSel = () => { if (map && sel >= 0 && points[sel].lat) map.setView([points[sel].lat, points[sel].lng], Math.max(map.getZoom(), 15), { animate: true }); };
+    const select = (i, from) => {
+      sel = i;
+      list.querySelectorAll('.relay-item').forEach((el, k) => {
+        el.classList.toggle('on', k === i);
+        el.setAttribute('aria-pressed', String(k === i));
+        const h = el.querySelector('.relay-more');
+        if (h) h.hidden = k !== i;
+      });
+      markers.forEach((m, k) => m.setIcon(pin(k, k === i)));
+      use.disabled = i < 0;
+      if (from === 'map') list.children[i]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      else focusSel();
+    };
+    const drawMap = async () => {
+      const withPos = points.filter((p) => p.lat && p.lng);
+      if (!withPos.length) return;
+      let L;
+      try { L = await loadLeaflet(); } catch { return; }
+      if (!map) {
+        map = L.map($('[data-map]', dlg), { zoomControl: true, attributionControl: true, scrollWheelZoom: true });
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+        layer = L.layerGroup().addTo(map);
+      }
+      layer.clearLayers();
+      markers = points.map((p, i) => (p.lat && p.lng ? L.marker([p.lat, p.lng], { icon: pin(i, i === sel), title: p.name, keyboard: false }).on('click', () => select(i, 'map')).addTo(layer) : null)).filter(Boolean);
+      map.invalidateSize();
+      map.fitBounds(L.latLngBounds(withPos.map((p) => [p.lat, p.lng])), { padding: [30, 30], maxZoom: 15 });
+    };
+    const run = async (postal, city) => {
+      points = []; sel = -1; use.disabled = true; list.innerHTML = '';
+      layer?.clearLayers(); markers = [];
+      msg.textContent = 'Searching…';
+      try {
+        const q = new URLSearchParams({ method: ctx.method, country: ctx.country, postal, city });
+        const r = await fetch(`/api/pickup-points?${q}`);
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || 'We could not load pickup points.');
+        points = j.points || [];
+      } catch (e) { msg.textContent = e.message || 'We could not load pickup points.'; return; }
+      if (!points.length) { msg.textContent = 'No pickup point found near this address. Try another postal code.'; return; }
+      msg.textContent = `${points.length} pickup point${points.length > 1 ? 's' : ''} near ${postal}${city ? ` ${city}` : ''}`;
+      list.innerHTML = points.map((p, i) => `<li><button type="button" class="relay-item" aria-pressed="false" data-i="${i}">
+        <span class="relay-n">${i + 1}</span>
+        <span class="relay-txt"><b>${esc(p.name)}</b><small>${esc(p.address)}, ${esc(p.postalCode)} ${esc(p.city)}</small>
+        <small class="relay-meta">${[dist(p.distance), esc(todayText(p))].filter(Boolean).join(' · ')}</small>
+        <span class="relay-more" hidden>${hoursHtml(p)}</span></span></button></li>`).join('');
+      const cur = ctx.current ? points.findIndex((p) => p.code === ctx.current.code) : -1;
+      await drawMap();
+      select(cur >= 0 ? cur : 0, 'list');
+      list.scrollTop = 0;
+    };
+    list.addEventListener('click', (e) => { const b = e.target.closest('.relay-item'); if (b) select(Number(b.dataset.i), 'list'); });
+    search.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const postal = search.elements.postal.value.trim();
+      if (!postal) { search.elements.postal.focus(); return; }
+      run(postal, search.elements.city.value.trim());
+    });
+    use.addEventListener('click', () => {
+      const p = points[sel];
+      if (!p) return;
+      onPick({ code: p.code, name: p.name, address: p.address, postalCode: p.postalCode, city: p.city, country: p.country || ctx.country });
+      close();
+    });
+    return {
+      open(c) {
+        ctx = c;
+        search.elements.postal.value = c.current?.postalCode || c.postal || '';
+        search.elements.city.value = c.current ? c.current.city : c.city || '';
+        setView('list');
+        dlg.showModal();
+        document.documentElement.classList.add('relay-open');
+        dlg.addEventListener('close', () => document.documentElement.classList.remove('relay-open'), { once: true });
+        if (search.elements.postal.value) run(search.elements.postal.value, search.elements.city.value);
+        else { list.innerHTML = ''; msg.textContent = 'Enter your postal code to see pickup points near you.'; search.elements.postal.focus(); }
+      },
+    };
+  }
+
   async function fetchLines(items) {
     if (!items.length) return [];
     try {
@@ -351,6 +488,28 @@
     }).join('');
     const baseLines = $('[data-sum-lines]', root).innerHTML;
     let method = '';
+    let methods = [];
+    // Point relais choisi : { method, country, point }
+    let pickup = null;
+    try { pickup = JSON.parse(sessionStorage.getItem('loco_pickup') || 'null'); } catch { /* ignoré */ }
+    const countryNow = () => $('[data-co-form]', root)?.elements.country?.value || '';
+    const needsPoint = () => Boolean(methods.find((m) => m.id === method)?.pickup);
+    const pointNow = () => (pickup && pickup.method === method && pickup.country === countryNow() ? pickup.point : null);
+    const savePickup = () => { try { sessionStorage.setItem('loco_pickup', JSON.stringify(pickup)); } catch { /* ignoré */ } };
+    const renderRelay = () => {
+      const box = $('[data-co-methods]', root);
+      $('[data-relay]', box)?.remove();
+      if (!needsPoint()) return;
+      const p = pointNow();
+      const div = document.createElement('div');
+      div.className = 'relay';
+      div.dataset.relay = '';
+      div.innerHTML = p
+        ? `<div class="relay-chosen"><div><p class="relay-k">Pickup point</p><p class="relay-name">${esc(p.name)}</p><p class="relay-addr">${esc(p.address)}, ${esc(p.postalCode)} ${esc(p.city)}</p></div><button type="button" class="link" data-relay-open>Change</button></div>`
+        : '<button type="button" class="btn btn-outline relay-btn" data-relay-open>Choose a pickup point</button>';
+      const lab = box.querySelector('input[name=method]:checked')?.closest('.co-method');
+      if (lab) lab.after(div); else box.append(div);
+    };
     const showTotals = (t) => {
       $('[data-sum-lines]', root).innerHTML = baseLines + (t.gifts || []).map((g) => {
         const img = g.image_key ? `<img src="/media/${g.image_key.split('/').map(encodeURIComponent).join('/')}" alt="" width="64" height="64">` : '<span></span>';
@@ -367,9 +526,11 @@
       // Transporteurs proposés pour ce pays et ce poids
       const box = $('[data-co-methods]', root);
       method = t.method || '';
+      methods = t.methods || [];
       box.innerHTML = (t.methods || []).length ? t.methods.map((m) => `<label class="co-method"><input type="radio" name="method" value="${esc(m.id)}" ${m.id === t.method ? 'checked' : ''}>
         <span><b>${esc(m.name)}</b><em>${m.price_cents ? money(m.price_cents) : 'Free'}</em>${m.description ? `<small>${esc(m.description)}</small>` : ''}${m.days ? `<small>${esc(m.days)}</small>` : ''}</span></label>`).join('')
         : '<p class="notice err">We cannot ship this order to the selected country. Please contact us and we will find a solution.</p>';
+      renderRelay();
       $('[data-sum-shipping]', root).textContent = t.method ? (t.shipping ? money(t.shipping) : 'Free') : '—';
       const note = $('[data-sum-delivery]', root);
       if (note) {
@@ -416,12 +577,24 @@
     applyPromo(promo, true);
     form.elements.country?.addEventListener('change', () => applyPromo(promo, true));
     $('[data-co-methods]', root).addEventListener('change', (e) => { if (e.target.name === 'method') { method = e.target.value; applyPromo(promo, true); } });
+    const picker = relayPicker((point) => { pickup = { method, country: countryNow(), point }; savePickup(); renderRelay(); err.hidden = true; });
+    root.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-relay-open]')) return;
+      const f = form.elements;
+      picker.open({ method, country: countryNow(), postal: f.postal_code.value.trim(), city: f.city.value.trim(), current: pointNow() });
+    });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       err.hidden = true;
       if (!form.reportValidity()) return;
       const f = form.elements;
+      if (needsPoint() && !pointNow()) {
+        err.textContent = 'Please choose a pickup point for your delivery.';
+        err.hidden = false;
+        $('[data-relay]', root)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       const customer = {};
       for (const k of ['email', 'first_name', 'last_name', 'phone', 'address1', 'address2', 'postal_code', 'city', 'country']) customer[k] = f[k].value;
       try { sessionStorage.setItem(SAVE, JSON.stringify(customer)); } catch { /* ignoré */ }
@@ -431,7 +604,7 @@
         const r = await fetch('/api/checkout', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo, method }),
+          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo, method, pickup: needsPoint() ? pointNow() : null }),
         });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || 'Something went wrong.');
@@ -439,7 +612,10 @@
         form.hidden = true;
         pay.hidden = false;
         promoForm.setAttribute('aria-disabled', 'true');
-        $('[data-co-ship-to]', root).textContent = `${customer.first_name} ${customer.last_name}, ${customer.address1}, ${customer.postal_code} ${customer.city} · ${customer.email}`;
+        const pt = needsPoint() ? pointNow() : null;
+        $('[data-co-ship-to]', root).textContent = pt
+          ? `${customer.first_name} ${customer.last_name} · Pickup point: ${pt.name}, ${pt.postalCode} ${pt.city} · ${customer.email}`
+          : `${customer.first_name} ${customer.last_name}, ${customer.address1}, ${customer.postal_code} ${customer.city} · ${customer.email}`;
         mountCard(data);
         pay.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (ex) {

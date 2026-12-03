@@ -554,3 +554,70 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .drawer-view { display: block; text-align: center; margin-top: 12px; font: 13px var(--sans); text-decoration: underline; text-underline-offset: 3px; color: var(--muted); }
 .drawer-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer-shade { transition: none; } }
+
+/* ---------- Choix du point relais (paiement) ---------- */
+.relay { margin-top: -10px; }
+.relay-chosen { border-top: 0 !important; }
+.relay-btn { width: 100%; }
+.relay-chosen { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 14px 16px; border: 1px solid var(--field); }
+.relay-chosen p { margin: 0; }
+.relay-k { font: 12px/1.4 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.relay-name { text-transform: uppercase; }
+.relay-addr { font: 14px/1.45 var(--sans); color: var(--muted); }
+.relay-chosen .link { flex: none; font-size: 14px; }
+html.relay-open { overflow: hidden; }
+.relay-dlg { padding: 0; border: 0; background: transparent; color: var(--fg); max-width: none; max-height: none; width: 100%; height: 100%; margin: 0; }
+.relay-dlg::backdrop { background: rgba(0, 0, 0, .7); }
+.relay-panel { display: flex; flex-direction: column; height: 100%; background: var(--bg); }
+.relay-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.relay-head h2 { margin: 0; font-size: 16px; font-weight: 400; text-transform: uppercase; }
+.relay-x { background: none; border: 0; color: var(--fg); padding: 6px; margin: -6px; cursor: pointer; display: grid; }
+.relay-search { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.relay-search input { min-width: 0; font: 16px var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--field); padding: 10px 12px; border-radius: 0; }
+.relay-search input:focus { outline: none; border-color: var(--fg); }
+.relay-search .btn { padding-inline: 18px; }
+.relay-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+.relay-tabs button { background: none; border: 0; color: var(--muted); font: 14px var(--mono); text-transform: uppercase; padding: 12px; cursor: pointer; border-bottom: 2px solid transparent; }
+.relay-tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
+.relay-body { flex: 1; min-height: 0; position: relative; }
+.relay-listwrap { height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; }
+.relay-body[data-body="map"] .relay-listwrap { display: none; }
+.relay-body[data-body="list"] .relay-map { visibility: hidden; position: absolute; inset: 0; }
+.relay-map { height: 100%; width: 100%; background: #111; }
+.relay-msg { margin: 0; padding: 12px 16px 4px; font: 13px/1.45 var(--sans); color: var(--muted); }
+.relay-msg:empty { display: none; }
+.relay-list { list-style: none; margin: 0; padding: 4px 0 8px; }
+.relay-item { display: grid; grid-template-columns: 28px 1fr; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid transparent; color: var(--fg); padding: 12px 16px; cursor: pointer; font: inherit; }
+.relay-item:hover { background: var(--hover); }
+.relay-item.on { background: var(--hover); border-left-color: var(--fg); }
+.relay-item:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.relay-n { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--field); display: grid; place-items: center; font-size: 12px; margin-top: 1px; }
+.relay-item.on .relay-n { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.relay-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.relay-txt b { font-weight: 400; text-transform: uppercase; font-size: 14px; }
+.relay-txt small { font: 13px/1.45 var(--sans); color: var(--muted); }
+.relay-meta { color: var(--fg) !important; opacity: .8; }
+.relay-hours { margin-top: 8px; border-collapse: collapse; font: 13px/1.6 var(--sans); color: var(--muted); }
+.relay-hours th { font-weight: 400; text-align: left; padding-right: 14px; }
+.relay-hours tr.today { color: var(--fg); }
+.relay-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.relay-foot .btn { width: 100%; }
+.relay-foot .btn:disabled { opacity: .4; cursor: default; }
+.relay-pin { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #000; color: #fff; border: 2px solid #fff; font: 12px/1 "Roboto Mono", monospace; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); transition: transform .15s; }
+.relay-pin.on { background: #fff; color: #000; border-color: #000; transform: scale(1.25); z-index: 1000; }
+.relay-map .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.85) contrast(.9); }
+.relay-map .leaflet-control-attribution { background: rgba(0, 0, 0, .6); color: #aaa; font-size: 10px; }
+.relay-map .leaflet-control-attribution a { color: #ddd; }
+.relay-map .leaflet-bar a { background: #000; color: #fff; border-color: #333; }
+@media (min-width: 768px) {
+  .relay-dlg { width: min(1040px, calc(100% - 48px)); height: min(720px, calc(100% - 48px)); margin: auto; }
+  .relay-panel { border: 1px solid var(--line); }
+  .relay-tabs { display: none; }
+  .relay-body { display: grid; grid-template-columns: 380px 1fr; }
+  .relay-listwrap { border-right: 1px solid var(--line); }
+  .relay-body[data-body] .relay-listwrap { display: block; }
+  .relay-body[data-body] .relay-map { visibility: visible; position: static; }
+  .relay-foot { display: flex; justify-content: flex-end; }
+  .relay-foot .btn { width: auto; min-width: 260px; }
+}
+@media (max-width: 480px) { .relay-search { grid-template-columns: 1fr auto; } .relay-search input[name="city"] { display: none; } }

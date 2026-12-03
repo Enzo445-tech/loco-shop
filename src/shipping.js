@@ -155,6 +155,12 @@ const optionId = (name) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9
 // Choix proposés au client pour un pays et un poids d'articles (l'emballage est ajouté ici), du moins cher au plus cher
 // [] = rien ne convient (pays hors zones, ou colis trop lourd pour tous les tarifs)
 // Avec env : les transporteurs en prix automatique demandent leur prix à Boxtal (sans réponse : non proposés)
+// Ligne de tarif derrière un choix du client (id = nom en minuscules), pour un pays
+export function rateFor(settings, country, methodId) {
+  const zone = zoneFor(shippingProfile(settings), country);
+  return zone?.rates.find((r) => serves(r, country) && optionId(r.name) === methodId) || null;
+}
+
 export async function methodsFor(settings, country, weightG, subtotalCents, freeShipping = false, env = null) {
   const profile = shippingProfile(settings);
   const zone = zoneFor(profile, country) || (country ? null : profile.zones[0]);
@@ -198,3 +204,9 @@ export const deliveryInfo = (settings, country) => {
   const region = regionOf(country);
   return { zone: zone.id, days: zone.rates[0]?.days || '', customs: region === 'europe' || region === 'world' || region === 'dom' };
 };
+
+// Point relais d'une commande (objet { code, name, address, postalCode, city, country } ou null)
+export function pickupOf(order) {
+  if (!order?.pickup_point) return null;
+  try { const p = JSON.parse(order.pickup_point); return p?.code ? p : null; } catch { return null; }
+}
