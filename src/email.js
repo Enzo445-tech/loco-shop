@@ -211,9 +211,21 @@ export const TEMPLATES = {
       button_label: 'Voir la demande',
     },
   },
+  message_reply: {
+    group: 'client', label: 'Réponse à un message', icon: 'messages',
+    when: 'Quand tu réponds à un message depuis le menu Messages. Le bouton ouvre la conversation sur le site, où le client peut te répondre.',
+    vars: ['message_name', 'message_subject', 'reply_body', 'shop_name'],
+    button: 'conversation',
+    d: {
+      subject: 'Re: {{message_subject}}',
+      heading: 'A reply to your message',
+      body: P('Hi {{message_name}},', '{{reply_body}}', 'To answer, please use the button below: your reply will reach us directly.'),
+      button_label: 'Reply',
+    },
+  },
   admin_new_message: {
     group: 'admin', label: 'Nouveau message', icon: 'messages',
-    when: 'Quand quelqu\'un écrit par le formulaire de contact.',
+    when: 'Quand quelqu\'un écrit par le formulaire de contact, ou répond à une de tes réponses.',
     vars: ['message_name', 'message_email', 'message_subject', 'message_body'],
     button: 'admin_messages',
     d: {
@@ -345,7 +357,7 @@ export function orderVars(settings, order, fr = false) {
 
 export const buttonUrlFor = (tpl, vars, base) => ({
   order: vars._order_url, tracking: vars._tracking_url || vars._order_url, admin_order: vars._admin_order,
-  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: `${base}/admin/messages`, admin_stock: `${base}/admin/stock`,
+  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`,
 }[tpl.button] || '');
 
 // Exemple pour l'aperçu et l'e-mail de test : dernière vraie commande si possible
@@ -368,6 +380,7 @@ export async function sampleVars(db, settings, key) {
     return_address: es.return_address || 'LOCO Clothings\n(ton adresse de retour, à saisir dans Réglages)',
     reject_reason: REJECT_REASONS.video[1], reject_note: 'The clasp of the necklace shows marks of wear, visible at 0:12 in your video.',
     message_name: 'Emma Martin', message_email: 'emma@example.com', message_subject: 'Question about sizes', message_body: 'Hello, does the tee run small or true to size? Thank you!',
+    reply_body: 'Hi! The tee is true to size. If you are between two sizes, take the larger one for a relaxed fit.', _conversation_url: `${siteUrl(settings)}/contact`,
   });
   if (key === 'admin_low_stock') {
     v.items_html = itemsTable([{ name: 'SILVER BASIC NECKLACE', label: '', right: 'reste 2' }, { name: 'LOCO TEE', label: 'M / Black', right: 'reste 0' }], siteUrl(settings), true);
@@ -425,7 +438,7 @@ export async function notify(env, key, vars, { to, toName, orderId = null, setti
     }
     const mail = renderEmail({ settings: s, tpl, vars, buttonUrl: buttonUrlFor(tpl, vars, siteUrl(s)) });
     const r = await sendEmail(env, { to: recipient, toName: tpl.group === 'admin' ? '' : toName, subject: mail.subject, html: mail.html, text: mail.text, tag: key,
-      replyTo: key === 'admin_new_message' ? vars.message_email : '' }, s);
+      replyTo: '' }, s);
     await log(env.DB, { template: key, recipient, subject: mail.subject, status: r.status, error: r.error || '', orderId });
   } catch (e) { console.error('notify', key, e); }
 }
@@ -501,7 +514,17 @@ export async function notifyMessage(env, m) {
   const s = await getSettings(env.DB);
   await notify(env, 'admin_new_message', {
     shop_name: s.site_title || 'LOCO Clothings', message_name: m.name, message_email: m.email, message_subject: m.subject || '(sans sujet)', message_body: m.message,
+    _admin_message: m.id ? `${siteUrl(s)}/admin/messages/${m.id}` : '',
   }, { settings: s });
+}
+
+// Ta réponse à un message : e-mail au client avec un bouton vers la conversation sur le site
+export async function notifyReply(env, m, body) {
+  const s = await getSettings(env.DB);
+  await notify(env, 'message_reply', {
+    shop_name: s.site_title || 'LOCO Clothings', message_name: m.name, message_subject: m.subject || 'your message', reply_body: body,
+    _conversation_url: `${siteUrl(s)}/messages/${m.token}`,
+  }, { to: m.email, toName: m.name, settings: s });
 }
 
 // E-mail de test : exemple rempli, envoyé à l'adresse choisie (même si le modèle est désactivé)

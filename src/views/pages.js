@@ -391,6 +391,26 @@ export const contactView = ({ sent, error, values = {}, siteKey }) => html`
     </form>
   </div>`;
 
+// Conversation privée avec la boutique (lien reçu par e-mail)
+const when = (v) => { const d = new Date(String(v || '').replace(' ', 'T') + 'Z'); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }); };
+export const conversationView = ({ m, sent, error }) => html`
+  <div class="container page conversation">
+    <h1 class="h1">${m.subject || 'Your message'}</h1>
+    <p class="conv-intro">Your conversation with LOCO Clothings. Keep this link private: anyone who has it can read the conversation.</p>
+    ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you shortly.</p>` : ''}
+    ${error ? html`<p class="notice err" role="alert">${error}</p>` : ''}
+    <div class="conv-thread">
+      ${m.thread.map((x) => html`<div class="conv-msg ${x.author === 'shop' ? 'shop' : 'you'}">
+        <p class="conv-who">${x.author === 'shop' ? 'LOCO Clothings' : 'You'} · ${when(x.created_at)}</p>
+        <p class="conv-body">${x.body}</p></div>`)}
+    </div>
+    <form method="post" action="/messages/${m.token}" class="form conv-form">
+      <label class="field"><span class="label">Your reply</span><textarea name="message" required rows="5" maxlength="5000"></textarea></label>
+      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <button class="btn btn-light" type="submit">Send</button>
+    </form>
+  </div>`;
+
 export const notFoundView = (p) => html`
   <div class="container page text-page special-page" data-section="notfound">
     ${p.image_key ? html`<img class="special-img" src="${media(p.image_key)}" alt="">` : ''}

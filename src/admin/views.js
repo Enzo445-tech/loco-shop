@@ -107,7 +107,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=36">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=37">
 <script src="/admin-assets/admin.js?v=25" defer></script>
 </head>
 <body>
@@ -163,7 +163,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=36"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=37"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -441,19 +441,40 @@ function refundDialog(o, refundable) {
 }
 
 // ---------- Messages ----------
+const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
+
 export const messagesView = ({ messages }) => html`
   <header class="ph"><h1>Messages</h1></header>
-  <p class="hint">Messages envoyés par le formulaire de contact du site.</p>
-  ${messages.length ? messages.map((m) => html`
-    <article class="card msg ${m.read ? '' : 'unread'}">
-      <header><b>${m.name}</b> · <a href="mailto:${m.email}?subject=${encodeURIComponent('Re: ' + (m.subject || 'LOCO Clothings'))}">${m.email}</a><time>${dt(m.created_at)}</time></header>
-      ${m.subject ? html`<h3>${m.subject}</h3>` : ''}
-      <p class="body">${m.body}</p>
-      <div class="row-actions">
-        <a class="btn small primary" href="mailto:${m.email}?subject=${encodeURIComponent('Re: ' + (m.subject || 'LOCO Clothings'))}">Répondre par e-mail</a>
-        <form method="post" action="/admin/messages/${m.id}/${m.read ? 'unread' : 'read'}"><button class="btn small" type="submit">${m.read ? 'Marquer non lu' : 'Marquer lu'}</button></form>
-        <form method="post" action="/admin/messages/${m.id}/delete" data-confirm="Supprimer ce message ?"><button class="link danger" type="submit">Supprimer</button></form>
-      </div>
-    </article>`) : html`<p class="empty">Aucun message.</p>`}`;
+  <p class="hint">Messages envoyés par le formulaire de contact du site. Clique sur un message pour lire la conversation et répondre.</p>
+  ${messages.length ? html`<section class="card flush"><ul class="mlist">${messages.map((m) => {
+    const last = m.last_body || m.body;
+    return html`<li><a class="mrow ${m.read ? '' : 'unread'}" href="/admin/messages/${m.id}">
+      <span class="mrow-main"><span class="mrow-top"><b>${m.name}</b>${m.subject ? html`<span class="mrow-subj"> · ${m.subject}</span>` : ''}</span>
+        <small class="muted">${m.last_author === 'shop' ? 'Toi : ' : ''}${cut(last, 140)}</small></span>
+      <span class="mrow-side">${m.n ? html`<span class="badge b-grey">${m.n + 1} messages</span>` : ''}${m.read ? '' : html`<span class="badge b-blue">Nouveau</span>`}
+        <time class="muted">${dt(m.last_at || m.created_at)}</time></span>
+      ${icon('right')}</a></li>`;
+  })}</ul></section>` : html`<p class="empty">Aucun message.</p>`}`;
+
+// Une conversation : fil (client à gauche, toi à droite) + réponse
+export const conversationView = ({ m, orders, mailReady }) => html`
+  <header class="ph"><div><a class="back" href="/admin/messages">${icon('back')}Messages</a>
+    <h1>${m.subject || 'Message'}</h1><p class="muted">${m.name} · ${m.email}</p></div>
+    <div class="row-actions">
+      <form method="post" action="/admin/messages/${m.id}/unread"><button class="btn small" type="submit">Marquer non lu</button></form>
+      <form method="post" action="/admin/messages/${m.id}/delete" data-confirm="Supprimer cette conversation ?"><button class="btn small danger" type="submit">${icon('trash')}Supprimer</button></form>
+    </div></header>
+  ${orders.length ? html`<p class="conv-links">${icon('customers')}<a href="/admin/customers/view?email=${encodeURIComponent(m.email.trim().toLowerCase())}">Fiche client</a>
+    <span class="muted">· Commandes :</span> ${orders.map((o, i) => html`${i ? ', ' : ''}<a href="/admin/orders/${o.id}">${o.number}</a>`)}</p>` : ''}
+  <section class="card conv">
+    ${m.thread.map((x) => html`<div class="bubble ${x.author === 'shop' ? 'me' : 'them'}">
+      <p class="bubble-who">${x.author === 'shop' ? 'Toi' : m.name} · <time>${dt(x.created_at)}</time></p>
+      <p class="bubble-body">${x.body}</p></div>`)}
+  </section>
+  <form method="post" action="/admin/messages/${m.id}/reply" class="card conv-reply">
+    <label class="fld"><span>Ta réponse (en anglais pour les clients étrangers)</span><textarea name="body" rows="6" maxlength="5000" required></textarea></label>
+    <div class="conv-send"><p class="hint">${mailReady ? `Le client reçoit ta réponse par e-mail à ${m.email}, avec un bouton « Reply » pour te répondre. Sa réponse arrivera ici.` : html`<b>Brevo n'est pas relié</b> : la réponse sera enregistrée, mais aucun e-mail ne partira.`}</p>
+      <button class="btn primary" type="submit">${icon('send')}Envoyer la réponse</button></div>
+  </form>`;
 
 export const placeholderView = (title, text) => html`<header class="ph"><h1>${title}</h1></header><section class="card"><p>${text}</p></section>`;

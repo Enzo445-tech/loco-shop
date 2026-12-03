@@ -49,7 +49,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
   - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0019` — toutes appliquées en local et en ligne
+  - `migrations/0001…0020` — toutes appliquées en local et en ligne
   - `src/sendcloud.js` — **transporteurs** (prix, points relais, étiquettes, point 30) ; `src/boxtal.js` n'est plus utilisé
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
@@ -217,11 +217,19 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - `src/boxtal.js` reste dans le dépôt, inutilisé ; les Secrets Boxtal aussi.
    - Testé en local (faux Sendcloud) et **en ligne avec ses vraies clés** : prix au paiement (FR, BE, AT sans Mondial Relay, DE, IT) et points relais (Paris 11e, Bruxelles). **Première vraie étiquette pas encore faite** : il faut un moyen de paiement dans Sendcloud ; une erreur de Sendcloud s'affiche telle quelle sur la fiche commande.
 
+31. **Réponses aux messages depuis l'admin** (3 décembre 2026, validé par elle : tout au même endroit, jamais de réponse par e-mail) :
+   - Migration **0020** : `messages.token` (32 hex, jetons créés pour les anciens messages), `messages.last_at`, table `message_replies` (`message_id`, `author` = `shop` / `customer`, `body`), incluse dans les sauvegardes. Outils : `src/messages.js` (`loadThread`, `addReply`, `newToken`, `cleanBody`).
+   - Admin : Messages = liste de conversations (non lues d'abord, dernier message, nombre de messages) → `/admin/messages/:id` (fil en bulles, toi à droite en sombre ; lien Fiche client + commandes du même e-mail ; « Marquer non lu », « Supprimer » ; case « Ta réponse » → `POST /admin/messages/:id/reply`). Ouvrir = lu ; réponse du client = non lu.
+   - E-mail client **`message_reply`** (« Re: {{message_subject}} », texte de sa réponse, bouton « Reply » → `/messages/<token>`). L'alerte `admin_new_message` part aussi quand le client répond (sujet « Re: … », bouton vers la conversation) et n'a plus de « Répondre à » vers le client (pour qu'elle réponde depuis l'admin).
+   - Page publique `/messages/<token>` (noindex, no-store, sans référent) : fil (« You » à droite, « LOCO Clothings » à gauche) + « Your reply » ; champ piège, `RL_STRICT` sur le POST. Jeton inconnu = 404.
+   - Export CSV des commandes : colonnes « Livraison choisie », « Point relais », « Suivi ».
+   - Versions : admin.css v=37, site.css v=24.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0019 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0020 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=23, site.js v=21, admin.css v=36, admin.js v=25, editor.js v=10, returns.js v=4.
-- Brevo relié (point 20). **Prochaine étape proposée : réponses aux messages depuis l'admin** (fil de conversation, e-mail au client avec un lien vers une page privée du site pour répondre, sa réponse revient dans Messages ; pas de réponse par e-mail). Puis Postmark (partie B).
+- Versions des fichiers : site.css v=24, site.js v=21, admin.css v=37, admin.js v=25, editor.js v=10, returns.js v=4.
+- Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
 - **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :

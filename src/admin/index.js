@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './auth.js';
 import {
-  adminLayout, placeholderView, dashboardView, loginView, messagesView, orderDetailView, ordersView, ORDER_TABS, STATUS,
+  adminLayout, placeholderView, dashboardView, loginView, messagesView, conversationView, orderDetailView, ordersView, ORDER_TABS, STATUS,
 } from './views.js';
 import { COUNTRIES, orderNumber } from '../orders.js';
 import { productRoutes } from './products.js';
@@ -15,10 +15,11 @@ import { domainRoutes } from './domain.js';
 import { statsRoutes } from './stats.js';
 import { manualOrderRoutes } from './manual.js';
 import { notificationRoutes } from './notifications.js';
-import { notifyOrder } from '../email.js';
+import { notifyOrder, notifyReply } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
+import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
 import { cancelParcel, createParcel, getParcel, intlPhone, labelPdf, pickMethod, relayPoints, sendcloudConfigured, sendcloudReasonFr, serviceCode, shippingMethods } from '../sendcloud.js';
 import { pickupOf, shippingProfile } from '../shipping.js';
 import { getSettings } from '../db.js';
@@ -85,6 +86,7 @@ const FLASH = {
   note: 'Note ajoutée.',
   cancelled: 'Commande annulée, stock remis.',
   deleted: 'Message supprimé.',
+  replied: 'Réponse envoyée. Le client la reçoit par e-mail, avec un bouton pour te répondre.',
   saved: 'Produit enregistré.',
   product_deleted: 'Produit supprimé.',
   cat: 'Catégories mises à jour.',
@@ -215,13 +217,14 @@ admin.get('/orders/export.csv', async (c) => {
   ).bind(mod, month).all();
   const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
   const cell = (v) => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-[^0-9]/.test(s)) s = `'${s}`; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Transaction SumUp', 'Test']];
+  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Transaction SumUp', 'Livraison choisie', 'Point relais', 'Suivi', 'Test']];
   for (const o of results) {
     const d = new Date(o.paid_at.replace(' ', 'T') + 'Z');
     rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
       n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
       n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status,
-      o.source === 'manual' ? 'Commande manuelle' : 'Site', o.source === 'manual' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.test_mode ? 'oui' : '']);
+      o.source === 'manual' ? 'Commande manuelle' : 'Site', o.source === 'manual' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.shipping_method || '',
+      (() => { const pp = pickupOf(o); return pp ? `${pp.name} (${pp.code}), ${pp.address}, ${pp.postalCode} ${pp.city}` : ''; })(), o.tracking_number || '', o.test_mode ? 'oui' : '']);
   }
   const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
   return c.body(csv, 200, {
@@ -474,15 +477,41 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
 
 // ---------- Messages ----------
 admin.get('/messages', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM messages ORDER BY read, id DESC LIMIT 200').all();
+  const { results } = await c.env.DB.prepare(`SELECT m.*, (SELECT count(*) FROM message_replies r WHERE r.message_id = m.id) n,
+      (SELECT r.body FROM message_replies r WHERE r.message_id = m.id ORDER BY r.id DESC LIMIT 1) last_body,
+      (SELECT r.author FROM message_replies r WHERE r.message_id = m.id ORDER BY r.id DESC LIMIT 1) last_author
+    FROM messages m ORDER BY m.read, coalesce(m.last_at, m.created_at) DESC, m.id DESC LIMIT 200`).all();
   return page(c, { title: 'Messages', active: 'messages', body: messagesView({ messages: results }) });
+});
+
+// Une conversation : le message, les réponses, et la case pour répondre (lue en l'ouvrant)
+admin.get('/messages/:id{[0-9]+}', async (c) => {
+  const db = c.env.DB;
+  const m = await loadThread(db, { id: c.req.param('id') });
+  if (!m) return c.notFound();
+  if (!m.read) await db.prepare('UPDATE messages SET read = 1 WHERE id = ?').bind(m.id).run();
+  const email = m.email.trim().toLowerCase();
+  const orders = (await db.prepare("SELECT id FROM orders WHERE lower(trim(email)) = ? AND status != 'pending' ORDER BY id DESC LIMIT 5").bind(email).all()).results;
+  return page(c, { title: 'Message', active: 'messages', body: conversationView({ m, orders: orders.map((o) => ({ id: o.id, number: orderNumber(o.id) })), mailReady: Boolean(c.env.BREVO_API_KEY) }) });
+});
+
+admin.post('/messages/:id{[0-9]+}/reply', async (c) => {
+  const db = c.env.DB;
+  const m = await loadThread(db, { id: c.req.param('id') });
+  if (!m) return c.notFound();
+  const body = cleanBody((await c.req.parseBody()).body);
+  if (!body) return c.redirect(`/admin/messages/${m.id}?err=${encodeURIComponent('Écris ta réponse avant d\'envoyer.')}`, 303);
+  if (!m.token) { m.token = newToken(); await db.prepare('UPDATE messages SET token = ? WHERE id = ?').bind(m.token, m.id).run(); }
+  await addReply(db, m.id, 'shop', body);
+  later(c, notifyReply(c.env, m, body));
+  return c.redirect(`/admin/messages/${m.id}?ok=replied`, 303);
 });
 
 admin.post('/messages/:id{[0-9]+}/:action{(?:read|unread|delete)}', async (c) => {
   const id = Number(c.req.param('id'));
   const action = c.req.param('action');
   const db = c.env.DB;
-  if (action === 'delete') await db.prepare('DELETE FROM messages WHERE id = ?').bind(id).run();
+  if (action === 'delete') await db.batch([db.prepare('DELETE FROM message_replies WHERE message_id = ?').bind(id), db.prepare('DELETE FROM messages WHERE id = ?').bind(id)]);
   else await db.prepare('UPDATE messages SET read = ? WHERE id = ?').bind(action === 'read' ? 1 : 0, id).run();
   return c.redirect(`/admin/messages${action === 'delete' ? '?ok=deleted' : ''}`, 303);
 });

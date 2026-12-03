@@ -13,11 +13,12 @@ import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startChec
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
 import { quoteCart } from './promos.js';
 import { rateFor } from './shipping.js';
+import { addReply, cleanBody, loadThread, newToken } from './messages.js';
 import { relayPoints, serviceCode } from './sendcloud.js';
 import { notifyMessage } from './email.js';
 import { ROBOT_MESSAGE, TURNSTILE_SCRIPT, turnstileKey, verifyTurnstile } from './turnstile.js';
 import {
-  cartView, categoryView, checkoutView, closedView, contactView, orderView, returnsView, homeView, notFoundView,
+  cartView, categoryView, checkoutView, closedView, contactView, conversationView, orderView, returnsView, homeView, notFoundView,
   productsView, productView, searchView, textPageView,
 } from './views/pages.js';
 
@@ -27,7 +28,7 @@ const app = new Hono();
 // Limites (par adresse IP et par minute, via les « rate limiters » gratuits de Cloudflare) :
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
-  [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/contact'), 'RL_STRICT'],
+  [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points', 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
 ];
@@ -65,7 +66,7 @@ app.use('*', async (c, next) => {
   // Jamais dans Google : l'admin, l'aperçu de l'éditeur, panier / paiement / commandes,
   // et tout le site de test *.workers.dev (seul le vrai domaine sera référencé)
   const hidden = new URL(c.req.url).hostname.endsWith('.workers.dev') || p.startsWith('/admin')
-    || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/api/');
+    || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/messages/') || p.startsWith('/api/');
   const file = serveStatic(p);
   if (file) {
     if (hidden) file.headers.set('x-robots-tag', 'noindex, nofollow');
@@ -243,6 +244,31 @@ const contactPage = (c, props, status) => c.html(layout(c, {
   title: 'Contact', body: contactView({ ...props, siteKey: turnstileKey(c.env) }), scripts: turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [],
 }), status);
 app.get('/contact', (c) => contactPage(c, { sent: c.req.query('sent') === '1' }));
+
+// Conversation privée (lien envoyé par e-mail quand la boutique répond) : le client lit et répond ici
+const conversationPage = async (c, m, props = {}, status = 200) => {
+  c.header('cache-control', 'no-store');
+  c.header('x-robots-tag', 'noindex, nofollow');
+  c.header('referrer-policy', 'no-referrer');
+  return c.html(layout(c, { title: 'Your conversation', body: conversationView({ m, ...props }) }), status);
+};
+app.get('/messages/:token{[a-f0-9]{32}}', async (c) => {
+  const m = await loadThread(c.env.DB, { token: c.req.param('token') });
+  if (!m) return c.notFound();
+  return conversationPage(c, m, { sent: c.req.query('sent') === '1' });
+});
+app.post('/messages/:token{[a-f0-9]{32}}', async (c) => {
+  const db = c.env.DB;
+  const m = await loadThread(db, { token: c.req.param('token') });
+  if (!m) return c.notFound();
+  const f = await c.req.parseBody();
+  if (f.website) return c.redirect(`/messages/${m.token}?sent=1`, 303); // robot (champ piège rempli)
+  const body = cleanBody(f.message);
+  if (!body) return conversationPage(c, m, { error: 'Please write your message.' }, 400);
+  await addReply(db, m.id, 'customer', body);
+  c.executionCtx.waitUntil(notifyMessage(c.env, { id: m.id, name: m.name, email: m.email, subject: `Re: ${m.subject || '(sans sujet)'}`, message: body }).catch((e) => console.error('mail reply', e)));
+  return c.redirect(`/messages/${m.token}?sent=1`, 303);
+});
 app.post('/contact', async (c) => {
   const f = await c.req.parseBody();
   const v = {
@@ -256,9 +282,9 @@ app.post('/contact', async (c) => {
     return contactPage(c, { error: 'Please fill in all required fields and accept the terms.', values: v }, 400);
   }
   if (!(await verifyTurnstile(c, f['cf-turnstile-response']))) return contactPage(c, { error: ROBOT_MESSAGE, values: v }, 400);
-  await c.env.DB.prepare('INSERT INTO messages (name, email, subject, body) VALUES (?, ?, ?, ?)')
-    .bind(v.name, v.email, v.subject, v.message).run();
-  c.executionCtx.waitUntil(notifyMessage(c.env, v).catch((e) => console.error('mail message', e)));
+  const ins = await c.env.DB.prepare("INSERT INTO messages (name, email, subject, body, token, last_at) VALUES (?, ?, ?, ?, ?, datetime('now'))")
+    .bind(v.name, v.email, v.subject, v.message, newToken()).run();
+  c.executionCtx.waitUntil(notifyMessage(c.env, { ...v, id: ins.meta.last_row_id }).catch((e) => console.error('mail message', e)));
   return c.redirect('/contact?sent=1', 303);
 });
 
