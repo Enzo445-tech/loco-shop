@@ -98,7 +98,7 @@ const SECTIONS = {
     const img = p.images[0];
     return html`
   <section class="section container featp ${sec.image_side === 'right' ? 'is-right' : ''}">
-    <a class="featp-img" href="/product/${p.slug}">${img ? html`<img src="${media(img)}" alt="${p.name}" loading="lazy" width="900" height="900">` : html`<div class="img-ph"></div>`}</a>
+    <a class="featp-img" href="/product/${p.slug}">${img ? html`<img src="${media(img)}" alt="${p.name}" loading="lazy">` : html`<div class="img-ph"></div>`}</a>
     <div class="featp-body">
       ${sec.label ? html`<p class="featp-label">${sec.label}</p>` : ''}
       <h2 class="h2 featp-name"><a href="/product/${p.slug}">${p.name}</a></h2>

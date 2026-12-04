@@ -661,9 +661,10 @@ html.relay-open { overflow: hidden; }
 .waitlist.is-done .wl-msg { margin: 0; padding: 12px 14px; border: 1px solid var(--line); }
 
 /* Section « Produit mis en avant » */
-.featp { display: grid; gap: 28px; align-items: center; padding-top: 48px; padding-bottom: 48px; }
-.featp-img { display: block; overflow: hidden; }
-.featp-img img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; transition: transform .6s ease; }
+.featp { display: grid; gap: 24px; align-items: center; padding-top: 32px; padding-bottom: 32px; }
+.featp-img { display: flex; justify-content: center; overflow: hidden; }
+/* Photo entière, dans ses proportions d'origine (jamais rognée), hauteur limitée */
+.featp-img img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(56vh, 480px); transition: transform .6s ease; }
 .featp-img:hover img { transform: scale(1.03); }
 .featp-label { margin: 0 0 14px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .featp-name { margin: 0; }
@@ -674,8 +675,7 @@ html.relay-open { overflow: hidden; }
 .featp-text p { margin: 0 0 1em; }
 .featp-btn { width: auto; display: inline-flex; padding: 12px 40px; margin-top: 24px; }
 @media (min-width: 768px) {
-  .featp { grid-template-columns: 1.15fr 1fr; gap: 64px; padding-top: 72px; padding-bottom: 72px; }
-  .featp.is-right { grid-template-columns: 1fr 1.15fr; }
+  .featp { grid-template-columns: 1fr 1fr; gap: 56px; padding-top: 48px; padding-bottom: 48px; }
   .featp.is-right .featp-img { order: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .featp-img img { transition: none; } .featp-img:hover img { transform: none; } }
