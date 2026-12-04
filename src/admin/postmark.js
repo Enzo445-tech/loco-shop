@@ -273,10 +273,11 @@ const barcodesView = (rows, sel) => {
     <div class="pm-bc-bar">
       <label class="check"><input type="checkbox" data-bc-all> Tout cocher</label>
       <label class="check"><input type="checkbox" data-bc-hide> Cacher les produits masqués</label>
-      <span class="grow"></span>
+      <div class="pm-bc-print">
       <label class="fld inline"><span>Taille (mm)</span><input type="number" name="w" value="60" min="20" max="150" required> × <input type="number" name="h" value="30" min="10" max="150" required></label>
-      <label class="fld inline"><span>Impression</span><select name="sheet"><option value="0">Imprimante d'étiquettes (1 par étiquette)</option><option value="1">Feuille A4</option></select></label>
+      <label class="fld inline"><span>Impression</span><select name="sheet"><option value="0">Imprimante d'étiquettes</option><option value="1">Feuille A4</option></select></label>
       <button class="btn primary" type="submit">${icon('printer')}Imprimer la sélection</button>
+      </div>
     </div>
     <table class="tbl">
       <thead><tr><th class="m-hide"></th><th>Article</th><th class="m-hide">SKU</th><th>Code-barres</th><th class="pm-num">Exemplaires</th></tr></thead>
