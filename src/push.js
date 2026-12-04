@@ -82,10 +82,11 @@ async function sendOne(env, sub, message, subject) {
       signal: AbortSignal.timeout(8000),
     });
     if (res.status === 404 || res.status === 410) return 'gone';
-    if (!res.ok) { console.error('push', res.status, (await res.text()).slice(0, 200)); return 'error'; }
+    if (!res.ok) { const t = (await res.text()).slice(0, 200); console.error('push', res.status, t); lastError = `${res.status} ${t.replace(/[^\w .:-]/g, ' ').trim()}`.slice(0, 120); return 'error'; }
     return 'ok';
-  } catch (e) { console.error('push', e); return 'error'; }
+  } catch (e) { console.error('push', e); lastError = 'service de notifications injoignable'; return 'error'; }
 }
+let lastError = '';
 
 // ---------- Ce qui déclenche une notification ----------
 export const PUSH_KINDS = {
@@ -104,6 +105,7 @@ export async function pushAll(env, kind, message, settings) {
   try {
     const s = settings || await getSettings(env.DB);
     if (kind && !pushPrefs(s)[kind]) return { sent: 0 };
+    lastError = '';
     const { results } = await env.DB.prepare('SELECT * FROM push_subscriptions').all();
     if (!results.length) return { sent: 0 };
     const subject = (s.site_url || 'https://loco-shop.lococlothings.workers.dev').replace(/\/+$/, '');
@@ -114,7 +116,7 @@ export async function pushAll(env, kind, message, settings) {
     if (gone.length) st.push(env.DB.prepare(`DELETE FROM push_subscriptions WHERE id IN (${gone.map(() => '?').join(',')})`).bind(...gone));
     if (ok.length) st.push(env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = datetime('now') WHERE id IN (${ok.map(() => '?').join(',')})`).bind(...ok));
     if (st.length) await env.DB.batch(st);
-    return { sent: ok.length, failed: out.length - ok.length - gone.length };
+    return { sent: ok.length, failed: out.length - ok.length - gone.length, gone: gone.length, devices: results.length, error: lastError };
   } catch (e) { console.error('pushAll', e); return { sent: 0 }; }
 }
 

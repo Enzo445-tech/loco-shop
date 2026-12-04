@@ -1221,6 +1221,8 @@ body.has-bulkbar .main { padding-bottom: 110px; }
 /* ---------- Notifications sur les appareils ---------- */
 .push-state { margin: 10px 0 14px; }
 .push-on, .push-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
+.push-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.push-acts .push-test { margin: 0; }
 .push-on .ic { color: #29845a; width: 18px; height: 18px; }
 .push-warn { background: #fff4e5; color: #5e4200; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; }
 .push-warn .ic { width: 17px; height: 17px; flex: none; margin-top: 1px; }

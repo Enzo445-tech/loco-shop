@@ -248,12 +248,16 @@ export function toolsRoutes(admin, page, { tabs, header }) {
   });
   admin.post('/push/subscribe', async (c) => {
     const b = await c.req.json().catch(() => ({}));
-    const endpoint = String(b.endpoint || '');
-    const p256dh = String(b.keys?.p256dh || ''); const auth = String(b.keys?.auth || '');
-    if (!/^https:\/\/[^\s]{10,800}$/.test(endpoint) || !/^[\w-]{40,200}$/.test(p256dh) || !/^[\w-]{10,60}$/.test(auth)) return c.json({ ok: false }, 400);
+    const endpoint = String(b.endpoint || '').trim();
+    // Safari peut envoyer les clés en base64 classique (+ / =) : on les remet en base64url
+    const norm = (v) => String(v || '').trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const p256dh = norm(b.keys?.p256dh); const auth = norm(b.keys?.auth);
+    if (!/^https:\/\/\S{10,2000}$/.test(endpoint)) return c.json({ ok: false, error: 'adresse de l\'appareil invalide' }, 400);
+    if (!/^[\w-]{40,200}$/.test(p256dh) || !/^[\w-]{10,60}$/.test(auth)) return c.json({ ok: false, error: 'clés de l\'appareil invalides' }, 400);
+    const known = await c.env.DB.prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').bind(endpoint).first();
     await c.env.DB.prepare(`INSERT INTO push_subscriptions (endpoint, p256dh, auth, label) VALUES (?, ?, ?, ?)
       ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, label = excluded.label`).bind(endpoint, p256dh, auth, deviceName(c.req.header('user-agent'))).run();
-    return c.json({ ok: true });
+    return c.json({ ok: true, created: !known });
   });
   admin.post('/push/unsubscribe', async (c) => {
     const b = await c.req.json().catch(() => ({}));
@@ -266,7 +270,10 @@ export function toolsRoutes(admin, page, { tabs, header }) {
   });
   admin.post('/push/test', async (c) => {
     const r = await pushAll(c.env, null, { title: 'LOCO Admin', body: 'Les notifications fonctionnent. Tu seras prévenue à chaque commande.', url: '/admin', tag: 'test', sound: 'cash' });
-    const msg = r.sent ? `Notification envoyée à ${plural(r.sent, 'appareil', 'appareils')}.` : 'Aucun appareil n\'a reçu la notification. Réactive-les sur ton téléphone.';
+    const msg = r.sent ? `Notification envoyée à ${plural(r.sent, 'appareil', 'appareils')}.`
+      : !r.devices ? 'Aucun appareil enregistré. Active d\'abord les notifications sur ton téléphone.'
+        : r.gone ? 'Ton appareil n\'accepte plus les notifications (il a été retiré). Réactive-les sur ton téléphone.'
+          : `L'envoi a été refusé${r.error ? ` (${r.error})` : ''}.`;
     return c.redirect(`/admin/notifications/devices?${r.sent ? 'okt' : 'err'}=${encodeURIComponent(msg)}`, 303);
   });
   admin.post('/push/prefs', async (c) => {

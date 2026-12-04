@@ -274,12 +274,12 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Rapport du lundi** (`src/weekly.js`) : e-mail `admin_weekly` (modifiable / désactivable dans Notifications) envoyé par la tâche de nuit le lundi (heure de Paris) : ventes vs semaine d'avant, commandes, panier moyen, visiteurs, colis expédiés, note de rapidité, top 5, stock à surveiller, ce qui attend.
    - **Ménage** : supprimés `src/admin/menus.js`, `src/boxtal.js`, les pages Apparence / Diaporama / Pages (`src/admin/shop.js`) et leur JS/CSS ; `/admin/shop`, `/admin/menus`, `/admin/shop/slides`, `/admin/shop/pages…` redirigent vers `/admin/editor`.
    - **Index** (0022) : commandes (paid_at, email, shipped_at, source+status), messages (read, last_at), variantes (sku), lignes de commande (variant).
-   - admin.css v=42, admin.js v=27.
+   - admin.css v=43, admin.js v=28. Activation des notifications : attend que le service worker soit actif, renvoie l'abonnement au serveur à chaque visite (resynchro), clés Safari normalisées (base64 → base64url), erreur détaillée par étape ; le bouton de test affiche la raison d'un refus.
 
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0022 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=42, admin.js v=27, editor.js v=11, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=43, admin.js v=28, editor.js v=11, editor-frame.js v=5, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

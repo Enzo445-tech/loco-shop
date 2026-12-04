@@ -1111,6 +1111,25 @@ function toast(text, href) {
   const say = (html) => { state.innerHTML = html; };
   const isIos = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  // Attendre que le petit programme de notifications soit actif (Safari refuse de s'abonner avant)
+  const activeReg = async () => {
+    const reg = await navigator.serviceWorker.register('/admin-assets/sw.js', { scope: '/admin' });
+    if (reg.active) return reg;
+    const w = reg.installing || reg.waiting;
+    if (w) await new Promise((ok) => { const t = setTimeout(ok, 8000); w.addEventListener('statechange', () => { if (w.state === 'activated') { clearTimeout(t); ok(); } }); });
+    return reg.active ? reg : navigator.serviceWorker.ready;
+  };
+  let created = false;
+  // Enregistre l'appareil dans la boutique (sans risque de doublon) ; renvoie un message d'erreur ou ''
+  const save = async (sub) => {
+    try {
+      const r = await fetch('/admin/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) { created = Boolean(j.created); return ''; }
+      return j.error || `erreur ${r.status}`;
+    } catch { return 'pas de connexion'; }
+  };
+  const testBtn = `<form method="post" action="/admin/push/test" class="push-test"><button class="btn" type="submit">${svgIcon('notifications')}Envoyer une notification de test</button></form>`;
   async function show() {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       say(isIos && !standalone
@@ -1118,31 +1137,45 @@ function toast(text, href) {
         : `<p class="push-warn">${svgIcon('info')}Ce navigateur ne sait pas recevoir de notifications.</p>`);
       return;
     }
-    const reg = await navigator.serviceWorker.register('/admin-assets/sw.js', { scope: '/admin' });
-    const sub = await reg.pushManager.getSubscription();
+    const reg = await activeReg();
     if (Notification.permission === 'denied') {
       say(`<p class="push-warn">${svgIcon('alert')}Les notifications sont bloquées pour l'admin sur cet appareil. Autorise-les dans les réglages du navigateur (ou de l'iPhone : Réglages → Notifications → LOCO Admin).</p>`);
       return;
     }
-    if (sub) {
-      say(`<p class="push-on">${svgIcon('check')}<b>Activées sur cet appareil.</b></p><button class="btn small" type="button" data-push-off>Désactiver sur cet appareil</button>`);
-      state.querySelector('[data-push-off]').onclick = async () => {
-        await fetch('/admin/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
-        await sub.unsubscribe(); location.reload();
-      };
-    } else {
-      say(`<button class="btn primary" type="button" data-push-on>${svgIcon('notifications')}Activer les notifications</button>`);
-      state.querySelector('[data-push-on]').onclick = async (e) => {
-        e.target.classList.add('busy');
-        try {
-          if (await Notification.requestPermission() !== 'granted') { show(); return; }
-          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) });
-          const r = await fetch('/admin/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(s.toJSON()) });
-          if (!r.ok) throw new Error();
-          location.href = '/admin/notifications/devices?okt=' + encodeURIComponent('Notifications activées sur cet appareil. Essaie le bouton « Envoyer une notification de test ».');
-        } catch { e.target.classList.remove('busy'); say(`<p class="push-warn">${svgIcon('alert')}L'activation n'a pas marché. Recharge la page et réessaie.</p>`); }
-      };
+    const sub = await reg.pushManager.getSubscription();
+    let warn = '';
+    // Abonné côté appareil : on vérifie que la boutique le connaît bien (sinon on le renvoie)
+    if (sub && Notification.permission === 'granted') {
+      const err = await save(sub);
+      if (!err) {
+        say(`<p class="push-on">${svgIcon('check')}<b>Activées sur cet appareil.</b></p><div class="push-acts">${testBtn}<button class="btn small" type="button" data-push-off>Désactiver sur cet appareil</button></div>`);
+        state.querySelector('[data-push-off]').onclick = async () => {
+          await fetch('/admin/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+          await sub.unsubscribe(); location.reload();
+        };
+        if (created) location.reload(); // l'appareil vient d'être (ré)ajouté : la liste en dessous n'était pas à jour
+        return;
+      }
+      warn = `<p class="push-warn">${svgIcon('alert')}Cet appareil n'a pas pu être enregistré (${err.replace(/[<>&]/g, '')}). Touche « Activer » pour réessayer.</p>`;
     }
+    say(`${warn}<button class="btn primary" type="button" data-push-on>${svgIcon('notifications')}Activer les notifications</button>`);
+    state.querySelector('[data-push-on]').onclick = async (e) => {
+      const b = e.currentTarget; b.classList.add('busy'); b.disabled = true;
+      let step = 'autorisation';
+      try {
+        if (await Notification.requestPermission() !== 'granted') { show(); return; }
+        step = 'abonnement';
+        const r2 = await activeReg();
+        const s2 = (await r2.pushManager.getSubscription()) || await r2.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) });
+        step = 'enregistrement';
+        const err = await save(s2);
+        if (err) throw new Error(err);
+        location.href = '/admin/notifications/devices?okt=' + encodeURIComponent('Notifications activées sur cet appareil. Touche « Envoyer une notification de test » pour vérifier.');
+      } catch (err) {
+        b.classList.remove('busy'); b.disabled = false;
+        say(`<p class="push-warn">${svgIcon('alert')}L'activation n'a pas marché (étape : ${step}${err?.message ? ` — ${String(err.message).slice(0, 120).replace(/[<>&]/g, '')}` : ''}). Ferme complètement l'app LOCO Admin, rouvre-la et réessaie.</p>`);
+      }
+    };
   }
   show().catch(() => say(`<p class="push-warn">${svgIcon('alert')}Impossible de vérifier cet appareil.</p>`));
 })();
