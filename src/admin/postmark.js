@@ -11,6 +11,7 @@ import { sendcloudConfigured, SERVICES, serviceCode } from '../sendcloud.js';
 import { hasLabel, productWeights, weighItems } from '../labels.js';
 import { APP_VERSION, cleanExtras, readExtras, saveExtras } from '../postmark.js';
 import { createDemo, deleteDemo, demoCounts } from '../demo.js';
+import { testRemoved } from './golive.js';
 import { eanCreate, eanSvg, eanValid } from '../barcode.js';
 
 const VAT = 1.2;
@@ -313,7 +314,7 @@ function printPage(labels, w, h, sheet) {
 }
 
 // ---------- 6. Démo + 7. extras ----------
-const settingsView = (extras, demo) => html`
+const settingsView = (extras, demo, removed = false) => html`
   ${tabs('settings')}
   <form class="card" method="post" action="/admin/postmark/extras">
     <h2>À ajouter dans chaque colis</h2>
@@ -323,16 +324,16 @@ const settingsView = (extras, demo) => html`
     </div>
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>
-  <section class="card">
+  ${removed && !demo.orders && !demo.products ? '' : html`<section class="card">
     <h2>Données de démonstration</h2>
     <p class="hint">Des commandes « démo » et des produits masqués « TEST · … » pour s'entraîner dans Postmark. Les étiquettes y sont simulées (rien n'est acheté ni envoyé aux clients). À supprimer avant la vraie mise en ligne.</p>
     <p>En ce moment : <b>${plural(demo.orders, 'commande', 'commandes')} de démonstration</b> et <b>${plural(demo.products, 'produit', 'produits')} TEST</b>.</p>
     <div class="pm-actions">
       ${demo.orders || demo.products ? html`<form method="post" action="/admin/postmark/demo/delete" data-confirm="Supprimer toutes les commandes de démonstration et les produits TEST ? Les vraies commandes et tes produits ne sont pas touchés.">
         <button class="btn danger" type="submit">${icon('trash')}Supprimer les données de démonstration</button></form>` : ''}
-      <form method="post" action="/admin/postmark/demo/create"><button class="btn" type="submit">${icon('plus')}${demo.orders ? 'Compléter' : 'Créer'} les données de démonstration</button></form>
+      ${removed ? '' : html`<form method="post" action="/admin/postmark/demo/create"><button class="btn" type="submit">${icon('plus')}${demo.orders ? 'Compléter' : 'Créer'} les données de démonstration</button></form>`}
     </div>
-  </section>`;
+  </section>`}`;
 
 // ---------- Routes ----------
 export function postmarkRoutes(admin, page) {
@@ -387,7 +388,7 @@ export function postmarkRoutes(admin, page) {
 
   admin.get('/postmark/settings', async (c) => {
     const [extras, demo] = await Promise.all([readExtras(c.env.DB), demoCounts(c.env.DB)]);
-    return page(c, { title: 'Réglages · Postmark', active: 'tablet', body: settingsView(extras || [], demo) });
+    return page(c, { title: 'Réglages · Postmark', active: 'tablet', body: settingsView(extras || [], demo, testRemoved(c.get('settings'))) });
   });
 
   admin.post('/postmark/extras', async (c) => {
@@ -398,6 +399,7 @@ export function postmarkRoutes(admin, page) {
   });
 
   admin.post('/postmark/demo/create', async (c) => {
+    if (testRemoved(c.get('settings'))) return c.redirect('/admin/postmark/settings', 303);
     await createDemo(c.env.DB);
     return back(c, '/admin/postmark/settings', 'pm_demo');
   });

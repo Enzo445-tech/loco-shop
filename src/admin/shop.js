@@ -9,6 +9,7 @@ import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
 import { eur, icon } from './views.js';
 import { logoutEverywhere, securityInfo } from './auth.js';
+import { dangerCard, goLiveRoutes, testInfo } from './golive.js';
 import { frDate, isFuture, parisInputToUtc } from './sanitize.js';
 
 const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison', 'Où tu livres et combien ça coûte au client.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
@@ -149,7 +150,7 @@ const holidayCard = (s, pages) => {
       </div>`;
 };
 
-const generalView = (s, sec, pages = []) => html`
+const generalView = (s, sec, pages = [], test = {}) => html`
   ${head('general', 'Réglages')}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="general">
@@ -175,13 +176,15 @@ const generalView = (s, sec, pages = []) => html`
     </section>
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>
-  ${securityCard(sec)}`;
+  ${securityCard(sec)}
+  ${dangerCard(s, test)}`;
 
 export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
   admin.get('/shop/general', async (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c), await securityInfo(c),
-    (await c.env.DB.prepare('SELECT slug, title FROM pages ORDER BY title').all()).results) }));
+    (await c.env.DB.prepare('SELECT slug, title FROM pages ORDER BY title').all()).results, await testInfo(c.env.DB)) }));
+  goLiveRoutes(admin);
   admin.post('/security/logout-all', async (c) => {
     await logoutEverywhere(c);
     return c.redirect('/admin/login', 303);

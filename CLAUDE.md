@@ -276,10 +276,12 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Index** (0022) : commandes (paid_at, email, shipped_at, source+status), messages (read, last_at), variantes (sku), lignes de commande (variant).
    - admin.css v=43, admin.js v=28. Activation des notifications : attend que le service worker soit actif, renvoie l'abonnement au serveur à chaque visite (resynchro), clés Safari normalisées (base64 → base64url), erreur détaillée par étape ; le bouton de test affiche la raison d'un refus.
 
+37. **Zone de danger : supprimer le mode test** (4 décembre 2026, à sa demande) — Paramètres, tout en bas, encadré rouge (`src/admin/golive.js`, `dangerCard`, `POST /admin/shop/go-live`). Fenêtre de confirmation : liste de ce qui sera supprimé (avec les nombres), case « clé SumUp réelle en place » obligatoire, mot **SUPPRIMER** à écrire (vérifié aussi côté serveur). Action (`removeTestMode`) : sauvegarde `avant-ouverture` d'abord ; supprime les commandes `test_mode = 1` ou `source = 'demo'` + lignes, historique, e-mails, demandes de retour et leurs fichiers R2 `returns/<id>/` ; produits TEST (`deleteDemo`) ; `sqlite_sequence` des commandes / retours remis au plus grand id gardé (aucune vraie commande → prochaine #100) ; `uses` des codes promo et des offres recalculés sur les commandes gardées ; `undo_actions` vidée ; `sumup_merchant_code` effacé (relu avec la vraie clé) ; `payment_test_mode = 0` ; réglage **`test_mode_removed`** (date ISO) ; stats de visites remises à zéro si la case est cochée ; iPad Postmark déconnecté (`logoutPostmark`). Le stock n'est pas modifié. Ensuite la carte devient « Mode test supprimé le … », la carte démo de Postmark disparaît et `/admin/postmark/demo/create` est refusé (`testRemoved()`). Remplace les étapes C.2 à C.4 de la feuille de route. Testé en local (base restaurée ensuite), jamais lancé en ligne (Claude ne doit pas l'appeler). admin.css v=45, admin.js v=29.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0022 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=43, admin.js v=28, editor.js v=11, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=45, admin.js v=29, editor.js v=11, editor-frame.js v=5, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
@@ -329,9 +331,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 **C. Étape 5 — mise en ligne réelle :**
 1. Clé SumUp **live** (saisie par elle en Secret dans Cloudflare)
-2. Vider `sumup_merchant_code` de test
-3. `payment_test_mode` à 0
-4. Supprimer les commandes de test (#100…) et remettre la numérotation à zéro : `DELETE FROM sqlite_sequence WHERE name = 'orders'` après suppression, pour que la première vraie commande soit **#100**
+2. à 4. **Paramètres → Zone de danger → « Supprimer le mode test »** (point 37) : elle le fait elle-même, après avoir mis la clé SumUp live
 5. Bascule DNS de lococlothings.com vers le worker (menu Domaine de l'admin, point 13), puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
 6. Fusionner `etape-1-site-public` dans `main`
 

@@ -1272,3 +1272,21 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration('/admi
   });
   update();
 })();
+
+// ---------- Zone de danger : supprimer le mode test (Paramètres) ----------
+(() => {
+  const dlg = document.querySelector('[data-golive]');
+  const open = document.querySelector('[data-golive-open]');
+  if (!dlg || !open) return;
+  const input = dlg.querySelector('[data-golive-input]');
+  const check = dlg.querySelector('[data-golive-check]');
+  const go = dlg.querySelector('[data-golive-go]');
+  const update = () => { go.disabled = !(check.checked && input.value.trim().toUpperCase() === 'SUPPRIMER'); };
+  input.addEventListener('input', update); check.addEventListener('change', update);
+  open.addEventListener('click', () => { input.value = ''; check.checked = false; update(); dlg.showModal(); setTimeout(() => input.focus(), 50); });
+  dlg.querySelectorAll('[data-golive-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+  dlg.querySelector('form').addEventListener('submit', (e) => {
+    if (go.disabled) { e.preventDefault(); return; }
+    go.disabled = true; go.classList.add('busy'); go.lastChild.textContent = 'Suppression en cours…';
+  });
+})();
