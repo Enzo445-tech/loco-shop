@@ -346,6 +346,29 @@
 
   // ---------- Choix du point relais (liste + carte OpenStreetMap / Leaflet) ----------
   let leaflet = null;
+  // Les tuiles de la carte : connexion ouverte à l'avance
+  let preconnected = false;
+  const preconnectTiles = () => {
+    if (preconnected) return;
+    preconnected = true;
+    const l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'https://tile.openstreetmap.org'; l.crossOrigin = '';
+    document.head.append(l);
+  };
+  // Points relais : une seule demande par adresse, lancée dès que possible
+  const pointRequests = new Map();
+  const fetchPoints = (q) => {
+    const key = `${q.method}|${q.country}|${q.postal}|${q.city}`.toLowerCase();
+    if (!pointRequests.has(key)) {
+      const req = fetch(`/api/pickup-points?${new URLSearchParams(q)}`).then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'We could not load pickup points.');
+        return j.points || [];
+      });
+      req.catch(() => pointRequests.delete(key));
+      pointRequests.set(key, req);
+    }
+    return pointRequests.get(key);
+  };
   const loadLeaflet = () => leaflet || (leaflet = new Promise((resolve, reject) => {
     const css = document.createElement('link');
     css.rel = 'stylesheet'; css.href = '/vendor/leaflet.css?v=1';
@@ -359,22 +382,12 @@
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const dist = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
-  // Disposition sur téléphone (choix en cours) : ?relay=a|b|c sur la page de paiement pour essayer
-  const RELAY_LAYOUTS = ['a', 'b', 'c'];
-  const relayLayout = (() => {
-    const q = new URLSearchParams(location.search).get('relay');
-    try {
-      if (RELAY_LAYOUTS.includes(q)) sessionStorage.setItem('loco_relay_layout', q);
-      const s = sessionStorage.getItem('loco_relay_layout');
-      if (RELAY_LAYOUTS.includes(s)) return s;
-    } catch { /* ignoré */ }
-    return RELAY_LAYOUTS.includes(q) ? q : 'a';
-  })();
+  // Sur téléphone : carte plein cadre + fiches qui défilent en bas (choisi par la propriétaire)
   const isPhone = () => matchMedia('(max-width: 767px)').matches;
 
   function relayPicker(onPick) {
     const dlg = document.createElement('dialog');
-    dlg.className = `relay-dlg relay-l-${relayLayout}`;
+    dlg.className = 'relay-dlg';
     dlg.setAttribute('aria-labelledby', 'relay-title');
     dlg.innerHTML = `<div class="relay-panel">
       <header class="relay-head"><h2 id="relay-title">Choose a pickup point</h2><button type="button" class="relay-x" data-close aria-label="Close">${'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</button></header>
@@ -385,7 +398,7 @@
       </form>
       <div class="relay-body">
         <div class="relay-map" data-map></div>
-        <div class="relay-listwrap" data-sheet="half"><button type="button" class="relay-handle" data-handle aria-label="Show more pickup points"><span></span></button><p class="relay-msg" data-msg role="status"></p><ul class="relay-list" data-list></ul></div>
+        <div class="relay-listwrap"><p class="relay-msg" data-msg role="status"></p><ul class="relay-list" data-list></ul></div>
       </div>
       <footer class="relay-foot"><button type="button" class="btn btn-light" data-use disabled>Use this pickup point</button></footer>
     </div>`;
@@ -398,51 +411,13 @@
     const close = () => dlg.close();
     $('[data-close]', dlg).addEventListener('click', close);
     dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
-    // Partie de la carte cachée par la liste (b) ou les fiches (c) : on centre le point dans la partie visible
-    const hiddenBottom = () => {
-      if (!isPhone() || relayLayout === 'a') return 0;
-      const r = body.getBoundingClientRect();
-      if (relayLayout === 'c') return r.bottom - list.getBoundingClientRect().top + 8;
-      return Math.max(0, r.bottom - sheet.getBoundingClientRect().top);
-    };
+    // Partie de la carte cachée par les fiches (téléphone) : on centre le point dans la partie visible
+    const hiddenBottom = () => (isPhone() ? body.getBoundingClientRect().bottom - list.getBoundingClientRect().top + 8 : 0);
 
-    // Variante b : liste qui glisse (3 hauteurs), poignée à tirer ou à toucher
-    const STATES = ['peek', 'half', 'full'];
-    const setSheet = (s) => { sheet.dataset.sheet = s; setTimeout(() => { map?.invalidateSize(); focusSel(); }, 260); };
-    const handle = $('[data-handle]', dlg);
-    let drag = null;
-    handle.addEventListener('pointerdown', (e) => {
-      if (relayLayout !== 'b' || !isPhone()) return;
-      drag = { y: e.clientY, h: sheet.getBoundingClientRect().height, moved: false };
-      handle.setPointerCapture(e.pointerId);
-      sheet.style.transition = 'none';
-    });
-    handle.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      const dy = e.clientY - drag.y;
-      if (Math.abs(dy) > 4) drag.moved = true;
-      const max = body.getBoundingClientRect().height;
-      sheet.style.height = `${Math.min(max, Math.max(96, drag.h - dy))}px`;
-    });
-    const endDrag = () => {
-      if (!drag) return;
-      const max = body.getBoundingClientRect().height;
-      const h = sheet.getBoundingClientRect().height;
-      const moved = drag.moved;
-      drag = null;
-      sheet.style.transition = ''; sheet.style.height = '';
-      if (!moved) { const i = STATES.indexOf(sheet.dataset.sheet); setSheet(STATES[(i + 1) % STATES.length]); return; }
-      setSheet(h < max * 0.3 ? 'peek' : h < max * 0.68 ? 'half' : 'full');
-    };
-    handle.addEventListener('pointerup', endDrag);
-    handle.addEventListener('pointercancel', endDrag);
-    handle.addEventListener('lostpointercapture', endDrag);
-    handle.addEventListener('click', (e) => { if (!isPhone() || relayLayout !== 'b') e.preventDefault(); });
-
-    // Variante c : la fiche au centre du ruban devient le point choisi
+    // Téléphone : la fiche au centre du ruban devient le point choisi
     let carouselTimer = 0; let carouselLock = false;
     list.addEventListener('scroll', () => {
-      if (relayLayout !== 'c' || !isPhone() || carouselLock) return;
+      if (!isPhone() || carouselLock) return;
       clearTimeout(carouselTimer);
       carouselTimer = setTimeout(() => {
         const mid = list.getBoundingClientRect().left + list.clientWidth / 2;
@@ -472,7 +447,7 @@
     const reveal = (i) => {
       const li = list.children[i];
       if (!li) return;
-      if (relayLayout === 'c' && isPhone()) {
+      if (isPhone()) {
         carouselLock = true;
         list.scrollTo({ left: li.offsetLeft - (list.clientWidth - li.offsetWidth) / 2, behavior: 'smooth' });
         setTimeout(() => { carouselLock = false; }, 500);
@@ -491,14 +466,7 @@
       });
       markers.forEach((m, k) => { m.setIcon(pin(k, k === i)); m.setZIndexOffset(k === i ? 1000 : 0); });
       use.disabled = i < 0;
-      if (from === 'map') {
-        if (relayLayout === 'b' && isPhone() && sheet.dataset.sheet === 'full') setSheet('half');
-        reveal(i);
-        if (relayLayout === 'c' && isPhone()) focusSel();
-      } else if (from !== 'init') {
-        if (from === 'list' && relayLayout === 'b' && isPhone() && sheet.dataset.sheet === 'full') setSheet('half');
-        focusSel();
-      }
+      if (from === 'map') { reveal(i); if (isPhone()) focusSel(); } else if (from !== 'init') focusSel();
     };
     const drawMap = async () => {
       const withPos = points.filter((p) => p.lat && p.lng);
@@ -509,7 +477,7 @@
         map = L.map($('[data-map]', dlg), { zoomControl: false, attributionControl: false, scrollWheelZoom: true });
         L.control.zoom({ position: isPhone() ? 'topright' : 'topleft' }).addTo(map);
         L.control.attribution({ position: 'topleft', prefix: false }).addTo(map);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, updateWhenIdle: false, keepBuffer: 3, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
         layer = L.layerGroup().addTo(map);
       }
       layer.clearLayers();
@@ -521,12 +489,9 @@
       points = []; sel = -1; use.disabled = true; list.innerHTML = '';
       layer?.clearLayers(); markers = [];
       msg.textContent = 'Searching…';
+      loadLeaflet().catch(() => {}); // en même temps que la recherche
       try {
-        const q = new URLSearchParams({ method: ctx.method, country: ctx.country, postal, city });
-        const r = await fetch(`/api/pickup-points?${q}`);
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || 'We could not load pickup points.');
-        points = j.points || [];
+        points = await fetchPoints({ method: ctx.method, country: ctx.country, postal, city });
       } catch (e) { msg.textContent = e.message || 'We could not load pickup points.'; return; }
       if (!points.length) { msg.textContent = 'No pickup point found near this address. Try another postal code.'; return; }
       msg.textContent = `${points.length} pickup point${points.length > 1 ? 's' : ''} near ${postal}${city ? ` ${city}` : ''}`;
@@ -559,7 +524,6 @@
         ctx = c;
         search.elements.postal.value = c.current?.postalCode || c.postal || '';
         search.elements.city.value = c.current ? c.current.city : c.city || '';
-        sheet.dataset.sheet = 'half';
         dlg.showModal();
         setTimeout(() => map?.invalidateSize(), 50);
         document.documentElement.classList.add('relay-open');
@@ -617,6 +581,19 @@
         : '<button type="button" class="btn btn-outline relay-btn" data-relay-open>Choose a pickup point</button>';
       const lab = box.querySelector('input[name=method]:checked')?.closest('.co-method');
       if (lab) lab.after(div); else box.append(div);
+      warmRelay();
+    };
+    // Mondial Relay choisi : on charge la carte et on cherche déjà les points, pour une ouverture instantanée
+    const warmRelay = () => {
+      const f = $('[data-co-form]', root)?.elements;
+      const postal = (p0 => (p0 ? p0.postalCode : f?.postal_code?.value.trim()))(pointNow()) || '';
+      const city = pointNow()?.city ?? f?.city?.value.trim() ?? '';
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+      idle(() => {
+        preconnectTiles();
+        loadLeaflet().catch(() => {});
+        if (/\w{3,}/.test(postal)) fetchPoints({ method, country: countryNow(), postal, city }).catch(() => {});
+      });
     };
     const showTotals = (t) => {
       $('[data-sum-lines]', root).innerHTML = baseLines + (t.gifts || []).map((g) => {
@@ -686,6 +663,8 @@
     form.elements.country?.addEventListener('change', () => applyPromo(promo, true));
     $('[data-co-methods]', root).addEventListener('change', (e) => { if (e.target.name === 'method') { method = e.target.value; applyPromo(promo, true); } });
     const picker = relayPicker((point) => { pickup = { method, country: countryNow(), point }; savePickup(); renderRelay(); err.hidden = true; });
+    // Code postal ou ville saisis : on cherche déjà les points relais (ouverture instantanée)
+    form.addEventListener('change', (e) => { if (['postal_code', 'city'].includes(e.target.name) && needsPoint()) warmRelay(); });
     root.addEventListener('click', (e) => {
       if (!e.target.closest('[data-relay-open]')) return;
       const f = form.elements;

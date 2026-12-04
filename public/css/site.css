@@ -579,33 +579,8 @@ html.relay-open { overflow: hidden; }
 /* La carte reste toujours dans son cadre (avant : elle débordait sur tout l'écran en la déplaçant) */
 .relay-head, .relay-search, .relay-foot { position: relative; z-index: 2; background: var(--bg); }
 .relay-body { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; z-index: 1; }
-.relay-map { position: relative !important; overflow: hidden; isolation: isolate; height: 100%; width: 100%; background: #111; z-index: 0; }
+.relay-map { position: relative !important; overflow: hidden; isolation: isolate; height: 100%; width: 100%; background: #1d1d1d !important; z-index: 0; }
 .relay-listwrap { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--bg); }
-.relay-handle { display: none; }
-/* Téléphone, variante a : carte en haut, liste en dessous */
-@media (max-width: 767px) {
-  .relay-l-a .relay-body { display: flex; flex-direction: column; }
-  .relay-l-a .relay-map { flex: 0 0 40%; height: auto; border-bottom: 1px solid var(--line); }
-  .relay-l-a .relay-listwrap { flex: 1; min-height: 0; }
-  /* Variante b : carte plein cadre, liste qui glisse depuis le bas */
-  .relay-l-b .relay-map { position: absolute !important; inset: 0; height: auto; }
-  .relay-l-b .relay-listwrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1001; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .45); transition: height .25s ease; }
-  .relay-l-b .relay-listwrap[data-sheet="peek"] { height: 132px; }
-  .relay-l-b .relay-listwrap[data-sheet="half"] { height: 48%; }
-  .relay-l-b .relay-listwrap[data-sheet="full"] { height: calc(100% - 24px); }
-  .relay-l-b .relay-handle { display: grid; place-items: center; position: sticky; top: 0; z-index: 2; width: 100%; height: 26px; background: var(--bg); border: 0; padding: 0; cursor: grab; touch-action: none; }
-  .relay-l-b .relay-handle span { width: 40px; height: 4px; border-radius: 2px; background: var(--field); }
-  .relay-l-b .relay-msg { padding-top: 0; }
-  /* Variante c : carte plein cadre, fiches qui défilent en bas */
-  .relay-l-c .relay-map { position: absolute !important; inset: 0; height: auto; }
-  .relay-l-c .relay-listwrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1001; overflow: visible; background: transparent; }
-  .relay-l-c .relay-msg { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); margin: 0; padding: 6px 10px; background: rgba(0, 0, 0, .72); color: #ddd; width: max-content; max-width: calc(100% - 24px); }
-  .relay-l-c .relay-list { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 7.5% 14px; scrollbar-width: none; }
-  .relay-l-c .relay-list::-webkit-scrollbar { display: none; }
-  .relay-l-c .relay-list li { flex: 0 0 85%; scroll-snap-align: center; }
-  .relay-l-c .relay-item { height: 100%; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); align-items: start; }
-  .relay-l-c .relay-item.on { border-color: var(--fg); background: var(--bg); }
-  .relay-l-c .relay-more { display: none !important; }
 }
 .relay-msg { margin: 0; padding: 12px 16px 4px; font: 13px/1.45 var(--sans); color: var(--muted); }
 .relay-msg:empty { display: none; }
@@ -632,6 +607,17 @@ html.relay-open { overflow: hidden; }
 .relay-dlg .relay-map .leaflet-control-attribution { background: rgba(0, 0, 0, .6); color: #aaa; font-size: 10px; }
 .relay-dlg .relay-map .leaflet-control-attribution a { color: #ddd; }
 .relay-map .leaflet-bar a { background: #000; color: #fff; border-color: #333; }
+/* Téléphone : carte plein cadre, fiches qui défilent en bas */
+@media (max-width: 767px) {
+  .relay-map { position: absolute !important; inset: 0; height: auto; }
+  .relay-listwrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1001; overflow: visible; background: transparent; }
+  .relay-msg { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); margin: 0; padding: 6px 10px; font: 12px/1.4 var(--sans); background: rgba(0, 0, 0, .72); color: #ddd; width: max-content; max-width: calc(100% - 24px); }
+  .relay-list { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 7.5% 14px; scrollbar-width: none; }
+  .relay-list::-webkit-scrollbar { display: none; }
+  .relay-list li { flex: 0 0 85%; scroll-snap-align: center; }
+  .relay-item { height: 100%; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); align-items: start; }
+  .relay-item.on { border-color: var(--fg); background: var(--bg); }
+  .relay-more { display: none !important; }
 @media (min-width: 768px) {
   .relay-dlg { width: min(1040px, calc(100% - 48px)); height: min(720px, calc(100% - 48px)); margin: auto; }
   .relay-panel { border: 1px solid var(--line); }
