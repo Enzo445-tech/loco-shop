@@ -643,3 +643,19 @@ html.relay-open { overflow: hidden; }
 .order-docs { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; }
 .order-docs li + li { margin-top: 4px; }
 .order-docs a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Liste d'attente sous un compte à rebours */
+.waitlist { margin: 0 0 20px; text-align: left; min-width: 0; max-width: 100%; }
+.cdsec .waitlist, .closed-page .waitlist { max-width: 420px; margin: 18px auto 0; text-align: center; }
+.wl-label { margin: 0 0 8px; font-size: 14px; }
+.wl-row { display: flex; gap: 8px; }
+.wl-row input { flex: 1 1 0; width: 0; min-width: 0; height: 46px; padding: 0 12px; background: var(--bg); color: var(--fg); border: 1px solid var(--field); border-radius: 0; font-size: 16px; }
+.wl-row input:focus { border-color: var(--fg); outline: none; }
+.wl-row .btn { width: auto; min-height: 46px; height: 46px; padding: 0 18px; margin: 0; white-space: nowrap; }
+.wl-msg { margin: 8px 0 0; font-size: 14px; }
+.wl-msg:empty { display: none; }
+.wl-msg.is-bad { color: #ff6b6b; }
+.wl-legal { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.wl-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.waitlist.is-done .wl-row, .waitlist.is-done .wl-label, .waitlist.is-done .wl-legal { display: none; }
+.waitlist.is-done .wl-msg { margin: 0; padding: 12px 14px; border: 1px solid var(--line); }

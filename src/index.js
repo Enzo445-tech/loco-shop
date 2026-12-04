@@ -11,6 +11,7 @@ import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadRetu
 import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
+import { processWaitlist, subscribe } from './waitlist.js';
 import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
 import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
@@ -32,7 +33,7 @@ const app = new Hono();
 // Limites (par adresse IP et par minute, via les « rate limiters » gratuits de Cloudflare) :
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
-  [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
+  [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points' || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
   // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
@@ -105,7 +106,7 @@ app.use('*', async (c, next) => {
   }
   // Boutique fermée : les visiteurs voient la page de fermeture (l'admin connectée voit le site normal)
   // Les pages de suivi de commande restent accessibles (paiements en cours, clients existants)
-  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && p !== '/returns' && p !== '/robots.txt') {
+  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && p !== '/returns' && p !== '/robots.txt' && p !== '/api/waitlist') {
     if (await isLoggedIn(c)) c.set('closedNotice', true);
     else {
       c.header('cache-control', 'no-store');
@@ -260,6 +261,17 @@ app.get('/order/:token', async (c) => {
   if (order.paid_at) await syncInvoices(c.env, order.id).catch((e) => console.error('invoice', e));
   const docs = order.paid_at ? await documentsOf(c.env.DB, order.id) : [];
   return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, docs, countryName: COUNTRIES[order.country] || order.country, vatFree: c.get('settings')?.vat_mode === 'franchise' }) }));
+});
+
+// Liste d'attente d'un drop (formulaire sous un compte à rebours)
+app.post('/api/waitlist', async (c) => {
+  let b = {};
+  try { b = await c.req.json(); } catch { return c.json({ ok: false, error: 'Invalid request.' }, 400); }
+  if (b.website) return c.json({ ok: true }); // champ piège rempli : robot
+  const origin = c.req.header('origin');
+  if (origin && origin !== new URL(c.req.url).origin) return c.json({ ok: false, error: 'Invalid request.' }, 403);
+  const r = await subscribe(c.env, { key: b.drop, email: b.email });
+  return c.json(r, r.ok ? 200 : 400);
 });
 
 // Facture / avoir du client (lien privé de sa commande)
@@ -510,9 +522,13 @@ export default {
   fetch: app.fetch,
   // Tâche de nuit : sauvegarde automatique
   async scheduled(event, env, ctx) {
+    // Chaque minute : e-mails des listes d'attente dont le drop vient de sortir
+    if (event.cron === '* * * * *') { ctx.waitUntil(processWaitlist(env).catch((e) => console.error('waitlist', e))); return; }
     ctx.waitUntil(createBackup(env, 'auto').catch((e) => console.error('backup', e)));
     ctx.waitUntil(pruneStats(env).catch((e) => console.error('stats', e)));
     ctx.waitUntil(syncInvoices(env).catch((e) => console.error('invoices', e))); // factures / avoirs manquants
+    // Listes d'attente : adresses effacées 6 mois après l'envoi (politique de confidentialité)
+    ctx.waitUntil(env.DB.prepare("DELETE FROM waitlist WHERE notified_at < datetime('now', '-180 days')").run().catch((e) => console.error('waitlist purge', e)));
     // Lundi : rapport de la semaine par e-mail à la propriétaire
     if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));
   },

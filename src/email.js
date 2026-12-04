@@ -42,6 +42,7 @@ export const VARS = {
   week_range: 'Semaine (rapport)',
   week_sales: 'Ventes de la semaine',
   week_orders: 'Commandes de la semaine',
+  drop_name: 'Nom du drop',
 };
 
 const P = (...lines) => lines.map((l) => `<p>${l}</p>`).join('');
@@ -229,6 +230,18 @@ export const TEMPLATES = {
       button_label: 'Reply',
     },
   },
+  drop_live: {
+    group: 'client', label: 'Drop disponible (liste d\'attente)', icon: 'clock',
+    when: 'À l\'heure exacte de la sortie, à chaque personne inscrite sous le compte à rebours (une seule fois).',
+    vars: ['drop_name', 'shop_name'],
+    button: 'drop',
+    d: {
+      subject: '{{drop_name}} is available now',
+      heading: 'It\'s live.',
+      body: P('<strong>{{drop_name}}</strong> is available now.', '{{items}}', 'You asked us to let you know, so here it is. Quantities are limited.', 'This is the only email you will receive about this drop.'),
+      button_label: 'Shop now',
+    },
+  },
   admin_weekly: {
     group: 'admin', label: 'Rapport du lundi', icon: 'chart',
     when: 'Chaque lundi matin : ta semaine (ventes, plus vendus, stock à surveiller, note de rapidité d\'envoi).',
@@ -375,7 +388,7 @@ export function orderVars(settings, order, fr = false) {
 
 export const buttonUrlFor = (tpl, vars, base) => ({
   order: vars._order_url, tracking: vars._tracking_url || vars._order_url, admin_order: vars._admin_order,
-  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`,
+  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`, drop: vars._drop_url,
 }[tpl.button] || '');
 
 // Exemple pour l'aperçu et l'e-mail de test : dernière vraie commande si possible
@@ -401,6 +414,12 @@ export async function sampleVars(db, settings, key) {
     reply_body: 'Hi! The tee is true to size. If you are between two sizes, take the larger one for a relaxed fit.', _conversation_url: `${siteUrl(settings)}/contact`,
   });
   if (key === 'admin_weekly') Object.assign(v, await weeklyVars(db, settings));
+  if (key === 'drop_live') {
+    const p = await db.prepare(`SELECT id, name, slug, price_cents, (SELECT image_key FROM product_images i WHERE i.product_id = products.id ORDER BY i.position, i.id LIMIT 1) image_key
+      FROM products WHERE active = 1 ORDER BY (sales_at IS NOT NULL) DESC, id DESC LIMIT 1`).first();
+    const { dropVars } = await import('./waitlist.js');
+    Object.assign(v, dropVars(settings, p ? { name: p.name, path: `/product/${p.slug}`, image_key: p.image_key } : { name: 'NEW DROP', path: '/products' }));
+  }
   if (key === 'admin_low_stock') {
     v.items_html = itemsTable([{ name: 'SILVER BASIC NECKLACE', label: '', right: 'reste 2' }, { name: 'LOCO TEE', label: 'M / Black', right: 'reste 0' }], siteUrl(settings), true);
     v.items_text = 'SILVER BASIC NECKLACE : reste 2\nLOCO TEE (M / Black) : reste 0';
@@ -451,18 +470,19 @@ export async function notify(env, key, vars, { to, toName, orderId = null, setti
     const push = pushFromEmail(key, vars);
     if (push) await pushAll(env, push[0], push[1], s);
     const tpl = getTemplate(s, key);
-    if (!tpl.enabled) return;
+    if (!tpl.enabled) return 'disabled';
     const es = emailSettings(s);
     const recipient = tpl.group === 'admin' ? es.admin_email : to;
     if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
       if (tpl.group === 'admin') await log(env.DB, { template: key, recipient: '—', subject: tpl.label, status: 'failed', error: 'Ton adresse de réception n\'est pas encore saisie (Notifications, Réglages)', orderId });
-      return;
+      return 'failed';
     }
     const mail = renderEmail({ settings: s, tpl, vars, buttonUrl: buttonUrlFor(tpl, vars, siteUrl(s)) });
     const r = await sendEmail(env, { to: recipient, toName: tpl.group === 'admin' ? '' : toName, subject: mail.subject, html: mail.html, text: mail.text, tag: key,
       replyTo: '' }, s);
     await log(env.DB, { template: key, recipient, subject: mail.subject, status: r.status, error: r.error || '', orderId });
-  } catch (e) { console.error('notify', key, e); }
+    return r.status;
+  } catch (e) { console.error('notify', key, e); return 'failed'; }
 }
 
 // ---------- Déclencheurs ----------

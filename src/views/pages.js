@@ -22,6 +22,20 @@ export const countdownBlock = ({ at, label, showDate = true, done = '', cls = ''
     ${done ? html`<p class="cd-label cd-end" data-cd-end hidden>${done}</p>` : ''}
   </div>`;
 
+// Liste d'attente : « préviens-moi à la sortie » (un seul e-mail, à l'heure exacte)
+export const waitlistForm = (drop, { label = 'Get an email the moment it drops.', button = 'Notify me' } = {}) => html`
+  <form class="waitlist" data-waitlist novalidate>
+    <input type="hidden" name="drop" value="${drop}">
+    <p class="wl-label">${label}</p>
+    <div class="wl-row">
+      <input type="email" name="email" required maxlength="254" placeholder="Your email" autocomplete="email" inputmode="email" aria-label="Your email">
+      <button type="submit" class="btn">${button}</button>
+    </div>
+    <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <p class="wl-msg" data-wl-msg role="status" aria-live="polite"></p>
+    <p class="wl-legal">One email when it is available, nothing else. <a href="/page/privacy-policy">Privacy Policy</a></p>
+  </form>`;
+
 // ---------- Accueil ----------
 const paragraphs = (t) => String(t || '').split(/\n{2,}/).map((p) => html`<p>${p.split('\n').map((l, i) => (i ? html`<br>${l}` : l))}</p>`);
 const linkAttrs = (href) => (/^https?:/i.test(href) ? raw(' target="_blank" rel="noopener"') : '');
@@ -72,6 +86,7 @@ const SECTIONS = {
     ${sec.title ? html`<h2 class="h2">${sec.title}</h2>` : ''}
     ${over ? html`<div class="countdown"><p class="cd-label cd-end">${sec.end_text}</p></div>`
       : countdownBlock({ at, label: sec.label, showDate: sec.show_date, done: sec.end_text || ' ' })}
+    ${!over && sec.waitlist ? waitlistForm(`s:${sec.id}`, { label: sec.waitlist_text || undefined }) : ''}
     ${sec.button_text && sec.button_link ? html`<a class="btn btn-outline cdsec-btn" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text}</a>` : ''}
   </section>`;
   },
@@ -188,7 +203,8 @@ export function productView({ product: p, others, url }) {
         })()}
 
         ${upcoming ? html`
-        ${countdownBlock({ at: upcoming, label: 'Available in' })}` : ''}
+        ${countdownBlock({ at: upcoming, label: 'Available in' })}
+        ${waitlistForm(`p:${p.id}`)}` : ''}
         <form class="buy" data-buy data-variants="${variantsJson}" ${upcoming ? raw('data-upcoming') : ''}>
           ${sizes.length ? optionGroup('Size', 'size', sizes) : ''}
           ${colors.length ? optionGroup('Color', 'color', colors) : ''}
@@ -428,6 +444,7 @@ export const closedView = (p, settings) => html`
     <h1 class="h1">${p.title}</h1>
     ${String(p.text || '').split(/\n\s*\n/).filter(Boolean).map((t) => html`<p>${t}</p>`)}
     ${reopenAt(p) && p.show_countdown && reopenAt(p) > new Date() ? countdownBlock({ at: reopenAt(p), label: p.countdown_label, cls: 'closed-cd' }) : ''}
+    ${reopenAt(p) && p.waitlist && reopenAt(p) > new Date() ? waitlistForm('reopen', { label: 'Get an email the moment we reopen.' }) : ''}
     ${p.show_socials && (settings.instagram_url || settings.tiktok_url) ? html`<div class="closed-social">
       ${settings.instagram_url ? html`<a href="${settings.instagram_url}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram()}</a>` : ''}
       ${settings.tiktok_url ? html`<a href="${settings.tiktok_url}" target="_blank" rel="noopener" aria-label="TikTok">${icons.tiktok()}</a>` : ''}

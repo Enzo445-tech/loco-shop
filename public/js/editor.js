@@ -323,7 +323,7 @@
       image_text: { image_key: '', title: 'OUR STORY', text: 'Tell your story here.', button_text: '', button_link: '', image_side: 'left' },
       image: { image_key: '', link: '', title: '' },
       text: { title: 'TITLE', text: 'Your text here.', align: 'center' },
-      countdown: { title: 'NEW DROP', label: 'Available in', at: inDays(7), show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products' },
+      countdown: { title: 'NEW DROP', label: 'Available in', at: inDays(7), show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products', waitlist: true, waitlist_text: '' },
     }[type];
     return { id, type, hidden: false, ...base };
   }
@@ -379,6 +379,9 @@
       body.push(text('Message quand c\'est terminé', () => s.end_text, (v) => { s.end_text = v; }, { max: 160, ph: 'ex. Available now', hint: 'Vide = la section disparaît toute seule à la fin du compte à rebours.' }));
       body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
       body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+      body.push(el('p', { class: 'ef-l' }, 'Liste d\'attente'));
+      body.push(toggle('Proposer de laisser son e-mail pour être prévenu à la sortie', () => s.waitlist !== false, (v) => { s.waitlist = v; }, { rerender: true }));
+      if (s.waitlist !== false) body.push(text('Phrase au-dessus du champ e-mail', () => s.waitlist_text, (v) => { s.waitlist_text = v; }, { max: 120, ph: 'Get an email the moment it drops.', hint: 'À l\'heure de fin, chaque inscrit reçoit un seul e-mail (modèle « Drop disponible » dans Notifications). Inscrits : menu Clients → Listes d\'attente.' }));
     }
     if (s.type === 'text') {
       body.push(text('Titre', () => s.title, (v) => { s.title = v; }, { max: 120 }));
@@ -529,6 +532,7 @@
         dateTime('Date et heure de réouverture (heure de Paris)', () => p.reopen_at, (v) => { p.reopen_at = v; }, { hint: 'À cette heure-là, la boutique rouvre toute seule, sans rien faire.' }),
         toggle('Afficher un compte à rebours jusqu\'à la réouverture', () => p.show_countdown, (v) => { p.show_countdown = v; }, { rerender: true }),
         p.show_countdown ? text('Texte au-dessus des chiffres', () => p.countdown_label, (v) => { p.countdown_label = v; }, { max: 60, ph: 'ex. Back in' }) : null,
+        toggle('Proposer de laisser son e-mail pour être prévenu à la réouverture', () => p.waitlist !== false, (v) => { p.waitlist = v; }),
       ] : null,
       toggle('Afficher les liens Instagram et TikTok', () => p.show_socials, (v) => { p.show_socials = v; }),
       el('p', { class: 'ef-h' }, 'Le logo du site s\'affiche en haut de la page. Les liens des réseaux se règlent dans « Pied de page ».'))];

@@ -232,6 +232,30 @@
     });
   }
 
+  // ---------- Liste d'attente (sous un compte à rebours) ----------
+  $$('[data-waitlist]').forEach((form) => {
+    const msg = $('[data-wl-msg]', form);
+    const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('is-bad', Boolean(bad)); };
+    const key = `loco_wl_${form.elements.drop.value}`;
+    const done = () => { form.classList.add('is-done'); say("You're on the list. We'll email you the moment it's available."); };
+    try { if (localStorage.getItem(key)) done(); } catch { /* navigation privée */ }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = form.elements.email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('Please enter a valid email address.', true); form.elements.email.focus(); return; }
+      const btn = $('button', form); btn.disabled = true; say('');
+      try {
+        const r = await fetch('/api/waitlist', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ drop: form.elements.drop.value, email, website: form.elements.website.value }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.ok) { try { localStorage.setItem(key, '1'); } catch { /* rien */ } done(); }
+        else if (r.status === 429) say('Too many attempts. Please try again in a minute.', true);
+        else { say(j.error || 'Something went wrong. Please try again.', true); if (j.live) setTimeout(() => location.reload(), 1500); }
+      } catch { say('Connection problem. Please try again.', true); }
+      btn.disabled = false;
+    });
+  });
+
   // ---------- Compte à rebours (ouverture des ventes) ----------
   $$('[data-countdown]').forEach((cd) => {
     const end = new Date(cd.dataset.countdown).getTime();
@@ -246,6 +270,7 @@
       if (left <= 0) {
         clearInterval(timer);
         // Section de page : on affiche le message de fin ; sinon (ventes, réouverture) la page se recharge
+        cd.parentElement?.querySelector('[data-waitlist]')?.setAttribute('hidden', ''); // sorti : plus d'inscription
         if (cd.hasAttribute('data-cd-done')) { $('[data-cd-run]', cd).hidden = true; const e = $('[data-cd-end]', cd); if (e && e.textContent.trim()) e.hidden = false; else cd.closest('.cdsec')?.querySelector('.countdown')?.setAttribute('hidden', ''); }
         else setTimeout(() => location.reload(), 1500);
       }

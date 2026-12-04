@@ -7,7 +7,7 @@ keep_vars = true
 
 # Sauvegarde automatique chaque nuit (vers 3h17, heure de Paris en hiver)
 [triggers]
-crons = ["17 2 * * *"]
+crons = ["17 2 * * *", "* * * * *"]
 
 # Fichiers fixes (polices, CSS, JS) intégrés directement dans le code du site
 [[rules]]

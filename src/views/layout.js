@@ -125,10 +125,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=27">
+<link rel="stylesheet" href="/css/site.css?v=28">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=24" defer></script>
+<script src="/js/site.js?v=25" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=5" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">

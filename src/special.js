@@ -15,6 +15,7 @@ export const DEFAULT_CLOSED = {
   reopen_at: '',             // « 2027-01-08T10:00 », heure de Paris
   show_countdown: true,      // compte à rebours jusqu'à la réouverture
   countdown_label: 'Back in',
+  waitlist: true,            // champ e-mail « préviens-moi à la réouverture »
 };
 
 // « 2027-01-08T10:00 » (heure de Paris) → Date
@@ -41,6 +42,7 @@ export const cleanClosed = (x = {}) => ({
   title: s(x.title, 120), text: s(x.text, 1500), image_key: key(x.image_key), show_socials: x.show_socials !== false,
   reopen_on: Boolean(x.reopen_on) && Boolean(parisInput(x.reopen_at)), reopen_at: parisInput(x.reopen_at),
   show_countdown: x.show_countdown !== false, countdown_label: s(x.countdown_label ?? DEFAULT_CLOSED.countdown_label, 60),
+  waitlist: x.waitlist !== false,
 });
 
 const read = (raw, def, clean) => { try { return raw ? { ...def, ...clean(JSON.parse(raw)) } : { ...def }; } catch { return { ...def }; } };

@@ -4,6 +4,7 @@ import { media } from '../views/layout.js';
 import { badge, eur, icon } from './views.js';
 import { COUNTRIES } from '../orders.js';
 import { RET_STATUS } from './returns.js';
+import { customerTabs } from './waitlist.js';
 import { returnNumber } from '../returns.js';
 
 // Commandes qui comptent dans « total dépensé » (montant net, remboursements déduits)
@@ -24,6 +25,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 // ---------- Liste ----------
 const listView = ({ rows, q, sort, stats }) => html`
   <header class="ph"><h1>Clients</h1></header>
+  ${customerTabs('list')}
   <p class="hint">Chaque personne qui a passé une commande payée apparaît ici, regroupée par adresse e-mail. Rien à saisir : la liste se remplit toute seule.</p>
   <section class="kpis">
     <div class="kpi"><span>Clients</span><b>${stats.customers}</b><small>au moins une commande</small></div>

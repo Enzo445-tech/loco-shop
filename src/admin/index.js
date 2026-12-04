@@ -27,6 +27,7 @@ import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
 import { pickupOf } from '../shipping.js';
 import { accountingRoutes, orderDocsCard } from './accounting.js';
+import { waitlistRoutes } from './waitlist.js';
 import { documentsOf, syncInvoices } from '../invoices.js';
 import { addEvent, cancelLabel, hasLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
 
@@ -423,6 +424,7 @@ accountingRoutes(admin, page);
 editorRoutes(admin);
 returnRoutes(admin, page);
 customerRoutes(admin, page);
+waitlistRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);
