@@ -37,17 +37,44 @@ export const REJECT_REASONS = {
 // ---------- Date limite de retour d'une commande ----------
 // Point de départ = la réception : date « Livrée » si elle est connue, sinon date d'expédition + TRANSIT_DAYS
 // (temps d'acheminement maximum). Pas encore expédiée : pas de limite.
-// Prolongation des fêtes (Réglages → Paramètres) : commandes passées à partir de « from » retournables jusqu'au « until ».
+// Prolongation des fêtes (Réglages → Paramètres) : commandes passées entre « from » et « ordersUntil » retournables
+// jusqu'au « until » (ou plus tard si le délai normal finit après).
 export const TRANSIT_DAYS = 7;
 const parisDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
 const utc = (s) => (s ? new Date(String(s).replace(' ', 'T') + (String(s).endsWith('Z') ? '' : 'Z')) : null);
 const addDays = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-export const returnExtension = (s = {}) => ({
-  on: (s.return_ext_on ?? '1') === '1',
-  from: /^\d{4}-\d{2}-\d{2}$/.test(s.return_ext_from || '') ? s.return_ext_from : '2026-11-30',
-  until: /^\d{4}-\d{2}-\d{2}$/.test(s.return_ext_until || '') ? s.return_ext_until : '2027-01-08',
-});
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+export const HOLIDAY_PAGE = 'holiday-season-2026';
+
+// Prolongation des fêtes : commandes passées du « from » au « ordersUntil » (inclus) retournables jusqu'au « until »
+export const returnExtension = (s = {}) => {
+  const from = isDay(s.return_ext_from) ? s.return_ext_from : '2026-11-30';
+  const until = isDay(s.return_ext_until) ? s.return_ext_until : '2027-01-08';
+  let ordersUntil = isDay(s.return_ext_orders_until) ? s.return_ext_orders_until : '2026-12-31';
+  if (ordersUntil < from) ordersUntil = from;
+  if (ordersUntil > until) ordersUntil = until;
+  return {
+    on: (s.return_ext_on ?? '1') === '1',
+    from, ordersUntil, until,
+    page: /^[a-z0-9-]{1,80}$/.test(s.return_ext_page || '') ? s.return_ext_page : HOLIDAY_PAGE,
+  };
+};
+
+// La page « Holiday Returns » (et ses liens) n'existe pour les visiteurs que si la prolongation est activée
+// et que le dernier jour de retour n'est pas passé
+export const holidayActive = (s, now = new Date()) => { const e = returnExtension(s); return e.on && parisDay(now) <= e.until; };
+export const holidayHref = (s) => `/page/${returnExtension(s).page}`;
+export const isHolidayLink = (href, s) => String(href || '').split(/[?#]/)[0].replace(/\/$/, '') === holidayHref(s);
+
+// Dates automatiques dans les textes : {{holiday_from}}, {{holiday_orders_until}}, {{holiday_until}}
+export const usDate = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const HOLIDAY_TOKENS = { holiday_from: 'from', holiday_orders_until: 'ordersUntil', holiday_until: 'until' };
+export function fillHolidayDates(text, s) {
+  if (!text || !text.includes('{{')) return text;
+  const e = returnExtension(s);
+  return text.replace(/\{\{\s*(holiday_from|holiday_orders_until|holiday_until)\s*\}\}/g, (_, k) => usDate(e[HOLIDAY_TOKENS[k]]));
+}
 
 // → { deadline: 'AAAA-MM-JJ' | null, basis: 'delivered' | 'shipped' | 'pending', since: 'AAAA-MM-JJ' | null, extended, expired }
 export function returnDeadline(order, settings, now = new Date()) {
@@ -59,8 +86,11 @@ export function returnDeadline(order, settings, now = new Date()) {
   let extended = false;
   const ext = returnExtension(settings);
   const placed = utc(order.created_at);
-  if (deadline && ext.on && placed && parisDay(placed) >= ext.from && ext.until > deadline) { deadline = ext.until; extended = true; }
-  return { deadline, basis, since, extended, expired: Boolean(deadline) && parisDay(now) > deadline };
+  const placedDay = placed ? parisDay(placed) : null;
+  // Commande passée pendant la période : le plus long des deux délais (le délai normal peut finir après le « until »)
+  const eligible = Boolean(ext.on && placedDay && placedDay >= ext.from && placedDay <= ext.ordersUntil);
+  if (deadline && eligible && ext.until > deadline) { deadline = ext.until; extended = true; }
+  return { deadline, basis, since, extended, eligible, expired: Boolean(deadline) && parisDay(now) > deadline };
 }
 
 export const longDate = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

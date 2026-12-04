@@ -387,6 +387,7 @@ body:not(.test-mode) .test-only{display:none!important}
 .login-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
 .login-card .primary-button{width:100%;justify-content:center}
 .login-error{color:var(--danger)!important;font-weight:550}
+.row>.secondary-button,.row>.primary-button{flex:none;white-space:nowrap}
 .label-ok{display:flex;align-items:center;gap:8px;margin:4px 0 8px;color:var(--ok);font-weight:650}.label-ok svg{width:20px;height:20px}
 .label-carrier{margin:2px 0 14px;font-size:17px}.label-weight{margin:0 0 2px;font-size:15px}.label-demo{margin:-4px 0 12px!important;padding:8px 10px;border-radius:8px;background:var(--soft)}.label-gap{color:var(--danger)!important;font-weight:550}
 .label-card .field{margin-bottom:6px}
@@ -549,7 +550,10 @@ body:not(.test-mode) .test-only{display:none!important}
       <section class="card" aria-labelledby="set-labels-title">
         <h2 id="set-labels-title">Étiquettes</h2>
         <p class="sub">Étiquettes transporteur au format 10 × 15 cm (Sendcloud ou « Étiquette seule ») et étiquettes code-barres du catalogue.</p>
-        <div class="btn-row"><button id="set-print-test" class="secondary-button" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg>Imprimer une page de test</button></div>
+        <div class="row">
+          <div class="row-text"><strong>Page de test</strong><span>Vérifie que l’imprimante sort bien le format 10 × 15 cm.</span></div>
+          <button id="set-print-test" class="secondary-button" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg>Imprimer le test</button>
+        </div>
         <div class="row">
           <div class="row-text"><strong>Étiquette code-barres</strong><span>Taille d’impression d’un code-barres du catalogue (mm).</span></div>
           <div class="size-fields"><input id="set-bc-w" inputmode="numeric" data-caps="none" data-enter="next" aria-label="Largeur en mm"><span>×</span><input id="set-bc-h" inputmode="numeric" data-caps="none" data-enter="next" aria-label="Hauteur en mm"></div>
@@ -2077,8 +2081,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.1.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.1.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.1.1', 'Paramètres › Étiquettes : plus de chevauchement, boutons sur une seule ligne.'],
     ['2.1.0', 'Connexion propre à Postmark (n’ouvre plus l’admin), protections renforcées, commandes de démonstration avec étiquettes simulées, une seule étiquette achetée même en cas de double appui.'],
     ['2.0.2', 'Aucun référencement par les moteurs de recherche.'],
     ['2.0.1', 'Poids du colis calculé uniquement depuis les fiches produit (produit + emballage d’expédition) : plus de saisie ni de pesée.'],

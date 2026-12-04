@@ -36,6 +36,7 @@
       <h2>The return period for order ${esc(x.number)} is over</h2>
       <p>Returns and exchanges can be requested within <strong>${x.days} days of receiving your order</strong>. ${when}</p>
       <p>The last day to request a return ${x.extended ? '(extended holiday returns) ' : ''}was <strong>${esc(x.deadline)}</strong>, so we can no longer accept a return request for this order.</p>
+      ${x.holiday ? `<p>Our <a href="${esc(x.holiday.page)}">extended holiday returns</a> (until ${esc(x.holiday.until)}) apply to orders placed between ${esc(x.holiday.from)} and ${esc(x.holiday.ordersUntil)}. This order was placed outside that period.</p>` : ''}
       <p class="muted">If your item is defective, damaged or not the one you ordered, please <a href="/contact">contact us</a>: this does not affect your legal rights.</p>
       <button type="button" class="link" data-ret-again>Check another order</button>`;
     findForm.hidden = true;
@@ -64,7 +65,8 @@
       });
       if (data.expired) { showExpired(data.expired); btn.disabled = false; return; }
       token = data.token;
-      $('[data-ret-order]').innerHTML = `Order <strong>${esc(data.order.number)}</strong>. Hi ${esc(data.order.name)}, choose what you want to return.`;
+      $('[data-ret-order]').innerHTML = `Order <strong>${esc(data.order.number)}</strong>. Hi ${esc(data.order.name)}, choose what you want to return.`
+        + (data.order.deadline ? `<br><span class="muted">You can request a return until <strong>${esc(data.order.deadline)}</strong>${data.order.extended ? ' (extended holiday returns)' : ''}.</span>` : '');
       $('[data-ret-items]').innerHTML = data.items.map((it) => `
         <div class="ret-item${it.max ? '' : ' is-off'}">
           <div class="ret-img">${it.image_key ? `<img src="${mediaUrl(it.image_key)}" alt="">` : ''}</div>

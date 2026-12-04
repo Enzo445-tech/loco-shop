@@ -3,6 +3,7 @@ import { themeCss } from '../theme.js';
 import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
 import { bannerInterval, bannerMessages, cookieBanner } from '../banner.js';
+import { fillHolidayDates, holidayActive, isHolidayLink } from '../legal.js';
 
 export const media = (key) => (key ? `/media/${key.split('/').map(encodeURIComponent).join('/')}` : '');
 export const money = (cents) => `€${(cents / 100).toFixed(2)}`;
@@ -51,11 +52,16 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const logo = media(s.logo_key);
   const favicon = media(s.favicon_key || s.logo_key);
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
-  const banner = s.banner_enabled === '1' ? bannerMessages(s).filter((m) => m.text) : [];
+  // Prolongation des retours des fêtes désactivée ou terminée : la page Holiday Returns et ses liens disparaissent
+  const holidayOff = !holidayActive(s);
+  const keepLink = (l) => !(holidayOff && isHolidayLink(l.href, s));
+  const banner = s.banner_enabled === '1'
+    ? bannerMessages(s).filter((m) => m.text && keepLink({ href: m.link })).map((m) => ({ ...m, text: fillHolidayDates(m.text, s) }))
+    : [];
   const decided = /(?:^|;\s*)loco_consent=(?:all|essential)(?:;|$)/.test(c.req.header('cookie') || '');
   const cookies = decided && !c.get('preview') && !['/cookie-policy', '/page/cookie-policy'].includes(url.pathname) ? null : cookieBanner(s);
-  const menu = headerMenu(s, cats);
-  const footer = footerMenu(s);
+  const menu = headerMenu(s, cats).filter(keepLink).map((i) => ({ ...i, children: i.children.filter(keepLink) }));
+  const footer = footerMenu(s).map((col) => ({ ...col, links: col.links.filter(keepLink) }));
   const ext = (href) => (/^https?:/i.test(href) ? raw('target="_blank" rel="noopener"') : '');
   // Un menu déroulant est « actif » si l'une de ses pages est affichée (ou une fiche produit pour le menu boutique)
   const ddActive = (it) => it.children.some((ch) => isCurrent(ch.href, url.pathname)) || (active === 'shop' && (it.auto_categories || it.href === '/products'));
@@ -79,8 +85,8 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="stylesheet" href="/css/site.css?v=24">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=21" defer></script>
-${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=4" defer></script>` : ''}
+<script src="/js/site.js?v=22" defer></script>
+${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=5" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
@@ -152,7 +158,7 @@ ${bare ? '' : html`<footer class="ftr" data-section="footer">
   </div>
   <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>${s.footer_copyright || 'LOCO Clothings'}</strong></div></div>
 </footer>
-${cookies ? html`<div class="cookie-bar" data-cookie-bar hidden role="dialog" aria-label="Cookies">
+${cookies ? html`<div class="cookie-bar" data-cookie-bar data-section="cookies" hidden role="dialog" aria-label="Cookies">
   <p>${cookies.text} <a href="/cookie-policy">Cookie Policy</a></p>
   <div class="cookie-btns"><button type="button" class="btn btn-outline" data-cookie="essential">Essential only</button><button type="button" class="btn btn-light" data-cookie="all">Accept</button></div>
 </div>` : ''}

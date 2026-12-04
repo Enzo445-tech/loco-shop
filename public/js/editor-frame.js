@@ -1,7 +1,7 @@
 // Script chargé dans l'aperçu de l'éditeur : survol et clic sur les zones modifiables
 (() => {
   if (window.parent === window) return;
-  const LABELS = { banner: "Bandeau d'annonce", header: 'En-tête : logo et menu', footer: 'Pied de page', page: 'Contenu de la page', notfound: 'Page introuvable (404)', closed: 'Page boutique fermée', home: 'Section' };
+  const LABELS = { banner: "Bandeau d'annonce", header: 'En-tête : logo et menu', footer: 'Pied de page', page: 'Contenu de la page', notfound: 'Page introuvable (404)', closed: 'Page boutique fermée', cookies: 'Bandeau cookies', home: 'Section' };
   const style = document.createElement('style');
   style.textContent = `
     [data-section]{position:relative;cursor:pointer}
@@ -11,6 +11,7 @@
     .ed-tag{position:absolute;z-index:61;top:0;left:0;background:#005bd3;color:#fff;font:600 12px/1 -apple-system,system-ui,sans-serif;padding:5px 8px;pointer-events:none;opacity:0;transition:opacity .12s;text-transform:none;letter-spacing:0}
     [data-section]:hover>.ed-tag,[data-section].ed-on>.ed-tag{opacity:1}
     .hdr[data-section]{position:sticky}
+    .cookie-bar[data-section]{position:fixed}
     [data-section=home],[data-section=page],[data-section=footer]{scroll-margin-top:90px}`;
   document.head.append(style);
   const send = (msg) => window.parent.postMessage({ source: 'loco-frame', ...msg }, location.origin);
@@ -41,6 +42,8 @@
     if (e.origin !== location.origin || e.data?.source !== 'loco-editor') return;
     const { type, section, id, slide } = e.data;
     if (type === 'highlight') {
+      const bar = document.querySelector('[data-cookie-bar]');
+      if (bar) bar.hidden = section !== 'cookies';
       document.querySelectorAll('.ed-on').forEach((x) => x.classList.remove('ed-on'));
       const el = document.querySelector(`[data-section="${section}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}`);
       if (el) {

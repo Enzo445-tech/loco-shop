@@ -308,14 +308,33 @@
     try { choice = JSON.parse(localStorage.getItem('loco_consent') || 'null'); } catch { /* stockage indisponible */ }
     const cookieChoice = (document.cookie.match(/(?:^|;\s*)loco_consent=(all|essential)/) || [])[1];
     if (choice?.v && !cookieChoice) remember(choice.v === 'all' ? 'all' : 'essential'); // choix fait avant ce changement
-    if ((!choice && !cookieChoice) || location.search.includes('_preview=1')) cb.hidden = false;
+    const preview = location.search.includes('_preview=1');
+    // Dans l'aperçu de l'éditeur, le bandeau ne s'affiche que quand on règle les cookies (editor-frame.js)
+    if (!preview && !choice && !cookieChoice) cb.hidden = false;
     $$('[data-cookie]', cb).forEach((b) => b.addEventListener('click', () => {
+      if (preview) return;
       try { localStorage.setItem('loco_consent', JSON.stringify({ v: b.dataset.cookie, at: new Date().toISOString() })); } catch { /* ignoré */ }
       remember(b.dataset.cookie === 'all' ? 'all' : 'essential');
       cb.hidden = true;
     }));
-    // Lien « Cookie Settings » de la page Cookie Policy : rouvre le bandeau
-    $$('[data-cookie-settings], a[href="/cookie-policy#settings"]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); cb.hidden = false; }));
+    // Lien « Change my cookie settings » (Cookie Policy) : rouvre le bandeau
+    const openBar = () => { cb.hidden = false; cb.querySelector('button')?.focus({ preventScroll: true }); };
+    const isSettingsLink = (a) => {
+      if (!a) return false;
+      if (a.hasAttribute('data-cookie-settings')) return true;
+      try {
+        const u = new URL(a.getAttribute('href') || '', location.href);
+        return u.origin === location.origin && u.hash === '#settings' && /^\/(page\/)?cookie-policy\/?$/.test(u.pathname);
+      } catch { return false; }
+    };
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a, [data-cookie-settings]');
+      if (preview || !isSettingsLink(a)) return;
+      e.preventDefault();
+      openBar();
+    });
+    if (!preview && location.hash === '#settings') openBar();
+    addEventListener('hashchange', () => { if (!preview && location.hash === '#settings') openBar(); });
   }
 
   // ---------- Commande confirmée : vider le panier ----------

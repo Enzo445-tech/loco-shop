@@ -2,7 +2,7 @@
 import { notifyReturn } from './email.js';
 import { readToken, signToken } from './admin/auth.js';
 import { getSettings } from './db.js';
-import { longDate, RETURN_WINDOW_DAYS, returnDeadline } from './legal.js';
+import { holidayActive, longDate, RETURN_WINDOW_DAYS, returnDeadline, returnExtension } from './legal.js';
 
 export const REASONS = [
   'Too small', 'Too big', 'Not as pictured or described', 'Damaged or defective',
@@ -52,17 +52,22 @@ export async function lookupOrder(env, body) {
     throw new ReturnError('This order cannot be returned online. Please contact us and we will help you.');
   }
   // Délai dépassé : pas de jeton, le formulaire affiche un encadré qui explique pourquoi
-  const dl = returnDeadline(order, await getSettings(env.DB));
+  const settings = await getSettings(env.DB);
+  const dl = returnDeadline(order, settings);
+  // Prolongation des fêtes en cours mais commande hors période : on dit pourquoi elle ne s'applique pas
+  const ext = returnExtension(settings);
+  const holiday = holidayActive(settings) && !dl.eligible
+    ? { from: longDate(ext.from), ordersUntil: longDate(ext.ordersUntil), until: longDate(ext.until), page: `/page/${ext.page}` } : null;
   if (dl.expired) {
     return { expired: {
       number: order.number, name: order.first_name, days: RETURN_WINDOW_DAYS, basis: dl.basis,
-      since: longDate(dl.since), deadline: longDate(dl.deadline), extended: dl.extended,
+      since: longDate(dl.since), deadline: longDate(dl.deadline), extended: dl.extended, holiday,
     } };
   }
   const items = await returnableItems(env.DB, order.id);
   if (!items.some((i) => i.max > 0)) throw new ReturnError('A return has already been requested for every item of this order. Please contact us if you need help.');
   const token = await signToken(env, 'returns', String(order.id), Date.now() + TOKEN_HOURS * 3600e3);
-  return { token, order: { number: order.number, name: order.first_name }, items };
+  return { token, order: { number: order.number, name: order.first_name, deadline: dl.deadline ? longDate(dl.deadline) : '', extended: dl.extended }, items };
 }
 
 const orderFromToken = async (env, token) => {

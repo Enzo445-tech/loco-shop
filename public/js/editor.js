@@ -417,7 +417,7 @@
     return [head('Bandeau cookies', 'Le petit encadré en bas de l\'écran à la première visite.'), el('div', { class: 'ep-body' },
       toggle('Afficher le bandeau cookies', () => state.cookie_banner, (v) => { state.cookie_banner = v; }),
       text('Message', () => state.cookie_text, (v) => { state.cookie_text = v; }, { multi: true, max: 400, hint: 'Un lien vers la page Cookie Policy est ajouté à la fin. Le client choisit « Accept » ou « Essential only » ; son choix est gardé et le bandeau ne revient plus.' }),
-      el('p', { class: 'ef-h' }, 'Dans l\'aperçu, le bandeau reste toujours visible pour que tu puisses le voir.'))];
+      el('p', { class: 'ef-h' }, 'Dans l\'aperçu, le bandeau n\'apparaît que lorsque ce panneau est ouvert.'))];
   }
 
   function menuItemBody(it) {

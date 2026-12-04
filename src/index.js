@@ -5,6 +5,7 @@ import { serveStatic } from './static.js';
 import admin from './admin/index.js';
 import postmark from './postmark.js';
 import { get404, getClosed, isClosed } from './special.js';
+import { fillHolidayDates, holidayActive, returnExtension } from './legal.js';
 import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadReturnFile } from './returns.js';
 import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
@@ -215,6 +216,10 @@ const textPage = (slug, active) => async (c) => {
   const draftPage = c.get('preview')?.pages?.[slug || c.req.param('slug')];
   if (page && draftPage) page = { ...page, ...draftPage };
   if (!page) return c.notFound();
+  // Page des retours des fêtes : visible seulement pendant la prolongation (l'admin connectée la voit toujours)
+  const s = c.get('settings');
+  if (page.slug === returnExtension(s).page && !holidayActive(s) && !c.get('preview') && !await isLoggedIn(c)) return c.notFound();
+  page = { ...page, title: fillHolidayDates(page.title, s), body_html: fillHolidayDates(page.body_html, s) };
   return c.html(layout(c, { title: page.title, active: active && page.slug === 'faq' ? 'faq' : '', body: textPageView(page) }));
 };
 app.get('/page/:slug', textPage(null, true));
@@ -298,7 +303,7 @@ app.post('/contact', async (c) => {
 app.get('/returns', (c) => c.html(layout(c, {
   title: 'Returns', description: 'Request a return or an exchange for your LOCO Clothings order.',
   body: returnsView({ reasons: REASONS, maxPhotos: MAX_PHOTOS, siteKey: turnstileKey(c.env) }),
-  scripts: ['/js/returns.js?v=4', ...(turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [])],
+  scripts: ['/js/returns.js?v=5', ...(turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [])],
 })));
 const returnsApi = (fn) => async (c) => {
   try { return c.json(await fn(c)); } catch (e) {
@@ -441,7 +446,8 @@ app.get('/sitemap.xml', async (c) => {
   const urls = ['/', '/products', '/contact', '/returns',
     ...c.get('categories').map((x) => `/category/${x.slug}`),
     ...products.map((p) => `/product/${p.slug}`),
-    ...pages.map((p) => (p.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${p.slug}`))];
+    ...pages.filter((p) => holidayActive(c.get('settings')) || p.slug !== returnExtension(c.get('settings')).page)
+      .map((p) => (p.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${p.slug}`))];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${origin}${u}</loc></url>`).join('\n')}\n</urlset>`;
   return c.body(xml, 200, { 'content-type': 'application/xml' });
 });

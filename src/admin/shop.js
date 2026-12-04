@@ -1,5 +1,5 @@
 // Admin : onglet « Boutique » — apparence, diaporama, pages, codes promo, livraison, sauvegardes
-import { RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension } from '../legal.js';
+import { holidayActive, RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension, usDate } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { GRID_WEIGHTS, quote, quoteGrid, sendcloudConfigured, sendcloudReasonFr } from '../sendcloud.js';
@@ -267,7 +267,33 @@ const securityCard = (sec) => html`
     <p class="hint">Utile si tu t'es connectée sur un ordinateur qui n'est pas le tien, ou si tu as perdu ton téléphone.</p>
   </section>`;
 
-const generalView = (s, sec) => html`
+// Carte « Prolongation des fêtes » : dates + page Holiday Returns (affichée sur le site seulement pendant la période)
+const holidayCard = (s, pages) => {
+  const e = returnExtension(s);
+  const live = holidayActive(s);
+  const pg = pages.find((p) => p.slug === e.page);
+  const fr = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return html`
+      <div class="hol">
+        <label class="check"><input type="checkbox" name="return_ext_on" value="1" ${checked(e.on)}> <b>Prolongation des retours (fêtes de fin d'année)</b></label>
+        <div class="grid3">
+          <label class="fld"><span>Commandes passées à partir du</span><input type="date" name="return_ext_from" value="${e.from}"></label>
+          <label class="fld"><span>jusqu'au (inclus)</span><input type="date" name="return_ext_orders_until" value="${e.ordersUntil}"></label>
+          <label class="fld"><span>Retour possible jusqu'au</span><input type="date" name="return_ext_until" value="${e.until}"></label>
+        </div>
+        <p class="hint">Exemple avec ces dates : une commande passée entre le ${fr(e.from)} et le ${fr(e.ordersUntil)} peut être retournée jusqu'au <b>${fr(e.until)}</b>, ou plus tard si ses ${RETURN_WINDOW_DAYS} jours normaux finissent après. Une commande passée avant ou après garde ses ${RETURN_WINDOW_DAYS} jours normaux.</p>
+        <label class="fld"><span>Page qui explique la prolongation</span><select name="return_ext_page">
+          ${pages.map((p) => html`<option value="${p.slug}" ${p.slug === e.page ? 'selected' : ''}>${p.title}</option>`)}
+          ${pg ? '' : html`<option value="${e.page}" selected>(page introuvable : ${e.page})</option>`}
+        </select></label>
+        <p class="hint">${live
+          ? html`<span class="badge b-green">Visible sur le site</span> La page${pg ? html` « ${pg.title} »` : ''}, son lien dans le pied de page et le message du bandeau qui y renvoie sont affichés jusqu'au ${fr(e.until)} inclus. <a href="/page/${e.page}" target="_blank" rel="noopener">Voir la page</a>`
+          : html`<span class="badge b-grey">Masquée sur le site</span> ${e.on ? `La période est terminée (${fr(e.until)}) :` : 'Prolongation désactivée :'} la page, son lien dans le pied de page et le message du bandeau qui y renvoie sont cachés aux visiteurs (toi, connectée, tu vois encore la page).`}</p>
+        <p class="hint">Dates automatiques dans le texte de la page et du bandeau : écris <code>{{holiday_from}}</code>, <code>{{holiday_orders_until}}</code> ou <code>{{holiday_until}}</code>, le site affiche à la place la date en anglais (ex. ${usDate(e.until)}) et la change toute seule quand tu modifies les dates ici.</p>
+      </div>`;
+};
+
+const generalView = (s, sec, pages = []) => html`
   ${head('general', 'Réglages')}
   <form method="post" action="/admin/shop/settings" class="settings">
     <input type="hidden" name="section" value="general">
@@ -289,12 +315,7 @@ const generalView = (s, sec) => html`
     <section class="card">
       <h2>Délai de retour</h2>
       <p class="hint">Le client a <b>${RETURN_WINDOW_DAYS} jours à partir de la réception</b> pour demander un retour. La réception = la date où tu passes la commande « Livrée » ; sinon, la date d'expédition + ${TRANSIT_DAYS} jours d'acheminement. Une fois le délai passé, le formulaire de retour affiche un encadré qui explique que ce n'est plus possible.</p>
-      <label class="check"><input type="checkbox" name="return_ext_on" value="1" ${checked(returnExtension(s).on)}> Prolongation des retours (fêtes de fin d'année)</label>
-      <div class="grid2">
-        <label class="fld"><span>Pour les commandes passées à partir du</span><input type="date" name="return_ext_from" value="${returnExtension(s).from}"></label>
-        <label class="fld"><span>Retour possible jusqu'au</span><input type="date" name="return_ext_until" value="${returnExtension(s).until}"></label>
-      </div>
-      <p class="hint">Le délai le plus long des deux s'applique. Pense à mettre la page « Holiday Returns » d'accord avec ces dates.</p>
+      ${holidayCard(s, pages)}
     </section>
     <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
   </form>
@@ -304,7 +325,8 @@ export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
   admin.get('/shop', (c) => page(c, { title: 'Apparence', active: 'look', body: lookView(settings(c)) }));
-  admin.get('/shop/general', async (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c), await securityInfo(c)) }));
+  admin.get('/shop/general', async (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c), await securityInfo(c),
+    (await c.env.DB.prepare('SELECT slug, title FROM pages ORDER BY title').all()).results) }));
   admin.post('/security/logout-all', async (c) => {
     await logoutEverywhere(c);
     return c.redirect('/admin/login', 303);
@@ -356,6 +378,8 @@ export function shopRoutes(admin, page) {
       out.return_ext_on = f.return_ext_on ? '1' : '0';
       if (day('return_ext_from')) out.return_ext_from = day('return_ext_from');
       if (day('return_ext_until')) out.return_ext_until = day('return_ext_until');
+      if (day('return_ext_orders_until')) out.return_ext_orders_until = day('return_ext_orders_until');
+      if (/^[a-z0-9-]{1,80}$/.test(one('return_ext_page'))) out.return_ext_page = one('return_ext_page');
     } else if (section === 'shipping') {
       const back = (msg) => c.redirect('/admin/shop/shipping?err=' + encodeURIComponent(msg), 303);
       let profile;
