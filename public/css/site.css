@@ -711,3 +711,5 @@ html.relay-open { overflow: hidden; }
 .spacer > .container { width: 100%; }
 .spacer-line { margin: 0; border: 0; border-top: 1px solid var(--line); }
 .egg { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.ftr-note { color: var(--muted); margin-left: .5em; }
+.ftr-note::before { content: "·"; margin-right: .5em; }

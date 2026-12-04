@@ -27,8 +27,15 @@
 .vos-game { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; cursor: default; user-select: none; -webkit-user-select: none; }
 .vos-game[hidden] { display: none; }
 .vos-hud { font-size: 13px; letter-spacing: .03em; white-space: pre; }
-.vos-pre { margin: 0; font: inherit; font-size: clamp(11px, 3.2vw, 15px); line-height: 1.15; touch-action: none; }
-.vos-pre.is-hit { background: #fff; color: #000; }
+.vos-legend { font-size: 12px; opacity: .7; text-align: center; }
+/* Écran du jeu : petite résolution agrandie en gros pixels, avec des lignes de vieil écran */
+.vos-frame { position: relative; width: min(100%, 400px, calc((100dvh - 330px) * 1.25)); border: 2px solid #fff; line-height: 0; }
+.vos-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, .22) 2px 3px); }
+.vos-cv { width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; outline: none; display: block; }
+.vos-snd { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 22px; height: 18px; padding: 1px 3px; display: grid; place-items: center;
+  background: #fff; color: #000; border: 2px solid #000; box-shadow: 0 0 0 4px #fff; cursor: pointer; }
+.vos-snd svg { width: 13px; height: 13px; }
+.vos-snd:hover { background: #000; color: #fff; }
 .vos-pads { display: none; gap: 12px; width: 100%; max-width: 360px; }
 .vos-pad { flex: 1; height: 52px; background: #000; color: #fff; border: 2px solid #fff; font: 22px var(--mono, monospace); touch-action: none; cursor: pointer; }
 .vos-pad:active { background: #fff; color: #000; }

@@ -32,6 +32,7 @@ const CLEAN = {
   logo_key: key,
   favicon_key: key,
   footer_copyright: (v) => str(v, 80) || 'LOCO Clothings',
+  footer_note: (v) => str(v, 160),
   instagram_url: https,
   tiktok_url: https,
   site_title: (v) => str(v, 80),
@@ -61,7 +62,7 @@ function editorState(settings, draft, legacySlides) {
     banner_messages: bannerMessages(s), banner_interval: bannerInterval(s),
     cookie_banner: s.cookie_banner !== '0', cookie_text: s.cookie_text || DEFAULT_COOKIE_TEXT,
     logo_key: s.logo_key || '', favicon_key: s.favicon_key || '',
-    footer_copyright: s.footer_copyright || 'LOCO Clothings',
+    footer_copyright: s.footer_copyright || 'LOCO Clothings', footer_note: s.footer_note || '',
     instagram_url: s.instagram_url || '', tiktok_url: s.tiktok_url || '',
     site_title: s.site_title || '', seo_description: s.seo_description || '',
     page_404: get404(s), closed_page: getClosed(s), shop_closed: s.shop_closed === '1',
@@ -75,7 +76,7 @@ const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=16" defer></script>
-<script src="/admin-assets/editor.js?v=15" defer></script>
+<script src="/admin-assets/editor.js?v=16" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">

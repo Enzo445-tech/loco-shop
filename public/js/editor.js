@@ -579,7 +579,8 @@
       el('p', { class: 'ef-l' }, 'Réseaux sociaux'),
       text('Lien Instagram', () => state.instagram_url, (v) => { state.instagram_url = v; }, { max: 300, ph: 'https://instagram.com/…', hint: 'Vide = icône cachée' }),
       text('Lien TikTok', () => state.tiktok_url, (v) => { state.tiktok_url = v; }, { max: 300, ph: 'https://tiktok.com/@…' }),
-      text(`Copyright (après « © ${new Date().getFullYear()} »)`, () => state.footer_copyright, (v) => { state.footer_copyright = v; }, { max: 80 }))];
+      text(`Copyright (après « © ${new Date().getFullYear()} »)`, () => state.footer_copyright, (v) => { state.footer_copyright = v; }, { max: 80 }),
+      text('Petite phrase à côté du copyright', () => state.footer_note, (v) => { state.footer_note = v; }, { max: 160, ph: 'Vide = pas de phrase' }))];
   }
 
   const PRESETS = {
