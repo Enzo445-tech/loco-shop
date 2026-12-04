@@ -308,10 +308,17 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Produit mis en avant, retouche** (à sa demande : section trop haute, photos trop zoomées) : photo **jamais rognée**, dans ses proportions d'origine (`width/height: auto`, `max-height: min(56vh, 480px)`, centrée dans sa colonne), colonnes 1fr / 1fr, marges réduites.
    - Versions : site.css v=30, site.js v=26, admin.css v=50, editor.js v=15, editor-frame.js v=6.
 
+41. **Easter egg « Virtual OS »** (4 décembre 2026, imaginé avec elle, tous les textes validés par elle) : **3 clics rapides sur le copyright** du pied de page (`<span class="egg" data-egg>` dans `layout.js`, détection dans `site.js`) chargent `public/js/terminal.js` + `public/css/terminal.css` (déclarés dans `src/static.js`, chargés seulement à ce moment-là).
+   - Fenêtre de vieil ordinateur au milieu de l'écran (`<dialog class="vos">`), noir et blanc, barre rayée « virtual_os.exe » + petite croix, site flouté derrière (`::backdrop`). Accueil « Virtual OS / type /help to start ». Fermeture : croix, Échap, clic sur le fond, `/exit`.
+   - Commandes : `/help`, `/shop` (produits en ligne via `GET /api/terminal/shop`, `RL_LOOSE`, vide si boutique fermée ; taper un numéro ou un nom ouvre la fiche), `/play`, `/clear`, `/exit` ; flèche haut = commande précédente. Commande sans « / » → « Almost. It's /x… ». Mots spéciaux (`SPECIAL` : sudo, rm -rf, hack, promo/discount/code, hello, free, love). Commande inconnue : phrase moqueuse au hasard (`WRONG_LINES`), 3 erreurs d'affilée → `THREE_WRONG`.
+   - **Jeu « Catch the Drop »** (`/play`) : grille texte 30 × 15, des pièces tombent (`-o-`, `(O)`, `[H]`, `{T}`, `o|o`), sac `\_LOCO_/` en bas, éviter « SOLD OUT » (3 vies), accélère avec le score. Clavier ← → (ou Q/A, D), téléphone : boutons ← → ou toucher la moitié gauche / droite. Fin : score + meilleur score (`localStorage loco_vos_best`) + phrase au hasard (`END_LINES`, 18 phrases) ; record ≥ 40 → `GOOD_LINE` ; 5e partie → `FIFTH_LINE`. Échap pendant la partie = abandon (« Game aborted. Coward. »). **Aucun code promo** (c'est la blague).
+   - Dans l'aperçu de l'éditeur, les clics sont bloqués : le terminal ne s'ouvre pas (voulu).
+   - Versions : site.css v=31, site.js v=27, terminal.js/css v=1.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0024 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=30, site.js v=26, admin.css v=50, admin.js v=29, editor.js v=15, editor-frame.js v=6, returns.js v=5.
+- Versions des fichiers : site.css v=31, site.js v=27, terminal.js v=1, terminal.css v=1, admin.css v=50, admin.js v=29, editor.js v=15, editor-frame.js v=6, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

@@ -125,10 +125,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=30">
+<link rel="stylesheet" href="/css/site.css?v=31">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=26" defer></script>
+<script src="/js/site.js?v=27" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=6" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
@@ -199,7 +199,7 @@ ${bare ? '' : html`<footer class="ftr" data-section="footer">
       ${s.tiktok_url ? html`<a href="${s.tiktok_url}" target="_blank" rel="noopener" aria-label="TikTok">${icons.tiktok()}</a>` : ''}
     </div>
   </div>
-  <div class="ftr-bottom"><div class="container">© ${new Date().getFullYear()} <strong>${s.footer_copyright || 'LOCO Clothings'}</strong></div></div>
+  <div class="ftr-bottom"><div class="container"><span class="egg" data-egg>© ${new Date().getFullYear()} <strong>${s.footer_copyright || 'LOCO Clothings'}</strong></span></div></div>
 </footer>
 ${cookies ? html`<div class="cookie-bar" data-cookie-bar data-section="cookies" hidden role="dialog" aria-label="Cookies">
   <p>${cookies.text} <a href="/cookie-policy">Cookie Policy</a></p>

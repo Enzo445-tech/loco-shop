@@ -35,7 +35,7 @@ const app = new Hono();
 const LIMITS = [
   [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points' || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
-  [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
+  [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search' || p === '/api/terminal/shop', 'RL_LOOSE'],
   // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
   [(m, p) => m === 'POST' && p.startsWith('/postmark/api/'), 'RL_MEDIUM'],
   [(m, p) => p.startsWith('/postmark/api/'), 'RL_LOOSE'],
@@ -238,6 +238,15 @@ app.get('/api/search', async (c) => {
     items: all.slice(0, 5).map((p) => ({ name: p.name, url: `/product/${p.slug}`, image: media(p.image_key), price: money(p.price_cents),
       was: p.compare_at_cents > p.price_cents ? money(p.compare_at_cents) : '', soldOut: p.stock <= 0 })),
   });
+});
+
+// Easter egg (terminal du pied de page) : commande /shop = produits en ligne
+app.get('/api/terminal/shop', async (c) => {
+  if (isClosed(await getSettings(c.env.DB))) return c.json({ items: [] });
+  const all = await listProducts(c.env.DB, { sort: 'newest', limit: 60 });
+  c.header('cache-control', 'no-store');
+  return c.json({ items: all.map((p) => ({ name: p.name, url: `/product/${p.slug}`, price: money(p.price_cents), soldOut: p.stock <= 0,
+    available: p.sales_at ? new Date(p.sales_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).replace('/', '.') : '' })) });
 });
 
 const textPage = (slug, active) => async (c) => {

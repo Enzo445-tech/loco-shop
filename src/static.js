@@ -2,6 +2,8 @@
 import siteCss from '../public/css/site.css';
 import siteJs from '../public/js/site.js';
 import returnsJs from '../public/js/returns.js';
+import terminalJs from '../public/js/terminal.js';
+import terminalCss from '../public/css/terminal.css';
 import adminCss from '../public/css/admin.css';
 import adminJs from '../public/js/admin.js';
 import adminSw from '../public/js/admin-sw.js';
@@ -24,6 +26,8 @@ const year = 'public, max-age=31536000, immutable';
 const files = {
   '/css/site.css': [siteCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/js/site.js': [siteJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/js/terminal.js': [terminalJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/css/terminal.css': [terminalCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/js/returns.js': [returnsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.css': [adminCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.js': [adminJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],

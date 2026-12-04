@@ -256,6 +256,22 @@
     });
   });
 
+  // ---------- Easter egg : 3 clics rapides sur le copyright du pied de page = terminal ----------
+  const egg = $('[data-egg]');
+  if (egg) {
+    let clicks = [];
+    let loading = null;
+    const load = () => loading || (loading = new Promise((ok, ko) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/css/terminal.css?v=1'; document.head.append(css);
+      const js = document.createElement('script'); js.src = '/js/terminal.js?v=1'; js.onload = ok; js.onerror = () => { loading = null; ko(); }; document.head.append(js);
+    }));
+    egg.addEventListener('click', () => {
+      const now = Date.now();
+      clicks = clicks.filter((t) => now - t < 900).concat(now);
+      if (clicks.length >= 3) { clicks = []; load().then(() => window.LocoTerminal && window.LocoTerminal.open()).catch(() => {}); }
+    });
+  }
+
   // ---------- Sections vidéo : lecture seulement quand elles sont à l'écran ----------
   const vids = $$('[data-vid]');
   if (vids.length) {

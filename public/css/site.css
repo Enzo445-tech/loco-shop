@@ -710,3 +710,4 @@ html.relay-open { overflow: hidden; }
 .spacer { display: flex; align-items: center; }
 .spacer > .container { width: 100%; }
 .spacer-line { margin: 0; border: 0; border-top: 1px solid var(--line); }
+.egg { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
