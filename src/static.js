@@ -4,6 +4,7 @@ import siteJs from '../public/js/site.js';
 import returnsJs from '../public/js/returns.js';
 import adminCss from '../public/css/admin.css';
 import adminJs from '../public/js/admin.js';
+import adminSw from '../public/js/admin-sw.js';
 import editorJs from '../public/js/editor.js';
 import editorFrameJs from '../public/js/editor-frame.js';
 import statsJs from '../public/js/stats.js';
@@ -26,6 +27,8 @@ const files = {
   '/js/returns.js': [returnsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.css': [adminCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.js': [adminJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  // Notifications de l'admin : doit pouvoir agir sur tout /admin
+  '/admin-assets/sw.js': [adminSw, 'text/javascript; charset=utf-8', 'no-cache', { 'service-worker-allowed': '/admin' }],
   '/admin-assets/editor.js': [editorJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/editor-frame.js': [editorFrameJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/stats.js': [statsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
@@ -45,5 +48,5 @@ const files = {
 export function serveStatic(path) {
   const f = files[path];
   if (!f) return null;
-  return new Response(f[0], { headers: { 'content-type': f[1], 'cache-control': f[2] } });
+  return new Response(f[0], { headers: { 'content-type': f[1], 'cache-control': f[2], ...(f[3] || {}) } });
 }

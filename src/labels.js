@@ -234,9 +234,19 @@ export async function cancelLabel(env, o) {
   await addEvent(env.DB, o.id, 'note', isDemoLabel(o) ? 'Étiquette de démonstration annulée' : 'Étiquette Sendcloud annulée (remboursée par Sendcloud si le colis n\'a pas été pris en charge)');
 }
 
-// Changement de statut (+ e-mail au client). Renvoie la promesse d'e-mail (à passer à waitUntil)
+// Changement de statut (+ e-mail au client). Renvoie { wait: promesse de l'e-mail } (à passer à waitUntil)
 const ALLOWED = { paid: ['preparing', 'cancelled'], preparing: ['paid', 'cancelled'], shipped: ['delivered'] };
-export async function changeStatus(env, order, to, from = '') {
+// E-mail parti seulement si, après le délai (fenêtre « Annuler » de l'admin), la commande est toujours dans ce statut
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+// Renvoyé dans une « boîte » : sinon `await changeStatus()` attendrait aussi le délai de l'e-mail
+const box = (p) => ({ wait: p });
+async function mailIfStill(env, orderId, status, key, delayMs) {
+  if (delayMs) await sleep(delayMs);
+  const o = await env.DB.prepare('SELECT status FROM orders WHERE id = ?').bind(orderId).first();
+  if (o?.status === status) await notifyOrder(env, key, orderId);
+}
+
+export async function changeStatus(env, order, to, from = '', { delayMs = 0 } = {}) {
   const db = env.DB;
   if (!(ALLOWED[order.status] || []).includes(to)) throw new LabelError('Ce changement de statut n\'est pas possible.');
   const upd = await db.prepare(`UPDATE orders SET status = ?, updated_at = datetime('now')${to === 'delivered' ? ", delivered_at = datetime('now')" : ''} WHERE id = ? AND status = ?`)
@@ -245,11 +255,11 @@ export async function changeStatus(env, order, to, from = '') {
   if (to === 'cancelled') await restock(db, order.id);
   await addEvent(db, order.id, 'status', `Statut : ${STATUS_FR[order.status]} → ${STATUS_FR[to]}${to === 'cancelled' ? ' (stock remis)' : ''}${from ? ` (${from})` : ''}`);
   const mail = { preparing: 'order_preparing', delivered: 'order_delivered', cancelled: 'order_cancelled' }[to];
-  return mail ? notifyOrder(env, mail, order.id) : null;
+  return mail ? box(mailIfStill(env, order.id, to, mail, delayMs)) : null;
 }
 
 // Marquer expédiée (+ e-mail « expédiée »). Renvoie la promesse d'e-mail
-export async function shipOrder(env, order, { carrier, tracking = '', from = '' } = {}) {
+export async function shipOrder(env, order, { carrier, tracking = '', from = '', delayMs = 0 } = {}) {
   const db = env.DB;
   if (!['paid', 'preparing'].includes(order.status)) throw new LabelError('Cette commande ne peut pas être expédiée.');
   const c = ['mondialrelay', 'colissimo', 'other'].includes(carrier) ? carrier : 'other';
@@ -261,5 +271,5 @@ export async function shipOrder(env, order, { carrier, tracking = '', from = '' 
     .bind(c, t || '', url || '', order.id).run();
   if (upd.meta.changes !== 1) throw new LabelError('La commande a changé entre-temps, recharge la page.');
   await addEvent(db, order.id, 'shipped', `Expédiée${t ? ` — suivi ${t}` : ' (sans numéro de suivi)'}${from ? ` (${from})` : ''}`);
-  return notifyOrder(env, 'order_shipped', order.id);
+  return box(mailIfStill(env, order.id, 'shipped', 'order_shipped', delayMs));
 }

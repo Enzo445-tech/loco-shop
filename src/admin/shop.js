@@ -1,7 +1,7 @@
-// Admin : onglet « Boutique » — apparence, diaporama, pages, codes promo, livraison, sauvegardes
+// Admin : Paramètres (TVA, délai de retour, sécurité), codes promo, livraison, sauvegardes
+// (l'apparence, le diaporama, les menus et les pages se modifient dans l'éditeur visuel : src/admin/editor.js)
 import { holidayActive, RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension, usDate } from '../legal.js';
 import { html, raw } from 'hono/html';
-import { media } from '../views/layout.js';
 import { GRID_WEIGHTS, quote, quoteGrid, sendcloudConfigured, sendcloudReasonFr } from '../sendcloud.js';
 import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
@@ -9,13 +9,12 @@ import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
 import { eur, icon } from './views.js';
 import { logoutEverywhere, securityInfo } from './auth.js';
-import { frDate, isFuture, parisInputToUtc, sanitizeHtml, slugify } from './sanitize.js';
+import { frDate, isFuture, parisInputToUtc } from './sanitize.js';
 
-const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], look: ['Apparence', 'Logo, bandeau, citation, réseaux sociaux et référencement.'], slides: ['Diaporama', "Le grand bandeau défilant en haut de l'accueil."], pages: ['Pages', 'FAQ, conditions de vente, pages légales et tes propres pages.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison', 'Où tu livres et combien ça coûte au client.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
+const TITLES = { general: ['Paramètres', 'Informations générales sur ton entreprise.'], promos: ['Codes promo', 'Réductions que tes clients tapent au moment de payer.'], shipping: ['Livraison', 'Où tu livres et combien ça coûte au client.'], backups: ['Sauvegardes', 'Copies de sécurité de toute la boutique.'] };
 const head = (tab, _t, actions = '') => html`
   <header class="ph"><div><h1>${TITLES[tab][0]}</h1><p class="muted">${TITLES[tab][1]}</p></div>${actions}</header>`;
 
-const euros = (cents) => (cents === '' || cents == null ? '' : (Number(cents) / 100).toFixed(2).replace('.', ','));
 const toCents = (v) => {
   const s = String(v ?? '').replace(/\s|€/g, '').replace(',', '.');
   if (s === '') return null;
@@ -24,72 +23,7 @@ const toCents = (v) => {
 };
 const checked = (b) => (b ? raw('checked') : '');
 const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-const validKey = (k) => (typeof k === 'string' && /^[\w./-]{1,200}$/.test(k) ? k : '');
-const validLink = (u) => { const s = String(u || '').trim().slice(0, 300); return /^(https?:\/\/|\/|mailto:)/i.test(s) ? s : ''; };
 
-// Choix d'une image (envoyée tout de suite, la clé est gardée dans un champ caché)
-const imagePicker = (name, key, dir, { max = 1600, wide = false, hint = '' } = {}) => html`
-  <div class="imgpick ${wide ? 'wide' : ''}" data-imgpick data-dir="${dir}" data-max="${max}">
-    <div class="imgpick-preview" data-preview>${key ? html`<img src="${media(key)}" alt="">` : html`<span>Aucune image</span>`}</div>
-    <input type="hidden" name="${name}" value="${key || ''}">
-    <div class="imgpick-actions">
-      <label class="btn small">Choisir une image<input type="file" accept="image/*" hidden></label>
-      <button type="button" class="link" data-imgpick-clear ${key ? '' : raw('hidden')}>Retirer</button>
-      ${hint ? html`<p class="hint">${hint}</p>` : ''}
-    </div>
-  </div>`;
-
-// ---------- Apparence ----------
-const lookView = (s) => html`
-  ${head('look', '', html`<a class="btn" href="/" target="_blank" rel="noopener">${icon('external')}Voir le site</a>`)}
-  <form method="post" action="/admin/shop/settings" class="settings">
-    <input type="hidden" name="section" value="look">
-    <div class="cols wide">
-      <div>
-        <section class="card">
-          <h2>Bandeau en haut du site</h2>
-          <label class="check"><input type="checkbox" name="banner_enabled" value="1" ${checked(s.banner_enabled === '1')}> Afficher le bandeau</label>
-          <label class="fld"><span>Texte</span><input name="banner_text" value="${s.banner_text || ''}" maxlength="200" placeholder="ex. Free shipping in the EU."></label>
-          <div class="grid2">
-            <label class="fld"><span>Texte du lien (facultatif)</span><input name="banner_link_text" value="${s.banner_link_text || ''}" maxlength="40" placeholder="ex. Learn more"></label>
-            <label class="fld"><span>Adresse du lien</span><input name="banner_link" value="${s.banner_link || ''}" maxlength="300" placeholder="ex. /page/faq ou https://…"></label>
-          </div>
-        </section>
-        <section class="card">
-          <h2>Citation de l'accueil</h2>
-          <label class="fld"><span>Texte affiché sous les produits (vide = pas de citation)</span><textarea name="quote" rows="2" maxlength="300">${s.quote || ''}</textarea></label>
-        </section>
-        <section class="card">
-          <h2>Réseaux sociaux (pied de page)</h2>
-          <div class="grid2">
-            <label class="fld"><span>Instagram</span><input name="instagram_url" value="${s.instagram_url || ''}" placeholder="https://instagram.com/…" maxlength="300"></label>
-            <label class="fld"><span>TikTok</span><input name="tiktok_url" value="${s.tiktok_url || ''}" placeholder="https://tiktok.com/@…" maxlength="300"></label>
-          </div>
-          <p class="hint">Laisse vide pour cacher l'icône.</p>
-          <p class="hint">Les liens du pied de page se modifient dans <a href="/admin/menus">Menus</a>.</p>
-        </section>
-        <section class="card">
-          <h2>Référencement Google</h2>
-          <label class="fld"><span>Nom du site (onglet du navigateur)</span><input name="site_title" value="${s.site_title || ''}" maxlength="80"></label>
-          <label class="fld"><span>Description du site</span><textarea name="seo_description" rows="3" maxlength="300">${s.seo_description || ''}</textarea></label>
-        </section>
-      </div>
-      <div>
-        <section class="card">
-          <h2>Logo</h2>
-          ${imagePicker('logo_key', s.logo_key, 'site', { max: 800, hint: 'GIF animé accepté (gardé tel quel). Fond transparent conseillé.' })}
-        </section>
-        <section class="card">
-          <h2>Icône d'onglet</h2>
-          ${imagePicker('favicon_key', s.favicon_key, 'site', { max: 256, hint: 'Image carrée, petite (ex. 256 × 256).' })}
-        </section>
-      </div>
-    </div>
-    <div class="savebar"><button class="btn primary" type="submit">Enregistrer</button></div>
-  </form>`;
-
-// ---------- Livraison : liste de transporteurs ; chacun = nom, description, zone, règles poids → prix ----------
-// Tout est construit dans le navigateur (public/js/admin.js, [data-ship]) à partir du JSON du profil
 const shippingView = (s, { api }) => {
   const profile = shippingProfile(s);
   const countries = ZONES.map((z) => ({ id: z.id, name: z.name, list: countriesOfZone(z.id).map((code) => [code, COUNTRIES[code]]) }));
@@ -104,81 +38,7 @@ const shippingView = (s, { api }) => {
 };
 
 // ---------- Diaporama ----------
-const slidesView = (slides) => html`
-  ${head('slides', 'Boutique', html`<form method="post" action="/admin/shop/slides/new"><button class="btn primary" type="submit">+ Ajouter une diapositive</button></form>`)}
-  <p class="hint">Sans image, le texte s'affiche sur fond noir.</p>
-  ${slides.length ? slides.map((sl, i) => html`
-  <section class="card slide-card ${sl.active ? '' : 'dim'}">
-    <form method="post" action="/admin/shop/slides/${sl.id}" class="slide-form" id="slide-${sl.id}">
-      ${imagePicker('image_key', sl.image_key, 'slides', { max: 2400, wide: true })}
-      <div>
-        <label class="fld"><span>Titre</span><input name="title" value="${sl.title}" maxlength="120"></label>
-        <label class="fld"><span>Sous-titre</span><input name="subtitle" value="${sl.subtitle}" maxlength="160"></label>
-        <div class="grid2">
-          <label class="fld"><span>Texte du bouton (facultatif)</span><input name="button_text" value="${sl.button_text}" maxlength="40" placeholder="ex. Shop now"></label>
-          <label class="fld"><span>Lien du bouton</span><input name="button_link" value="${sl.button_link}" maxlength="300" placeholder="ex. /category/necklaces"></label>
-        </div>
-        <label class="check"><input type="checkbox" name="active" value="1" ${checked(sl.active)}> Affichée sur le site</label>
-      </div>
-    </form>
-    <div class="slide-actions">
-      <button class="btn primary small" type="submit" form="slide-${sl.id}">Enregistrer</button>
-      <form method="post" action="/admin/shop/slides/${sl.id}/move"><input type="hidden" name="dir" value="up"><button class="iconbtn" ${i === 0 ? raw('disabled') : ''} aria-label="Monter" title="Monter">${icon('up')}</button></form>
-      <form method="post" action="/admin/shop/slides/${sl.id}/move"><input type="hidden" name="dir" value="down"><button class="iconbtn" ${i === slides.length - 1 ? raw('disabled') : ''} aria-label="Descendre" title="Descendre">${icon('down')}</button></form>
-      <form method="post" action="/admin/shop/slides/${sl.id}/delete" data-confirm="Supprimer cette diapositive ?"><button class="link danger" type="submit">Supprimer</button></form>
-    </div>
-  </section>`) : html`<section class="card"><p class="empty">Aucune diapositive.</p></section>`}`;
-
-// ---------- Pages ----------
 export const CORE_PAGES = { faq: 'FAQ (menu + pied de page)', 'terms-and-conditions': 'Pied de page', 'privacy-policy': 'Pied de page', 'cookie-policy': 'Pied de page', 'ai-disclosure': 'Pied de page' };
-const pageUrl = (slug) => (slug === 'cookie-policy' ? '/cookie-policy' : `/page/${slug}`);
-
-const pagesView = (pages) => html`
-  ${head('pages', 'Boutique', html`<a class="btn primary" href="/admin/shop/pages/new">${icon('plus')}Nouvelle page</a>`)}
-  <section class="card flush">
-    <table class="tbl big">
-      <thead><tr><th>Page</th><th>Adresse</th><th>Où elle apparaît</th><th>Modifiée le</th></tr></thead>
-      <tbody>${pages.map((p) => html`<tr data-href="/admin/shop/pages/${p.slug}">
-        <td><a href="/admin/shop/pages/${p.slug}"><b>${p.title}</b></a></td>
-        <td class="muted">${pageUrl(p.slug)}</td>
-        <td>${CORE_PAGES[p.slug] || html`<span class="muted">Lien à ajouter toi-même (bandeau, diaporama…)</span>`}</td>
-        <td class="muted">${p.updated_at ? frDate(p.updated_at) : ''}</td></tr>`)}</tbody>
-    </table>
-  </section>`;
-
-const pageEditView = (p, error) => html`
-  <form method="post" action="/admin/shop/pages/${p.slug || 'new'}" class="pform" data-rte-form>
-    <header class="ph">
-      <div><a class="back" href="/admin/shop/pages">${icon('back')}Pages</a><h1>${p.slug ? p.title : 'Nouvelle page'}</h1></div>
-      <div class="ph-actions">
-        ${p.slug ? html`<a class="btn" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">${icon('external')}Voir sur le site</a>` : ''}
-        <button class="btn primary" type="submit">Enregistrer</button>
-      </div>
-    </header>
-    ${error ? html`<div class="flash err">${error}</div>` : ''}
-    <section class="card">
-      <label class="fld"><span>Titre</span><input name="title" value="${p.title || ''}" required maxlength="120"></label>
-      <div class="fld"><span>Contenu</span>
-        <div class="rte">
-          <div class="rte-bar" role="toolbar" aria-label="Mise en forme">
-            <button type="button" data-cmd="bold" title="Gras"><b>G</b></button>
-            <button type="button" data-cmd="italic" title="Italique"><i>I</i></button>
-            <button type="button" data-cmd="formatBlock" data-val="h3" title="Petit titre">Titre</button>
-            <button type="button" data-cmd="formatBlock" data-val="p" title="Texte normal">Texte</button>
-            <button type="button" data-cmd="insertUnorderedList" title="Liste à puces" aria-label="Liste à puces">${icon('list')}</button>
-            <button type="button" data-cmd="createLink" title="Lien" aria-label="Lien">${icon('link')}</button>
-            <button type="button" data-cmd="removeFormat" title="Enlever la mise en forme" aria-label="Enlever la mise en forme">${icon('clear')}</button>
-          </div>
-          <div class="rte-body tall" contenteditable="true" data-rte="body_html">${raw(p.body_html || '<p></p>')}</div>
-        </div>
-        <input type="hidden" name="body_html" value="">
-      </div>
-    </section>
-    ${p.slug && !CORE_PAGES[p.slug] ? html`<button class="link danger" type="submit" form="del-page">Supprimer cette page</button>` : ''}
-  </form>
-  ${p.slug && !CORE_PAGES[p.slug] ? html`<form id="del-page" method="post" action="/admin/shop/pages/${p.slug}/delete" data-confirm="Supprimer la page « ${p.title} » ?"></form>` : ''}`;
-
-// ---------- Codes promo ----------
 const promoLabel = (p) => (p.type === 'percent' ? `−${p.value} %` : p.type === 'amount' ? `−${eur(p.value)}` : 'Livraison offerte');
 const promoState = (p) => {
   if (!p.active) return html`<span class="badge b-grey">Désactivé</span>`;
@@ -244,10 +104,6 @@ const backupsView = (list) => html`
   </section>`;
 
 // ---------- Routes ----------
-const SECTIONS = {
-  look: ['banner_text', 'banner_link_text', 'quote', 'site_title', 'seo_description'],
-  shipping: [],
-};
 
 // Paramètres : statut de l'entreprise pour la TVA
 export const isVatFree = (s) => s?.vat_mode === 'franchise';
@@ -324,7 +180,6 @@ const generalView = (s, sec, pages = []) => html`
 export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
-  admin.get('/shop', (c) => page(c, { title: 'Apparence', active: 'look', body: lookView(settings(c)) }));
   admin.get('/shop/general', async (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c), await securityInfo(c),
     (await c.env.DB.prepare('SELECT slug, title FROM pages ORDER BY title').all()).results) }));
   admin.post('/security/logout-all', async (c) => {
@@ -364,15 +219,7 @@ export function shopRoutes(admin, page) {
     const one = (k) => String(arr(f[k])[0] ?? '');
     const section = one('section');
     const out = {};
-    if (section === 'look') {
-      for (const k of SECTIONS.look) out[k] = one(k).trim().slice(0, 300);
-      out.banner_enabled = f.banner_enabled ? '1' : '0';
-      out.banner_link = validLink(one('banner_link'));
-      out.instagram_url = /^https:\/\//i.test(one('instagram_url').trim()) ? one('instagram_url').trim().slice(0, 300) : '';
-      out.tiktok_url = /^https:\/\//i.test(one('tiktok_url').trim()) ? one('tiktok_url').trim().slice(0, 300) : '';
-      out.logo_key = validKey(one('logo_key'));
-      out.favicon_key = validKey(one('favicon_key'));
-    } else if (section === 'general') {
+    if (section === 'general') {
       out.vat_mode = one('vat_mode') === 'franchise' ? 'franchise' : 'vat';
       const day = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(one(k)) ? one(k) : '');
       out.return_ext_on = f.return_ext_on ? '1' : '0';
@@ -387,76 +234,10 @@ export function shopRoutes(admin, page) {
       const zones = profile.zones.filter((z) => z.countries.length && z.rates.length);
       out.shipping_profile = JSON.stringify(profile);
       out.shipping_countries = zones.flatMap((z) => z.countries).join(','); // gardé pour les anciennes sauvegardes
-    } else return c.redirect('/admin/shop', 303);
+    } else return c.redirect('/admin/shop/general', 303);
     const db = c.env.DB;
     await db.batch(Object.entries(out).map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, v)));
-    return c.redirect(`${section === 'shipping' ? '/admin/shop/shipping' : section === 'general' ? '/admin/shop/general' : '/admin/shop'}?ok=settings`, 303);
-  });
-
-  // Diaporama
-  const slidesOf = (db) => db.prepare('SELECT * FROM slides ORDER BY position, id').all().then((r) => r.results);
-  admin.get('/shop/slides', async (c) => page(c, { title: 'Diaporama', active: 'slides', body: slidesView(await slidesOf(c.env.DB)) }));
-  admin.post('/shop/slides/new', async (c) => {
-    const max = await c.env.DB.prepare('SELECT coalesce(max(position), 0) m FROM slides').first();
-    await c.env.DB.prepare("INSERT INTO slides (position, title, active) VALUES (?, '', 0)").bind((max?.m || 0) + 1).run();
-    return c.redirect('/admin/shop/slides?ok=slide_new', 303);
-  });
-  admin.post('/shop/slides/:id{[0-9]+}', async (c) => {
-    const f = await c.req.parseBody();
-    await c.env.DB.prepare('UPDATE slides SET image_key = ?, title = ?, subtitle = ?, button_text = ?, button_link = ?, active = ? WHERE id = ?')
-      .bind(validKey(f.image_key) || null, String(f.title || '').trim().slice(0, 120), String(f.subtitle || '').trim().slice(0, 160),
-        String(f.button_text || '').trim().slice(0, 40), validLink(f.button_link), f.active ? 1 : 0, Number(c.req.param('id'))).run();
-    return c.redirect('/admin/shop/slides?ok=settings', 303);
-  });
-  admin.post('/shop/slides/:id{[0-9]+}/move', async (c) => {
-    const db = c.env.DB;
-    const dir = (await c.req.parseBody()).dir === 'up' ? -1 : 1;
-    const ids = (await slidesOf(db)).map((x) => x.id);
-    const i = ids.indexOf(Number(c.req.param('id')));
-    const j = i + dir;
-    if (i >= 0 && j >= 0 && j < ids.length) {
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-      await db.batch(ids.map((id, n) => db.prepare('UPDATE slides SET position = ? WHERE id = ?').bind(n, id)));
-    }
-    return c.redirect('/admin/shop/slides', 303);
-  });
-  admin.post('/shop/slides/:id{[0-9]+}/delete', async (c) => {
-    await c.env.DB.prepare('DELETE FROM slides WHERE id = ?').bind(Number(c.req.param('id'))).run();
-    return c.redirect('/admin/shop/slides?ok=deleted_item', 303);
-  });
-
-  // Pages
-  admin.get('/shop/pages', async (c) => {
-    const { results } = await c.env.DB.prepare('SELECT slug, title, updated_at FROM pages ORDER BY title').all();
-    return page(c, { title: 'Pages', active: 'pages', body: pagesView(results) });
-  });
-  admin.get('/shop/pages/new', (c) => page(c, { title: 'Nouvelle page', active: 'pages', body: pageEditView({}) }));
-  admin.get('/shop/pages/:slug{[a-z0-9-]+}', async (c) => {
-    const p = await c.env.DB.prepare('SELECT * FROM pages WHERE slug = ?').bind(c.req.param('slug')).first();
-    if (!p) return c.redirect('/admin/shop/pages', 303);
-    return page(c, { title: p.title, active: 'pages', body: pageEditView(p) });
-  });
-  admin.post('/shop/pages/:slug{[a-z0-9-]+}', async (c) => {
-    const db = c.env.DB;
-    const f = await c.req.parseBody();
-    const title = String(f.title || '').trim().slice(0, 120);
-    const body = sanitizeHtml(f.body_html);
-    let slug = c.req.param('slug');
-    if (!title) return page(c, { title: 'Page', active: 'pages', status: 400, body: pageEditView({ slug: slug === 'new' ? '' : slug, title, body_html: body }, 'Le titre est obligatoire.') });
-    if (slug === 'new') {
-      const base = slugify(title);
-      slug = base;
-      for (let n = 2; ['new', 'cookie-policy'].includes(slug) || await db.prepare('SELECT 1 FROM pages WHERE slug = ?').bind(slug).first(); n++) slug = `${base}-${n}`;
-      await db.prepare("INSERT INTO pages (slug, title, body_html, updated_at) VALUES (?, ?, ?, datetime('now'))").bind(slug, title, body).run();
-    } else {
-      await db.prepare("UPDATE pages SET title = ?, body_html = ?, updated_at = datetime('now') WHERE slug = ?").bind(title, body, slug).run();
-    }
-    return c.redirect(`/admin/shop/pages/${slug}?ok=page`, 303);
-  });
-  admin.post('/shop/pages/:slug{[a-z0-9-]+}/delete', async (c) => {
-    const slug = c.req.param('slug');
-    if (!CORE_PAGES[slug]) await c.env.DB.prepare('DELETE FROM pages WHERE slug = ?').bind(slug).run();
-    return c.redirect('/admin/shop/pages?ok=deleted_item', 303);
+    return c.redirect(`${section === 'shipping' ? '/admin/shop/shipping' : '/admin/shop/general'}?ok=settings`, 303);
   });
 
   // Codes promo

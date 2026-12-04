@@ -1,6 +1,8 @@
 // E-mails automatiques : modèles modifiables (menu Notifications), mise en page, envoi par Brevo.
 // Sans la clé BREVO_API_KEY (Secret Cloudflare), rien ne part : l'e-mail est noté « pas encore connecté »
 // dans l'historique, ce qui permet de vérifier que tout se déclenche au bon moment.
+import { weeklyVars } from './weekly.js';
+import { pushAll, pushFromEmail } from './push.js';
 import { getSettings } from './db.js';
 import { orderNumber } from './orders.js';
 import { COUNTRIES, pickupOf } from './shipping.js';
@@ -36,6 +38,9 @@ export const VARS = {
   message_email: 'E-mail (message)',
   message_subject: 'Sujet (message)',
   message_body: 'Texte du message',
+  week_range: 'Semaine (rapport)',
+  week_sales: 'Ventes de la semaine',
+  week_orders: 'Commandes de la semaine',
 };
 
 const P = (...lines) => lines.map((l) => `<p>${l}</p>`).join('');
@@ -223,6 +228,18 @@ export const TEMPLATES = {
       button_label: 'Reply',
     },
   },
+  admin_weekly: {
+    group: 'admin', label: 'Rapport du lundi', icon: 'chart',
+    when: 'Chaque lundi matin : ta semaine (ventes, plus vendus, stock à surveiller, note de rapidité d\'envoi).',
+    vars: ['week_range', 'week_sales', 'week_orders', 'items'],
+    button: 'admin_home',
+    d: {
+      subject: 'Ta semaine : {{week_sales}} de ventes',
+      heading: 'Ta semaine en bref',
+      body: P('Voici ta semaine {{week_range}}.', '{{items}}', 'Bonne semaine !'),
+      button_label: 'Ouvrir l\'admin',
+    },
+  },
   admin_new_message: {
     group: 'admin', label: 'Nouveau message', icon: 'messages',
     when: 'Quand quelqu\'un écrit par le formulaire de contact, ou répond à une de tes réponses.',
@@ -357,7 +374,7 @@ export function orderVars(settings, order, fr = false) {
 
 export const buttonUrlFor = (tpl, vars, base) => ({
   order: vars._order_url, tracking: vars._tracking_url || vars._order_url, admin_order: vars._admin_order,
-  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`,
+  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`,
 }[tpl.button] || '');
 
 // Exemple pour l'aperçu et l'e-mail de test : dernière vraie commande si possible
@@ -382,6 +399,7 @@ export async function sampleVars(db, settings, key) {
     message_name: 'Emma Martin', message_email: 'emma@example.com', message_subject: 'Question about sizes', message_body: 'Hello, does the tee run small or true to size? Thank you!',
     reply_body: 'Hi! The tee is true to size. If you are between two sizes, take the larger one for a relaxed fit.', _conversation_url: `${siteUrl(settings)}/contact`,
   });
+  if (key === 'admin_weekly') Object.assign(v, await weeklyVars(db, settings));
   if (key === 'admin_low_stock') {
     v.items_html = itemsTable([{ name: 'SILVER BASIC NECKLACE', label: '', right: 'reste 2' }, { name: 'LOCO TEE', label: 'M / Black', right: 'reste 0' }], siteUrl(settings), true);
     v.items_text = 'SILVER BASIC NECKLACE : reste 2\nLOCO TEE (M / Black) : reste 0';
@@ -428,6 +446,9 @@ async function log(db, { template, recipient, subject, status, error = '', order
 export async function notify(env, key, vars, { to, toName, orderId = null, settings } = {}) {
   try {
     const s = settings || await getSettings(env.DB);
+    // Alerte de la propriétaire : aussi en notification sur ses appareils (même si l'e-mail est désactivé)
+    const push = pushFromEmail(key, vars);
+    if (push) await pushAll(env, push[0], push[1], s);
     const tpl = getTemplate(s, key);
     if (!tpl.enabled) return;
     const es = emailSettings(s);

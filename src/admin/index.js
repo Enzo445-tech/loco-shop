@@ -8,7 +8,6 @@ import {
 import { COUNTRIES, orderNumber } from '../orders.js';
 import { productRoutes } from './products.js';
 import { shopRoutes } from './shop.js';
-import { menuRoutes } from './menus.js';
 import { editorRoutes } from './editor.js';
 import { customerRoutes } from './customers.js';
 import { offerRoutes } from './offers.js';
@@ -17,6 +16,10 @@ import { statsRoutes } from './stats.js';
 import { manualOrderRoutes } from './manual.js';
 import { notificationRoutes } from './notifications.js';
 import { postmarkRoutes } from './postmark.js';
+import { deleteMessageUndoable, MAIL_DELAY_MS, saveUndo, toolsRoutes, undoInfo } from './tools.js';
+import { healthRoutes } from './health.js';
+import { bulkRoutes } from './bulk.js';
+import { header as notifHeader, tabs as notifTabs } from './notifications.js';
 import { notifyOrder, notifyReply } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
@@ -71,7 +74,7 @@ admin.use('*', async (c, next) => {
 });
 
 // E-mail envoyé après la réponse (la page ne l'attend pas)
-const later = (c, p) => { try { c.executionCtx.waitUntil(p); } catch { return p; } };
+const later = (c, p) => { p = p?.wait || p; if (!p) return undefined; try { c.executionCtx.waitUntil(p); } catch { return p; } return undefined; };
 
 // ---------- Outils ----------
 const FLASH = {
@@ -122,10 +125,12 @@ async function page(c, { title, active, body, status = 200 }) {
     db.prepare('SELECT count(*) n FROM messages WHERE read = 0').first(),
     returnsCount(db),
   ]);
-  const ok = FLASH[c.req.query('ok')];
+  const ok = FLASH[c.req.query('ok')] || (c.req.query('okt') || '').slice(0, 300);
   const err = c.req.query('err');
-  const flash = ok ? { type: 'ok', text: ok } : err ? { type: 'err', text: err.slice(0, 300) } : null;
-  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n, returns: returns?.n }, flash }), status);
+  const undo = c.req.query('undo') ? await undoInfo(db, c.req.query('undo')) : null;
+  const flash = undo ? { type: 'ok', text: undo.label, undo } : ok ? { type: 'ok', text: ok } : null;
+  const flashErr = err ? { type: 'err', text: err.slice(0, 600) } : null;
+  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n, returns: returns?.n }, flash, flashErr }), status);
 }
 
 const parisDate = (d = new Date()) => new Date(d.getTime() + parisOffset(d) * 60000).toISOString().slice(0, 10);
@@ -195,16 +200,36 @@ admin.get('/orders', async (c) => {
     where.push("(number LIKE ? OR email LIKE ? OR (first_name || ' ' || last_name) LIKE ? OR tracking_number LIKE ?)");
     binds.push(...Array(4).fill(`%${q}%`));
   }
-  const [list, ...counts] = await Promise.all([
+  const PER = 100;
+  const pageNo = Math.max(1, Math.min(1000, parseInt(c.req.query('page') || '1', 10) || 1));
+  const [list, total, ...counts] = await Promise.all([
     db.prepare(`SELECT o.*, (SELECT coalesce(sum(quantity),0) FROM order_items WHERE order_id = o.id) qty FROM orders o
-                WHERE ${where.join(' AND ')} ORDER BY coalesce(paid_at, created_at) DESC LIMIT 200`).bind(...binds).all(),
+                WHERE ${where.join(' AND ')} ORDER BY coalesce(paid_at, created_at) DESC LIMIT ${PER} OFFSET ${(pageNo - 1) * PER}`).bind(...binds).all(),
+    db.prepare(`SELECT count(*) n FROM orders WHERE ${where.join(' AND ')}`).bind(...binds).first(),
     ...['todo', 'pending'].map((k) => db.prepare(`SELECT count(*) n FROM orders WHERE ${ORDER_TABS[k][1]}`).first()),
   ]);
   return page(c, {
     title: 'Commandes', active: 'orders',
-    body: ordersView({ orders: list.results, tab, q, counts: { todo: counts[0]?.n, pending: counts[1]?.n }, months: monthsList() }),
+    body: ordersView({ orders: list.results, tab, q, counts: { todo: counts[0]?.n, pending: counts[1]?.n }, months: monthsList(),
+      pager: { page: pageNo, pages: Math.max(1, Math.ceil((total?.n || 0) / PER)), total: total?.n || 0 } }),
   });
 });
+
+// Commandes → CSV (s'ouvre dans Excel / Numbers)
+function ordersCsv(results) {
+  const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-[^0-9]/.test(s)) s = `'${s}`; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Transaction SumUp', 'Livraison choisie', 'Point relais', 'Suivi', 'Test']];
+  for (const o of results) {
+    const d = new Date(String(o.paid_at || o.created_at).replace(' ', 'T') + 'Z');
+    rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
+      n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
+      n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status,
+      o.source === 'manual' ? 'Commande manuelle' : o.source === 'demo' ? 'Démo (test)' : 'Site', o.source !== 'web' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.shipping_method || '',
+      (() => { const pp = pickupOf(o); return pp ? `${pp.name} (${pp.code}), ${pp.address}, ${pp.postalCode} ${pp.city}` : ''; })(), o.tracking_number || '', o.test_mode ? 'oui' : '']);
+  }
+  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
 
 // Export pour la compta (s'ouvre directement dans Excel / Numbers)
 admin.get('/orders/export.csv', async (c) => {
@@ -213,18 +238,7 @@ admin.get('/orders/export.csv', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT * FROM orders WHERE paid_at IS NOT NULL AND status != 'pending' AND strftime('%Y-%m', paid_at, ?) = ? ORDER BY paid_at`,
   ).bind(mod, month).all();
-  const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
-  const cell = (v) => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-[^0-9]/.test(s)) s = `'${s}`; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Transaction SumUp', 'Livraison choisie', 'Point relais', 'Suivi', 'Test']];
-  for (const o of results) {
-    const d = new Date(o.paid_at.replace(' ', 'T') + 'Z');
-    rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
-      n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
-      n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status,
-      o.source === 'manual' ? 'Commande manuelle' : o.source === 'demo' ? 'Démo (test)' : 'Site', o.source !== 'web' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.shipping_method || '',
-      (() => { const pp = pickupOf(o); return pp ? `${pp.name} (${pp.code}), ${pp.address}, ${pp.postalCode} ${pp.city}` : ''; })(), o.tracking_number || '', o.test_mode ? 'oui' : '']);
-  }
-  const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+  const csv = ordersCsv(results);
   return c.body(csv, 200, {
     'content-type': 'text/csv; charset=utf-8',
     'content-disposition': `attachment; filename="loco-commandes-${month}.csv"`,
@@ -248,11 +262,14 @@ admin.post('/orders/:id{[0-9]+}/status', async (c) => {
   const order = await loadOrder(c.env.DB, c.req.param('id'));
   if (!order) return c.notFound();
   const to = String((await c.req.parseBody()).status || '');
+  const undoable = to !== 'cancelled'; // une annulation remet le stock : elle se confirme avant, sans « Annuler »
   try {
-    const mail = await changeStatus(c.env, order, to);
+    const mail = await changeStatus(c.env, order, to, '', { delayMs: undoable ? MAIL_DELAY_MS : 0 });
     if (mail) later(c, mail);
   } catch (e) { if (e instanceof LabelError) return back(c, order.id, 'err=' + encodeURIComponent(e.message)); throw e; }
-  return back(c, order.id, `ok=${to === 'cancelled' ? 'cancelled' : 'status'}`);
+  if (!undoable) return back(c, order.id, 'ok=cancelled');
+  const token = await saveUndo(c.env.DB, 'status', { orders: [{ id: order.id, from: order.status, to, delivered_at: order.delivered_at }] }, `Statut mis à jour : ${STATUS[to]?.[0] || to}.`);
+  return back(c, order.id, `undo=${token}`);
 });
 
 // ---------- Étiquette Sendcloud (code commun avec Postmark : src/labels.js) ----------
@@ -260,7 +277,7 @@ const labelRoute = (fn, ok) => async (c) => {
   const o = await loadOrder(c.env.DB, c.req.param('id'));
   if (!o) return c.notFound();
   try { await fn(c, o); } catch (e) { if (e instanceof LabelError) return back(c, o.id, 'err=' + encodeURIComponent(e.message)); throw e; }
-  return back(c, o.id, `ok=${ok}`);
+  return back(c, o.id, c.get('undo') ? `undo=${c.get('undo')}` : `ok=${ok}`);
 };
 
 admin.post('/orders/:id{[0-9]+}/label', labelRoute(async (c, o) => {
@@ -290,7 +307,9 @@ admin.post('/orders/:id{[0-9]+}/label/cancel', labelRoute(async (c, o) => {
 
 admin.post('/orders/:id{[0-9]+}/ship', labelRoute(async (c, o) => {
   const f = await c.req.parseBody();
-  later(c, await shipOrder(c.env, o, { carrier: f.carrier, tracking: f.tracking_number }));
+  const before = { id: o.id, from: o.status, carrier: o.carrier, tracking_number: o.tracking_number, tracking_url: o.tracking_url };
+  later(c, await shipOrder(c.env, o, { carrier: f.carrier, tracking: f.tracking_number, delayMs: MAIL_DELAY_MS }));
+  c.set('undo', await saveUndo(c.env.DB, 'ship', { orders: [before] }, 'Commande marquée expédiée (e-mail au client dans quelques secondes).'));
 }, 'shipped'));
 
 admin.post('/orders/:id{[0-9]+}/note', async (c) => {
@@ -381,15 +400,20 @@ admin.post('/messages/:id{[0-9]+}/:action{(?:read|unread|delete)}', async (c) =>
   const id = Number(c.req.param('id'));
   const action = c.req.param('action');
   const db = c.env.DB;
-  if (action === 'delete') await db.batch([db.prepare('DELETE FROM message_replies WHERE message_id = ?').bind(id), db.prepare('DELETE FROM messages WHERE id = ?').bind(id)]);
-  else await db.prepare('UPDATE messages SET read = ? WHERE id = ?').bind(action === 'read' ? 1 : 0, id).run();
-  return c.redirect(`/admin/messages${action === 'delete' ? '?ok=deleted' : ''}`, 303);
+  if (action === 'delete') {
+    const token = await deleteMessageUndoable(db, id);
+    return c.redirect(`/admin/messages${token ? `?undo=${token}` : ''}`, 303);
+  }
+  await db.prepare('UPDATE messages SET read = ? WHERE id = ?').bind(action === 'read' ? 1 : 0, id).run();
+  return c.redirect('/admin/messages', 303);
 });
 
-// ---------- Bientôt ----------
+// ---------- Autres pages ----------
+toolsRoutes(admin, page, { tabs: notifTabs, header: notifHeader }); // avant notificationRoutes (/notifications/devices)
+healthRoutes(admin, page);
+bulkRoutes(admin, { later, ordersCsv });
 productRoutes(admin, page);
 shopRoutes(admin, page);
-menuRoutes(admin, page);
 editorRoutes(admin);
 returnRoutes(admin, page);
 customerRoutes(admin, page);
@@ -399,6 +423,9 @@ statsRoutes(admin, page);
 manualOrderRoutes(admin, page);
 notificationRoutes(admin, page);
 postmarkRoutes(admin, page);
+
+// Anciennes pages (remplacées par l'éditeur visuel) : on y renvoie les vieux liens
+for (const old of ['/shop', '/menus', '/shop/slides', '/shop/pages', '/shop/pages/*']) admin.get(old, (c) => c.redirect('/admin/editor', 303));
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

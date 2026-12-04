@@ -43,14 +43,14 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/admin/index.js` — admin (tableau de bord, commandes, remboursements par article, messages) ; `auth.js` connexion
   - `src/admin/editor.js` + `public/js/editor.js` + `public/js/editor-frame.js` — **éditeur visuel** (brouillon dans le réglage `draft`, « Publier » le copie dans les réglages)
   - `src/admin/products.js` — produits, photos, variantes, programmation de sortie (`publish_at`, `sales_at`)
-  - `src/admin/shop.js` — Paramètres (TVA, délai de retour, sécurité), Livraison, sauvegardes (+ anciennes pages Apparence/Diaporama/Pages, plus dans le menu)
+  - `src/admin/shop.js` — Paramètres (TVA, délai de retour, sécurité), Livraison, sauvegardes (les anciennes pages Apparence / Diaporama / Pages / Menus ont été supprimées au point 36 : redirection vers l'éditeur)
   - `src/shipping.js` — **livraison** (zones + tableau de tarifs, voir point 23) ; éditeur côté navigateur en fin de `public/js/admin.js` (`[data-ship]`)
   - `src/returns.js` + `public/js/returns.js` — formulaire de retour public ; `src/legal.js` — conditions, motifs de refus, `returnDeadline()`
   - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
   - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0020` — toutes appliquées en local et en ligne
-  - `src/sendcloud.js` — **transporteurs** (prix, points relais, étiquettes, point 30) ; `src/boxtal.js` n'est plus utilisé
+  - `migrations/0001…0022` — toutes appliquées en local et en ligne
+  - `src/sendcloud.js` — **transporteurs** (prix, points relais, étiquettes, point 30) ; `src/boxtal.js` a été supprimé (point 36, il reste dans l'historique git)
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
@@ -214,7 +214,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Étiquette** (fiche commande) : `POST /parcels` (`request_label: true`, `shipment.id` = tarif choisi selon pays + poids, `to_service_point`, poids en kg, dimensions, `order_number` #…, valeur), adresse d'expéditeur = celle par défaut de Sendcloud (`55200`). Suivi rempli tout de suite si Sendcloud le donne, sinon « Récupérer le numéro de suivi » (`GET /parcels/:id`). PDF servi par l'admin (A4 `labels/normal_printer/:id?start_from=0`, 10 × 15 `labels/label_printer/:id`). Annuler = `POST /parcels/:id/cancel`. Migration **0019** : `orders.boxtal_order_id` renommé `label_id` ; `label_cost_cents` = prix HT du tarif.
    - Paramètres : la carte « Adresse d'expédition » renvoie à Sendcloud (les anciens réglages `ship_from_*` et `ship_dropoff_monr` restent en base, inutilisés) ; choix du point de dépôt supprimé (Mondial Relay : dépôt dans n'importe quel point).
    - Confidentialité : Boxtal remplacé par Sendcloud (Sendcloud B.V., Pays-Bas), en ligne + `seed/legal-pages.mjs` (texte en ligne vérifié identique avant).
-   - `src/boxtal.js` reste dans le dépôt, inutilisé ; les Secrets Boxtal aussi.
+   - `src/boxtal.js` supprimé au point 36 ; les Secrets Boxtal restent dans Cloudflare (inutilisés, elle peut les effacer).
    - Testé en local (faux Sendcloud) et **en ligne avec ses vraies clés** : prix au paiement (FR, BE, AT sans Mondial Relay, DE, IT) et points relais (Paris 11e, Bruxelles). **Première vraie étiquette pas encore faite** : il faut un moyen de paiement dans Sendcloud ; une erreur de Sendcloud s'affiche telle quelle sur la fiche commande.
 
 31. **Réponses aux messages depuis l'admin** (3 décembre 2026, validé par elle : tout au même endroit, jamais de réponse par e-mail) :
@@ -263,10 +263,23 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Temps de préparation** (médiane) : événement « → En préparation » jusqu'à `shipped_at`, gardé seulement entre 0 et 3 h.
    - admin.css v=40 ; les 4 chiffres de l'accueil sur une ligne (`kpis pm-k4`).
 
+36. **Outils de l'admin** (4 décembre 2026, validés par elle : recherche, actions groupées, annuler, notifications, cloche, santé, rapport du lundi, ménage, index) — migration **0022** (local + en ligne) :
+   - **Recherche ⌘K / Ctrl+K** (bouton « Rechercher » de la barre du haut) : commandes (n°, nom, e-mail), clients, produits (nom, SKU, code-barres), messages, pages de l'admin. `GET /admin/search?q=` (`search()` + `PLACES` dans `src/admin/tools.js`), fenêtre en fin de `admin.js`.
+   - **Actions groupées sur les commandes** (`src/admin/bulk.js`) : cases à cocher dans la liste, barre noire en bas : Passer en préparation, Acheter les étiquettes (l'une après l'autre, erreurs listées), Imprimer les étiquettes (un seul PDF fusionné avec **pdf-lib**, `GET /admin/orders/labels.pdf?ids=…&format=a6|a4`), Marquer expédiées (seulement avec étiquette ; suivi récupéré si besoin), Exporter (`/admin/orders/selection.csv`). 50 commandes max. Liste des commandes **paginée** (100 par page).
+   - **Annuler** (10 s) après : changement de statut (sauf annulation), expédition, actions groupées, suppression d'un message. Table `undo_actions` (`saveUndo` / `runUndo` dans `tools.js`, `POST /admin/undo/:token`, refus après 11,5 s). Pour que l'annulation n'envoie pas d'e-mail, les e-mails clients de ces actions partent **12 s plus tard** (`MAIL_DELAY_MS`) et seulement si le statut n'a pas changé (`mailIfStill` dans `src/labels.js`). `changeStatus` / `shipOrder` renvoient `{ wait: promesse }` (sinon `await` attendrait les 12 s) ; les `later()` déballent `.wait`. Message de succès libre : `?okt=…` ; annulation : `?undo=<jeton>`.
+   - **Notifications sur ses appareils** (Web Push gratuit, `src/push.js`) : clés VAPID créées toutes seules (table `app_keys`, jamais affichées ni sauvegardées), `sub` = adresse du site (pas son e-mail), chiffrement aes128gcm. Appareils dans `push_subscriptions` (oubliés si le service répond 404/410). Envoyées aux mêmes moments que ses e-mails d'alerte (`pushFromEmail`, appelé par `notify()` avant le test « modèle activé ») : commande payée, message, retour, stock bas ; choix dans le réglage `push_prefs`. Service worker `public/js/admin-sw.js` servi sur `/admin-assets/sw.js` (`service-worker-allowed: /admin`). Page Notifications → onglet **« Sur tes appareils »** (`/admin/notifications/devices`) : activer, appareils, test, choix. Sur iPhone : seulement depuis l'icône « LOCO Admin » de l'écran d'accueil (iOS 16.4+), son = son du système.
+   - **Son de caisse** : synthétisé (Web Audio, `Sound.cash()` dans `admin.js`, aucun fichier copié), joué quand l'admin est ouverte et qu'une nouvelle commande du site arrive (sondage `/admin/alerts` toutes les 30 s, ou message du service worker). Réglage par appareil (`localStorage loco_sound`).
+   - **Cloche** (barre du haut) : `alertsData` (`GET /admin/alerts`) : colis à préparer (+ en retard), messages non lus, retours nouveaux, stock bas, étiquettes bloquées, points de santé ; propose d'activer les notifications.
+   - **Santé de la boutique** (`/admin/health`, `src/admin/health.js`, menu Réglages, icône `pulse`) : Paiements, E-mails, Livraison, Catalogue, Sécurité et sauvegardes, Notifications ; + **liste « Avant la vraie mise en ligne »** (points automatiques + à cocher `MANUAL`, réglage `launch_done`). `healthIssues()` gardé 10 min (pour la cloche).
+   - **Rapport du lundi** (`src/weekly.js`) : e-mail `admin_weekly` (modifiable / désactivable dans Notifications) envoyé par la tâche de nuit le lundi (heure de Paris) : ventes vs semaine d'avant, commandes, panier moyen, visiteurs, colis expédiés, note de rapidité, top 5, stock à surveiller, ce qui attend.
+   - **Ménage** : supprimés `src/admin/menus.js`, `src/boxtal.js`, les pages Apparence / Diaporama / Pages (`src/admin/shop.js`) et leur JS/CSS ; `/admin/shop`, `/admin/menus`, `/admin/shop/slides`, `/admin/shop/pages…` redirigent vers `/admin/editor`.
+   - **Index** (0022) : commandes (paid_at, email, shipped_at, source+status), messages (read, last_at), variantes (sku), lignes de commande (variant).
+   - admin.css v=42, admin.js v=27.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0020 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0022 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=40, admin.js v=26, editor.js v=11, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=42, admin.js v=27, editor.js v=11, editor-frame.js v=5, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
@@ -326,4 +339,4 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 ## À savoir
 - Le logo actuel est blanc : sur un fond clair (ambiances Blanc/Crème), il faudra une version noire.
-- Les anciennes pages admin Apparence, Menus, Diaporama et **Pages** existent encore (routes) mais ne sont plus dans le menu : l'éditeur visuel les remplace. Pages de texte : éditeur → « Toutes les pages » (créer : `POST /admin/editor/pages`, supprimer : `POST /admin/editor/page/:slug/delete`, sauf `CORE_PAGES` de `src/admin/shop.js` ; Holiday Returns est supprimable, page temporaire). Supprimer une page retire aussi ses liens du menu, du pied de page et du bandeau (publié + brouillon). Une nouvelle page est créée vide tout de suite ; son texte passe par le brouillon puis « Publier ».
+- Les anciennes pages admin Apparence, Menus, Diaporama et Pages ont été **supprimées** (point 36) : leurs adresses renvoient vers l'éditeur visuel. Pages de texte : éditeur → « Toutes les pages » (créer : `POST /admin/editor/pages`, supprimer : `POST /admin/editor/page/:slug/delete`, sauf `CORE_PAGES` de `src/admin/shop.js` ; Holiday Returns est supprimable, page temporaire). Supprimer une page retire aussi ses liens du menu, du pied de page et du bandeau (publié + brouillon). Une nouvelle page est créée vide tout de suite ; son texte passe par le brouillon puis « Publier ».

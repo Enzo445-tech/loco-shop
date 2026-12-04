@@ -87,13 +87,15 @@ export const ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   clear: '<path d="M7 20h10M5 15l6-11h6l-3.5 6.5M8.5 14l5 5"/><path d="m4 4 16 16"/>',
+  pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   drag: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
 };
 // Pour le JavaScript de l'admin (mêmes icônes côté navigateur)
 export const iconScript = raw(`<script>window.ADMIN_ICONS=${JSON.stringify(ICONS)}</script>`);
 export const icon = (n, cls = 'ic') => raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`);
 
-export function adminLayout({ title, active, body, settings = {}, counts = {}, flash }) {
+export function adminLayout({ title, active, body, settings = {}, counts = {}, flash, flashErr }) {
   const tab = (href, key, label, n) => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${n ? html`<b class="count">${n > 99 ? '99+' : n}</b>` : ''}</a>`;
   const nav = (href, key, label, extra = '') => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${extra}</a>`;
   return html`<!doctype html>
@@ -108,8 +110,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=40">
-<script src="/admin-assets/admin.js?v=26" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=42">
+<script src="/admin-assets/admin.js?v=27" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -117,7 +119,16 @@ ${iconScript}
   <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO Clothings</span></a>
   ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Les paiements passent par le compte de test SumUp : aucun argent réel.">${icon('info')}Mode test</span>` : ''}
   ${isClosed(settings) ? html`<a class="top-closed" href="/admin/editor" title="Tes clients voient la page « boutique fermée ». Pour rouvrir : Modifier le site, Boutique fermée.">${icon('clock')}Boutique fermée</a>` : ''}
+  <button type="button" class="top-search" data-cmdk-open aria-label="Rechercher (Cmd + K)">${icon('search')}<span>Rechercher</span><kbd>⌘K</kbd></button>
   <div class="top-actions">
+    <div class="bell" data-bell>
+      <button type="button" class="top-btn bell-btn" data-bell-btn aria-label="Alertes" aria-expanded="false">${icon('notifications')}<b class="bell-n" data-bell-n hidden></b></button>
+      <div class="bell-pop" data-bell-pop hidden>
+        <div class="bell-head"><b>À voir</b><a href="/admin/notifications/devices">Réglages</a></div>
+        <ul class="bell-list" data-bell-list><li class="bell-empty">Chargement…</li></ul>
+        <div class="bell-push" data-bell-push hidden><span>Être prévenue sur cet appareil</span><a class="btn small" href="/admin/notifications/devices">Activer</a></div>
+      </div>
+    </div>
     <a class="top-btn" href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir la boutique</span></a>
     <form method="post" action="/admin/logout"><button class="top-btn" type="submit" title="Se déconnecter">${icon('logout')}<span>Déconnexion</span></button></form>
   </div>
@@ -143,10 +154,13 @@ ${iconScript}
       ${nav('/admin/domain', 'globe', 'Domaine')}
       ${nav('/admin/shop/shipping', 'shipping', 'Livraison')}
       ${nav('/admin/shop/backups', 'backups', 'Sauvegardes')}
+      ${nav('/admin/health', 'pulse', 'Santé de la boutique')}
     </nav>
   </aside>
   <main class="main">
-    ${flash ? html`<div class="flash ${flash.type || 'ok'}" role="status">${icon(flash.type === 'err' ? 'alert' : 'check')}<span>${flash.text}</span></div>` : ''}
+    ${flashErr ? html`<div class="flash err" role="alert">${icon('alert')}<span>${flashErr.text}</span></div>` : ''}
+    ${flash ? html`<div class="flash ok ${flash.undo ? 'has-undo' : ''}" role="status" ${flash.undo ? raw(`data-undo-left="${Number(flash.undo.left) || 0}"`) : ''}>${icon('check')}<span>${flash.text}</span>${flash.undo ? html`
+      <form method="post" action="/admin/undo/${flash.undo.token}"><button type="submit" class="flash-undo">${icon('undo')}Annuler<i data-undo-count></i></button></form>` : ''}</div>` : ''}
     ${body}
   </main>
 </div>
@@ -165,7 +179,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=40"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=42"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -240,7 +254,7 @@ export const ORDER_TABS = {
   pending: ['Non payées', "status = 'pending'"],
 };
 
-export const ordersView = ({ orders, tab, q, counts, months }) => html`
+export const ordersView = ({ orders, tab, q, counts, months, pager = { page: 1, pages: 1, total: 0 } }) => html`
   <header class="ph">
     <h1>Commandes</h1>
     <div class="ph-actions">
@@ -260,10 +274,13 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
     <input type="search" name="q" value="${q}" placeholder="Rechercher : numéro, nom, e-mail…" aria-label="Rechercher une commande">
   </form>
   ${tab === 'pending' ? html`<p class="hint">Commandes commencées mais jamais payées (client parti avant de payer). Elles ne comptent pas dans les ventes et le stock n'a pas bougé.</p>` : ''}
+  <form method="post" action="/admin/orders/bulk" data-bulk>
+  <input type="hidden" name="back" value="/admin/orders?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}${pager.page > 1 ? `&page=${pager.page}` : ''}">
   <section class="card flush">
     ${orders.length ? html`<table class="tbl big">
-      <thead><tr><th>Commande</th><th class="m-hide">Date</th><th>Client</th><th class="m-hide">Pays</th><th class="r m-hide">Articles</th><th class="r">Total</th><th class="m-hide">Statut</th></tr></thead>
+      <thead><tr><th class="sel"><label class="cb" title="Tout cocher"><input type="checkbox" data-bulk-all aria-label="Tout cocher"></label></th><th>Commande</th><th class="m-hide">Date</th><th>Client</th><th class="m-hide">Pays</th><th class="r m-hide">Articles</th><th class="r">Total</th><th class="m-hide">Statut</th></tr></thead>
       <tbody>${orders.map((o) => html`<tr data-href="/admin/orders/${o.id}">
+        <td class="sel"><label class="cb"><input type="checkbox" name="ids" value="${o.id}" data-status="${o.status}" data-label="${o.label_id && o.label_id !== 'pending' ? '1' : ''}" data-carrier="${o.shipping_carrier ? '1' : ''}" aria-label="Choisir ${o.number}"></label></td>
         <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a>${o.source === 'manual' ? html` <span class="badge b-grey" title="Commande créée dans l'admin, payée hors site">manuelle</span>` : ''}${o.source === 'demo' ? html` <span class="badge b-grey" title="Commande de démonstration pour tester Postmark : étiquettes simulées, rien n'est acheté">démo</span>` : ''}${o.test_mode ? html` <span class="badge b-yellow">test</span>` : ''}${o.stock_issue ? html` <span class="badge b-red" title="Un article n'était plus en stock au moment du paiement">stock</span>` : ''}<small class="m-only muted">${dt(o.paid_at || o.created_at)}</small></td>
         <td class="m-hide">${dt(o.paid_at || o.created_at)}</td>
         <td>${o.first_name} ${o.last_name}<br><small class="muted">${o.email}</small></td>
@@ -272,7 +289,24 @@ export const ordersView = ({ orders, tab, q, counts, months }) => html`
         <td class="r">${eur(o.total_cents)}${o.refunded_cents ? html`<br><small class="neg">−${eur(o.refunded_cents)}</small>` : ''}<span class="m-only">${badge(o.status)}</span></td>
         <td class="m-hide">${badge(o.status)}</td></tr>`)}</tbody></table>`
       : html`<p class="empty pad">Aucune commande ici.</p>`}
-  </section>`;
+  </section>
+  ${pager.pages > 1 ? html`<nav class="pager">
+    ${pager.page > 1 ? html`<a class="btn" href="/admin/orders?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}&page=${pager.page - 1}">${icon('left')}Plus récentes</a>` : html`<span></span>`}
+    <span class="muted">Page ${pager.page} sur ${pager.pages} · ${pager.total} commandes</span>
+    ${pager.page < pager.pages ? html`<a class="btn" href="/admin/orders?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}&page=${pager.page + 1}">Plus anciennes${icon('right')}</a>` : html`<span></span>`}
+  </nav>` : ''}
+  <div class="bulkbar" data-bulkbar hidden>
+    <b data-bulk-n>0 commande</b>
+    <div class="bulkbar-acts">
+      <button class="btn" type="submit" name="action" value="preparing" data-need="paid">${icon('orders')}Passer en préparation</button>
+      <button class="btn" type="submit" name="action" value="labels" data-need="buy">${icon('label')}Acheter les étiquettes</button>
+      <button class="btn" type="submit" formmethod="get" formaction="/admin/orders/labels.pdf" formtarget="_blank" data-need="label" data-print>${icon('printer')}Imprimer les étiquettes</button>
+      <button class="btn" type="submit" name="action" value="ship" data-need="label">${icon('send')}Marquer expédiées</button>
+      <button class="btn" type="submit" formmethod="get" formaction="/admin/orders/selection.csv" data-export>${icon('download')}Exporter</button>
+      <button class="iconbtn" type="button" data-bulk-clear aria-label="Tout décocher">${icon('x')}</button>
+    </div>
+  </div>
+  </form>`;
 
 // ---------- Détail d'une commande ----------
 const NEXT = {

@@ -30,9 +30,21 @@ document.addEventListener('submit', (e) => {
 
 // Le message de confirmation disparaît tout seul et l'URL est nettoyée
 const flash = document.querySelector('.flash.ok[role=status]');
-if (flash) setTimeout(() => flash.classList.add('hide'), 3500);
-if (/[?&](ok|err)=/.test(location.search)) {
-  const u = new URL(location.href); u.searchParams.delete('ok'); u.searchParams.delete('err');
+if (flash && !flash.classList.contains('has-undo')) setTimeout(() => flash.classList.add('hide'), 3500);
+// « Annuler » : compte à rebours, puis le message disparaît
+if (flash?.classList.contains('has-undo')) {
+  const end = Date.now() + (Number(flash.dataset.undoLeft) || 8000);
+  const count = flash.querySelector('[data-undo-count]');
+  const tick = () => {
+    const s = Math.ceil((end - Date.now()) / 1000);
+    if (s <= 0) { flash.classList.add('hide'); return; }
+    if (count) count.textContent = ` (${s})`;
+    setTimeout(tick, 250);
+  };
+  tick();
+}
+if (/[?&](ok|err|okt|undo)=/.test(location.search)) {
+  const u = new URL(location.href); ['ok', 'err', 'okt', 'undo'].forEach((k) => u.searchParams.delete(k));
   history.replaceState(null, '', u.pathname + u.search);
 }
 
@@ -109,30 +121,6 @@ document.addEventListener('submit', (e) => {
     if (input) input.value = el.innerHTML;
   });
 }, true);
-
-// ---------- Choix d'une image (logo, icône, diaporama) ----------
-document.querySelectorAll('[data-imgpick]').forEach((box) => {
-  const input = box.querySelector('input[type=hidden]');
-  const preview = box.querySelector('[data-preview]');
-  const clear = box.querySelector('[data-imgpick-clear]');
-  box.querySelector('input[type=file]').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    preview.classList.add('loading');
-    try {
-      const blob = await shrink(file, Number(box.dataset.max) || 1600);
-      const res = await fetch(`/admin/upload?dir=${box.dataset.dir}`, { method: 'POST', body: blob, headers: { 'content-type': blob.type } });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Envoi impossible');
-      input.value = data.key;
-      preview.innerHTML = `<img src="${data.url}" alt="">`;
-      clear.hidden = false;
-    } catch (err) { alert(`L'image n'a pas pu être envoyée : ${err.message || err}`); }
-    preview.classList.remove('loading');
-  });
-  clear.addEventListener('click', () => { input.value = ''; preview.innerHTML = '<span>Aucune image</span>'; clear.hidden = true; });
-});
 
 // ---------- Divers ----------
 document.addEventListener('click', (e) => {
@@ -245,100 +233,6 @@ document.querySelectorAll('[data-reveal]').forEach((cb) => {
   const sync = () => { box.hidden = !cb.checked; if (cb.checked) box.querySelector('input')?.focus(); };
   cb.addEventListener('change', sync);
 });
-
-// ---------- Éditeur de menus ----------
-const menusForm = document.querySelector('form[data-menus]');
-if (menusForm) {
-  const destinations = JSON.parse(menusForm.querySelector('[data-destinations]').textContent);
-  const known = new Set(destinations.flatMap((g) => g.items.map((i) => i[1])));
-  const hIn = menusForm.querySelector('[data-header-json]');
-  const fIn = menusForm.querySelector('[data-footer-json]');
-  let header = JSON.parse(hIn.value);
-  let footer = JSON.parse(fIn.value);
-  let dirty = false;
-  const el = (tag, attrs = {}, ...kids) => {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
-    }
-    kids.flat().forEach((k) => k != null && n.append(k));
-    return n;
-  };
-  const changed = () => { dirty = true; hIn.value = JSON.stringify(header); fIn.value = JSON.stringify(footer); preview(); };
-  const move = (list, i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; changed(); render(); };
-
-  // Une ligne « nom + destination »
-  function linkRow(obj, list, i, { labelKey = 'label', placeholder = 'Nom affiché', dropdown = false } = {}) {
-    const custom = el('input', { class: 'custom', placeholder: 'https://… ou /page/…', value: obj.href || '', 'aria-label': 'Adresse du lien',
-      oninput: (e) => { obj.href = e.target.value.trim(); changed(); } });
-    const sel = el('select', { 'aria-label': 'Destination', onchange: (e) => {
-      if (e.target.value === '__custom') { custom.hidden = false; custom.focus(); } else { custom.hidden = true; obj.href = e.target.value; custom.value = obj.href; }
-      // Nom proposé automatiquement s'il est vide
-      if (!obj[labelKey] && e.target.value !== '__custom') { obj[labelKey] = e.target.selectedOptions[0].textContent.toUpperCase(); row.querySelector('input.lbl').value = obj[labelKey]; }
-      changed();
-    } },
-    el('option', { value: '', disabled: true, selected: !obj.href }, 'Choisir où mène le lien…'),
-    destinations.filter((g) => g.items.length).map((g) => el('optgroup', { label: g.group }, g.items.map(([t, h]) => el('option', { value: h, selected: obj.href === h }, t)))),
-    el('option', { value: '__custom', selected: Boolean(obj.href) && !known.has(obj.href) }, 'Lien personnalisé (Instagram, autre site…)'));
-    custom.hidden = !obj.href || known.has(obj.href);
-    const row = el('div', { class: 'mrow' },
-      el('input', { class: 'lbl', value: obj[labelKey] || '', placeholder, maxlength: 60, 'aria-label': placeholder, oninput: (e) => { obj[labelKey] = e.target.value; changed(); } }),
-      dropdown ? el('div', { class: 'dest dd-note' }, 'Ouvre le menu déroulant ci-dessous') : el('div', { class: 'dest' }, sel, custom),
-      el('div', { class: 'mbtns' },
-        el('button', { type: 'button', class: 'iconbtn', title: 'Monter', disabled: i === 0, onclick: () => move(list, i, -1) }, iconEl('up')),
-        el('button', { type: 'button', class: 'iconbtn', title: 'Descendre', disabled: i === list.length - 1, onclick: () => move(list, i, 1) }, iconEl('down')),
-        el('button', { type: 'button', class: 'x', title: 'Supprimer', 'aria-label': 'Supprimer', onclick: () => { list.splice(i, 1); changed(); render(); } }, iconEl('trash'))));
-    return row;
-  }
-
-  function render() {
-    const hl = menusForm.querySelector('[data-header-list]');
-    hl.replaceChildren(...header.map((it, i) => {
-      it.children ||= [];
-      const isDd = it.children.length > 0 || it.auto_categories;
-      const sub = el('div', { class: 'msub' },
-        it.children.map((ch, j) => linkRow(ch, it.children, j)),
-        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: Boolean(it.auto_categories), onchange: (e) => { it.auto_categories = e.target.checked; changed(); render(); } }),
-          ' Ajouter automatiquement toutes les catégories (les nouvelles apparaissent toutes seules)'),
-        el('button', { type: 'button', class: 'link', onclick: () => { it.children.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un lien dans ce sous-menu'));
-      return el('div', { class: `mitem ${isDd ? 'is-dd' : ''}` },
-        linkRow(it, header, i, { dropdown: isDd }),
-        isDd ? sub : el('button', { type: 'button', class: 'link', onclick: () => { it.children.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un sous-menu (menu déroulant)'));
-    }));
-    const fl = menusForm.querySelector('[data-footer-list]');
-    fl.replaceChildren(...footer.map((col, i) => el('div', { class: 'fcol' },
-      el('div', { class: 'fcol-head' },
-        el('input', { class: 'ftitle', value: col.title || '', placeholder: 'Titre de la colonne', maxlength: 60, 'aria-label': 'Titre de la colonne', oninput: (e) => { col.title = e.target.value; changed(); } }),
-        el('button', { type: 'button', class: 'iconbtn', title: 'Vers la gauche', disabled: i === 0, onclick: () => move(footer, i, -1) }, iconEl('left')),
-        el('button', { type: 'button', class: 'iconbtn', title: 'Vers la droite', disabled: i === footer.length - 1, onclick: () => move(footer, i, 1) }, iconEl('right')),
-        el('button', { type: 'button', class: 'x', title: 'Supprimer la colonne', 'aria-label': 'Supprimer la colonne', onclick: () => { if (confirm('Supprimer cette colonne et ses liens ?')) { footer.splice(i, 1); changed(); render(); } } }, iconEl('trash'))),
-      col.links.map((l, j) => linkRow(l, col.links, j)),
-      el('button', { type: 'button', class: 'link', onclick: () => { col.links.push({ label: '', href: '' }); changed(); render(); } }, '+ Ajouter un lien'))));
-    preview();
-  }
-
-  // Aperçu du menu du haut, comme sur le site
-  function preview() {
-    const pv = menusForm.querySelector('[data-header-preview]');
-    pv.replaceChildren(el('span', { class: 'pv-logo' }, 'LOGO'), ...header.filter((it) => it.label).map((it) => {
-      const isDd = (it.children || []).length || it.auto_categories;
-      const subs = [...(it.children || []).map((c) => c.label).filter(Boolean), ...(it.auto_categories ? ['+ catégories'] : [])];
-      return el('span', { class: 'pv-item' }, it.label.toUpperCase(), isDd ? ' +' : '', isDd ? el('span', { class: 'pv-dd' }, subs.map((t) => el('span', {}, t.toUpperCase()))) : null);
-    }));
-  }
-
-  menusForm.querySelector('[data-add-item]').addEventListener('click', () => { header.push({ label: '', href: '', children: [] }); changed(); render(); menusForm.querySelector('[data-header-list] .mitem:last-child input').focus(); });
-  menusForm.querySelector('[data-add-col]').addEventListener('click', () => { footer.push({ title: '', links: [{ label: '', href: '' }] }); changed(); render(); });
-  menusForm.addEventListener('input', () => { dirty = true; });
-  menusForm.addEventListener('submit', (e) => {
-    if (e.submitter?.dataset.confirmClick && !confirm(e.submitter.dataset.confirmClick)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    const missing = [...header, ...header.flatMap((h) => h.children || []), ...footer.flatMap((c) => c.links)].find((l) => l.label && !l.href && !(l.children?.length || l.auto_categories));
-    if (missing && !e.submitter?.value) { e.preventDefault(); e.stopImmediatePropagation(); alert(`Choisis où mène le lien « ${missing.label} ».`); return; }
-    dirty = false;
-  }, true);
-  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
-  render();
-}
 
 // ---------- Livraison : liste de transporteurs → fenêtre (nom, description, zone, règles poids → prix) ----------
 (() => {
@@ -1093,4 +987,255 @@ document.querySelectorAll('form[data-reject]').forEach((f) => {
     setTimeout(() => { f.querySelectorAll('[data-bc-row]').forEach((r) => { const b = r.querySelector('input[name=id]'); const q = r.querySelector('.pm-qty'); if (q && b && !b.disabled) q.disabled = false; }); }, 500);
   });
   sync();
+})();
+
+// ---------- Son de caisse (synthétisé ici, aucun fichier) ----------
+const Sound = (() => {
+  let ctx = null;
+  const get = () => {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = ctx || new C();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  };
+  // Le navigateur n'autorise le son qu'après un premier geste : on prépare le son au premier clic
+  const unlock = () => { get(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+  const enabled = () => localStorage.getItem('loco_sound') !== '0';
+  function cash() {
+    const c = get(); if (!c) return;
+    const t0 = c.currentTime + 0.03;
+    const out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
+    // deux tintements métalliques (« ding-ding »)
+    const bell = (t, f, vol) => [[1, 1, 0.9], [2.76, 0.35, 0.45], [5.4, 0.15, 0.22]].forEach(([m, v, d]) => {
+      const o = c.createOscillator(); const g = c.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
+    });
+    bell(t0, 1567.98, 0.55); bell(t0 + 0.12, 2093, 0.5);
+    // petites pièces qui tombent
+    const len = Math.floor(c.sampleRate * 0.5);
+    const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) { const x = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, 2.5) * (0.5 + 0.5 * Math.sin(x * 90)); }
+    const src = c.createBufferSource(); src.buffer = buf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 1.4;
+    const ng = c.createGain(); ng.gain.value = 0.22;
+    src.connect(bp); bp.connect(ng); ng.connect(out); src.start(t0 + 0.2);
+  }
+  return { cash, enabled, play: () => { if (enabled()) cash(); } };
+})();
+document.querySelectorAll('[data-sound-toggle]').forEach((cb) => {
+  cb.checked = Sound.enabled();
+  cb.addEventListener('change', () => localStorage.setItem('loco_sound', cb.checked ? '1' : '0'));
+});
+document.querySelectorAll('[data-sound-test]').forEach((b) => b.addEventListener('click', () => Sound.cash()));
+
+// ---------- Petit message en bas d'écran (sans recharger la page) ----------
+function toast(text, href) {
+  const el = document.createElement(href ? 'a' : 'div');
+  el.className = 'flash ok toast-live'; el.setAttribute('role', 'status');
+  if (href) el.href = href;
+  el.innerHTML = `${svgIcon('orders')}<span></span>`;
+  el.querySelector('span').textContent = text;
+  document.body.append(el);
+  setTimeout(() => el.classList.add('hide'), 6000);
+  setTimeout(() => el.remove(), 7000);
+}
+
+// ---------- Cloche : alertes, rafraîchies toutes les 30 s ----------
+(() => {
+  const root = document.querySelector('[data-bell]');
+  if (!root) return;
+  const btn = root.querySelector('[data-bell-btn]');
+  const pop = root.querySelector('[data-bell-pop]');
+  const n = root.querySelector('[data-bell-n]');
+  const list = root.querySelector('[data-bell-list]');
+  const LAST = 'loco_last_order';
+  const render = (d) => {
+    n.hidden = !d.count; n.textContent = d.count > 9 ? '9+' : d.count;
+    list.innerHTML = '';
+    if (!d.items.length) { list.innerHTML = `<li class="bell-empty">${svgIcon('check')}Rien à signaler.</li>`; return; }
+    for (const it of d.items) {
+      const li = document.createElement('li');
+      li.innerHTML = `<a class="bell-it ${it.level || ''}" href="${it.url}">${svgIcon(it.icon)}<span></span>${svgIcon('right')}</a>`;
+      li.querySelector('span').textContent = it.text;
+      list.append(li);
+    }
+  };
+  let busy = false;
+  async function poll() {
+    if (busy) return; busy = true;
+    try {
+      const r = await fetch('/admin/alerts', { headers: { accept: 'application/json' }, cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      render(d);
+      // Nouvelle commande depuis la dernière fois : son de caisse + petit message (une seule fois, même avec plusieurs onglets)
+      if (d.last) {
+        const seen = Number(localStorage.getItem(LAST) || 0);
+        if (!seen) localStorage.setItem(LAST, d.last.id);
+        else if (d.last.id > seen) {
+          localStorage.setItem(LAST, d.last.id);
+          Sound.play();
+          toast(`Nouvelle commande ${d.last.number} · ${d.last.total} · ${d.last.name}`, `/admin/orders/${d.last.id}`);
+        }
+      }
+    } catch { /* hors ligne : on réessaiera */ } finally { busy = false; }
+  }
+  poll();
+  setInterval(() => { if (!document.hidden) poll(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'loco-push') poll(); });
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); if (!pop.hidden) poll(); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !root.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  // Proposer d'activer les notifications si cet appareil ne les reçoit pas encore
+  (async () => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const reg = await navigator.serviceWorker.getRegistration('/admin');
+    const sub = await reg?.pushManager.getSubscription();
+    root.querySelector('[data-bell-push]').hidden = Boolean(sub);
+  })().catch(() => {});
+})();
+
+// ---------- Notifications sur cet appareil ----------
+(() => {
+  const box = document.querySelector('[data-push]');
+  if (!box) return;
+  const state = box.querySelector('[data-push-state]');
+  const key = box.dataset.key;
+  const toBytes = (b64) => { const s = b64.replace(/-/g, '+').replace(/_/g, '/'); const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(bin, (ch) => ch.charCodeAt(0)); };
+  const say = (html) => { state.innerHTML = html; };
+  const isIos = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  async function show() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      say(isIos && !standalone
+        ? `<p class="push-warn">${svgIcon('info')}Sur iPhone, ouvre d'abord l'admin <b>depuis l'icône LOCO Admin de ton écran d'accueil</b> (voir l'aide ci-dessous), puis reviens ici.</p>`
+        : `<p class="push-warn">${svgIcon('info')}Ce navigateur ne sait pas recevoir de notifications.</p>`);
+      return;
+    }
+    const reg = await navigator.serviceWorker.register('/admin-assets/sw.js', { scope: '/admin' });
+    const sub = await reg.pushManager.getSubscription();
+    if (Notification.permission === 'denied') {
+      say(`<p class="push-warn">${svgIcon('alert')}Les notifications sont bloquées pour l'admin sur cet appareil. Autorise-les dans les réglages du navigateur (ou de l'iPhone : Réglages → Notifications → LOCO Admin).</p>`);
+      return;
+    }
+    if (sub) {
+      say(`<p class="push-on">${svgIcon('check')}<b>Activées sur cet appareil.</b></p><button class="btn small" type="button" data-push-off>Désactiver sur cet appareil</button>`);
+      state.querySelector('[data-push-off]').onclick = async () => {
+        await fetch('/admin/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+        await sub.unsubscribe(); location.reload();
+      };
+    } else {
+      say(`<button class="btn primary" type="button" data-push-on>${svgIcon('notifications')}Activer les notifications</button>`);
+      state.querySelector('[data-push-on]').onclick = async (e) => {
+        e.target.classList.add('busy');
+        try {
+          if (await Notification.requestPermission() !== 'granted') { show(); return; }
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) });
+          const r = await fetch('/admin/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(s.toJSON()) });
+          if (!r.ok) throw new Error();
+          location.href = '/admin/notifications/devices?okt=' + encodeURIComponent('Notifications activées sur cet appareil. Essaie le bouton « Envoyer une notification de test ».');
+        } catch { e.target.classList.remove('busy'); say(`<p class="push-warn">${svgIcon('alert')}L'activation n'a pas marché. Recharge la page et réessaie.</p>`); }
+      };
+    }
+  }
+  show().catch(() => say(`<p class="push-warn">${svgIcon('alert')}Impossible de vérifier cet appareil.</p>`));
+})();
+// Le petit programme de notifications reste à jour sur les appareils déjà inscrits
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration('/admin').then((r) => r?.update()).catch(() => {});
+
+// ---------- Recherche partout (Cmd + K) ----------
+(() => {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'cmdk';
+  dlg.innerHTML = `<div class="cmdk-in"><div class="cmdk-q">${svgIcon('search')}<input type="search" placeholder="Commande, client, produit, réglage…" aria-label="Rechercher" autocomplete="off" spellcheck="false"><kbd>Échap</kbd></div>
+    <div class="cmdk-res" role="listbox"></div><p class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span></p></div>`;
+  document.body.append(dlg);
+  const input = dlg.querySelector('input');
+  const res = dlg.querySelector('.cmdk-res');
+  let items = []; let sel = 0; let timer; let seq = 0;
+  const hint = () => { res.innerHTML = '<p class="cmdk-hint">Tape un numéro de commande (ex. 112), un nom, un e-mail, un produit, une référence ou un réglage (ex. TVA, mot de passe).</p>'; items = []; };
+  const mark = () => items.forEach((a, i) => a.classList.toggle('on', i === sel));
+  function draw(groups) {
+    res.innerHTML = '';
+    if (!groups.length) { res.innerHTML = '<p class="cmdk-hint">Aucun résultat.</p>'; items = []; return; }
+    for (const g of groups) {
+      const h = document.createElement('p'); h.className = 'cmdk-g'; h.textContent = g.title; res.append(h);
+      for (const it of g.items) {
+        const a = document.createElement('a'); a.href = it.url; a.className = 'cmdk-it'; a.setAttribute('role', 'option');
+        a.innerHTML = `${svgIcon(it.icon)}<span><b></b><small></small></span>`;
+        a.querySelector('b').textContent = it.label; a.querySelector('small').textContent = it.sub || '';
+        res.append(a);
+      }
+    }
+    items = [...res.querySelectorAll('.cmdk-it')]; sel = 0; mark();
+  }
+  async function run() {
+    const q = input.value.trim(); const my = ++seq;
+    if (q.length < 2) { hint(); return; }
+    try {
+      const r = await fetch(`/admin/search?q=${encodeURIComponent(q)}`, { headers: { accept: 'application/json' } });
+      const d = await r.json();
+      if (my === seq) draw(d.groups || []);
+    } catch { /* ignoré */ }
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 140); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); sel = (sel + 1) % items.length; mark(); items[sel].scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); sel = (sel - 1 + items.length) % items.length; mark(); items[sel].scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter' && items[sel]) { e.preventDefault(); if (e.metaKey || e.ctrlKey) window.open(items[sel].href, '_blank'); else location.href = items[sel].href; }
+  });
+  const open = () => { if (dlg.open) return; hint(); input.value = ''; dlg.showModal(); input.focus(); };
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (dlg.open) dlg.close(); else open(); }
+  });
+  document.querySelectorAll('[data-cmdk-open]').forEach((b) => b.addEventListener('click', open));
+})();
+
+// ---------- Commandes : actions groupées ----------
+(() => {
+  const form = document.querySelector('form[data-bulk]');
+  if (!form) return;
+  const bar = form.querySelector('[data-bulkbar]');
+  const boxes = [...form.querySelectorAll('input[name=ids]')];
+  const all = form.querySelector('[data-bulk-all]');
+  const nEl = form.querySelector('[data-bulk-n]');
+  const checked = () => boxes.filter((b) => b.checked);
+  const update = () => {
+    const c = checked();
+    bar.hidden = !c.length;
+    document.body.classList.toggle('has-bulkbar', c.length > 0);
+    nEl.textContent = `${c.length} commande${c.length > 1 ? 's' : ''}`;
+    if (all) { all.checked = c.length && c.length === boxes.length; all.indeterminate = c.length > 0 && c.length < boxes.length; }
+    const count = {
+      paid: c.filter((b) => b.dataset.status === 'paid').length,
+      buy: c.filter((b) => ['paid', 'preparing'].includes(b.dataset.status) && !b.dataset.label && b.dataset.carrier).length,
+      label: c.filter((b) => b.dataset.label && ['paid', 'preparing'].includes(b.dataset.status)).length,
+    };
+    form.querySelectorAll('[data-need]').forEach((btn) => {
+      const k = btn.dataset.need; const n = k === 'label' && btn.hasAttribute('data-print') ? c.filter((b) => b.dataset.label).length : count[k];
+      btn.disabled = !n;
+      btn.title = n ? '' : 'Aucune commande cochée ne convient pour cette action';
+      const lab = btn.querySelector('.n') || btn.appendChild(Object.assign(document.createElement('span'), { className: 'n' }));
+      lab.textContent = n ? ` (${n})` : '';
+      if (btn.value === 'labels') btn.dataset.confirm = `Acheter ${n} étiquette${n > 1 ? 's' : ''} chez Sendcloud ? Elles sont payées avec ton compte Sendcloud.`;
+      if (btn.value === 'ship') btn.dataset.confirm = `Marquer ${n} commande${n > 1 ? 's' : ''} expédiée${n > 1 ? 's' : ''} ? Le client reçoit l'e-mail « expédiée » avec son suivi.`;
+    });
+  };
+  boxes.forEach((b) => b.addEventListener('change', update));
+  all?.addEventListener('change', () => { boxes.forEach((b) => { b.checked = all.checked; }); update(); });
+  form.querySelector('[data-bulk-clear]')?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = false; }); update(); });
+  // Impression / export : s'ouvrent à côté, le formulaire reste utilisable
+  form.addEventListener('submit', (e) => {
+    if (e.submitter?.hasAttribute('data-print') || e.submitter?.hasAttribute('data-export')) {
+      setTimeout(() => { delete form.dataset.sent; form.querySelectorAll('.busy').forEach((b) => b.classList.remove('busy')); }, 400);
+    }
+  });
+  update();
 })();

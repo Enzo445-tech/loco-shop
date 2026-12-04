@@ -16,12 +16,13 @@ const LOG_STATUS = {
 const parse = (v) => { try { return JSON.parse(v || '{}') || {}; } catch { return {}; } };
 const setSetting = (db, key, value) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(key, value).run();
 
-const tabs = (active) => html`<nav class="tabs">
+export const tabs = (active) => html`<nav class="tabs">
   <a href="/admin/notifications" class="${active === 'list' ? 'on' : ''}">E-mails</a>
+  <a href="/admin/notifications/devices" class="${active === 'devices' ? 'on' : ''}">Sur tes appareils</a>
   <a href="/admin/notifications/settings" class="${active === 'settings' ? 'on' : ''}">Réglages</a>
   <a href="/admin/notifications/log" class="${active === 'log' ? 'on' : ''}">Historique d'envoi</a></nav>`;
 
-const header = html`<header class="ph"><div><h1>Notifications</h1><p class="muted">Les e-mails envoyés automatiquement à tes clients et à toi.</p></div></header>`;
+export const header = html`<header class="ph"><div><h1>Notifications</h1><p class="muted">Les e-mails envoyés automatiquement à tes clients et à toi, et les alertes sur tes appareils.</p></div></header>`;
 
 const brevoCard = (configured, es) => (configured && es.sender_email && es.admin_email ? '' : html`
   <section class="card notif-setup">

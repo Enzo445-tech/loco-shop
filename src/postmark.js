@@ -195,7 +195,7 @@ api.post('/barcodes', async (c) => {
 });
 
 // Actions sur une commande
-const later = (c, p) => { if (!p) return; try { c.executionCtx.waitUntil(p); } catch { /* local */ } };
+const later = (c, p) => { p = p?.wait || p; if (!p) return; try { c.executionCtx.waitUntil(p); } catch { /* local */ } };
 const orderAction = (fn) => async (c) => {
   const o = await loadOrder(c.env.DB, c.req.param('id'));
   if (!o) return fail(c, 'Commande introuvable.', 404);

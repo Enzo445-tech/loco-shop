@@ -1,3 +1,4 @@
+import { isParisMonday, sendWeekly } from './weekly.js';
 import { Hono } from 'hono';
 import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
 import { layout, media, money } from './views/layout.js';
@@ -469,5 +470,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(createBackup(env, 'auto').catch((e) => console.error('backup', e)));
     ctx.waitUntil(pruneStats(env).catch((e) => console.error('stats', e)));
+    // Lundi : rapport de la semaine par e-mail à la propriétaire
+    if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));
   },
 };
