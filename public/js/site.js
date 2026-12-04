@@ -5,6 +5,28 @@
   const money = (c) => '€' + (c / 100).toFixed(2);
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
+  // ---------- Easter egg pour les curieux : message dans la console du navigateur (F12) ----------
+  // Écrit à chaque page (la console est vidée à chaque changement de page) ; pas dans l'aperçu de l'éditeur.
+  if (!location.search.includes('_preview') && window.top === window) {
+    try {
+      const logo = [
+        '██╗      ██████╗  ██████╗ ██████╗ ',
+        '██║     ██╔═══██╗██╔════╝██╔═══██╗',
+        '██║     ██║   ██║██║     ██║   ██║',
+        '██║     ██║   ██║██║     ██║   ██║',
+        '███████╗╚██████╔╝╚██████╗╚██████╔╝',
+        '╚══════╝ ╚═════╝  ╚═════╝ ╚═════╝ ',
+      ].join('\n');
+      const box = 'background:#000;color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;';
+      console.log('%c\n' + logo + '\n', box + 'font-size:12px;line-height:1.1;padding:8px 16px;');
+      console.log(
+        '%cYou found the developer console.\nCongratulations. You have too much free time.\n\nNothing to hack here.\nAnd no, the discount code doesn\'t exist.\n\n%cGo catch a drop instead.',
+        box + 'font-size:13px;line-height:1.5;padding:4px 16px;',
+        box + 'font-size:13px;line-height:1.5;padding:4px 16px 10px;font-weight:700;'
+      );
+    } catch { /* console indisponible */ }
+  }
+
   // ---------- Panier (gardé dans le navigateur) ----------
   const CART_KEY = 'loco_cart';
   const readCart = () => {

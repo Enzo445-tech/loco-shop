@@ -128,7 +128,7 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="stylesheet" href="/css/site.css?v=32">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=28" defer></script>
+<script src="/js/site.js?v=29" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=6" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
