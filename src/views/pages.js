@@ -86,7 +86,7 @@ const SECTIONS = {
     ${sec.title ? html`<h2 class="h2">${sec.title}</h2>` : ''}
     ${over ? html`<div class="countdown"><p class="cd-label cd-end">${sec.end_text}</p></div>`
       : countdownBlock({ at, label: sec.label, showDate: sec.show_date, done: sec.end_text || ' ' })}
-    ${!over && sec.waitlist ? waitlistForm(`s:${sec.id}`, { label: sec.waitlist_text || undefined }) : ''}
+    ${!over && sec.waitlist ? waitlistForm(`s:${sec.id}`, { label: sec.waitlist_text || undefined, button: sec.waitlist_button || undefined }) : ''}
     ${sec.button_text && sec.button_link ? html`<a class="btn btn-outline cdsec-btn" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text}</a>` : ''}
   </section>`;
   },

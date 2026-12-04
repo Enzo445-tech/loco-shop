@@ -71,11 +71,11 @@ function editorState(settings, draft, legacySlides) {
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=49">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=50">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=16" defer></script>
-<script src="/admin-assets/editor.js?v=14" defer></script>
+<script src="/admin-assets/editor.js?v=15" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">

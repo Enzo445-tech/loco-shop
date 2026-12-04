@@ -304,12 +304,13 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Espace / séparateur** (`spacer` : `height` 0–200 px, `line`).
    - Icônes `marquee` et `spacer` ajoutées à `ICONS`.
    - **Bug CSS corrigé** (introduit au point 33) : une accolade manquait dans le bloc téléphone du choix du point relais (`site.css`) → tout ce qui suivait (fenêtre point relais **sur ordinateur**, liste d'attente, liens de factures) ne s'appliquait que sur téléphone. Vérifié : fenêtre point relais de nouveau liste à gauche + carte à droite sur ordinateur. Astuce : compter les accolades (`awk`) après une modification de `site.css`.
-   - Versions : site.css v=29, site.js v=26, admin.css v=49, editor.js v=14.
+   - **Clic sur un bouton dans l'aperçu** (à sa demande : pouvoir changer le texte de chaque bouton des sections) : `editor-frame.js` envoie `field` (`button` ou `waitlist_button`) et `slide` (n° de diapositive) ; `editor.js` ouvre la section (et la bonne diapositive), puis `focusField()` place le curseur dans le champ `[data-field]` (option `field` de `text()`) avec un éclair bleu (`.ef-flash`). Compte à rebours : nouveau champ `waitlist_button` (texte du bouton « Notify me »).
+   - Versions : site.css v=29, site.js v=26, admin.css v=50, editor.js v=15, editor-frame.js v=6.
 
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0024 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=29, site.js v=26, admin.css v=49, admin.js v=29, editor.js v=14, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=29, site.js v=26, admin.css v=50, admin.js v=29, editor.js v=15, editor-frame.js v=6, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

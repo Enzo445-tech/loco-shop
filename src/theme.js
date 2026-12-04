@@ -85,7 +85,7 @@ export function defaultSection(type) {
     case 'image_text': return { type, image_key: '', title: 'TITLE', text: 'Tell your story here.', button_text: '', button_link: '', image_side: 'left' };
     case 'image': return { type, image_key: '', link: '', title: '' };
     case 'text': return { type, title: 'TITLE', text: 'Your text here.', align: 'center' };
-    case 'countdown': return { type, title: 'NEW DROP', label: 'Available in', at: '', show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products', waitlist: true, waitlist_text: '' };
+    case 'countdown': return { type, title: 'NEW DROP', label: 'Available in', at: '', show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products', waitlist: true, waitlist_text: '', waitlist_button: '' };
     case 'featured_product': return { type, product: '', label: 'FEATURED', text: '', button_text: 'SHOP NOW', image_side: 'left' };
     case 'video': return { type, video_key: '', poster_key: '', title: '', subtitle: '', button_text: '', button_link: '/products', height: 'full', shade: 30 };
     case 'marquee': return { type, text: 'FREE SHIPPING FROM €50', speed: 'normal', size: 'medium', invert: false };
@@ -112,7 +112,7 @@ export function cleanSection(x) {
     case 'text': return { ...base, title: s(x.title, 120), text: s(x.text, 3000), align: x.align === 'left' ? 'left' : 'center' };
     case 'countdown': return { ...base, title: s(x.title, 120), label: s(x.label, 60), at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.at || '') ? x.at : '',
       show_date: x.show_date !== false, end_text: s(x.end_text, 160), button_text: s(x.button_text, 40), button_link: link(x.button_link),
-      waitlist: x.waitlist !== false, waitlist_text: s(x.waitlist_text, 120) };
+      waitlist: x.waitlist !== false, waitlist_text: s(x.waitlist_text, 120), waitlist_button: s(x.waitlist_button, 30) };
     case 'featured_product': return { ...base, product: /^[\w-]{1,120}$/.test(x.product || '') ? x.product : '', label: s(x.label, 60), text: s(x.text, 600),
       button_text: s(x.button_text, 40), image_side: x.image_side === 'right' ? 'right' : 'left' };
     case 'video': return { ...base, video_key: /^video\/[\w.-]{1,120}\.(mp4|webm)$/.test(x.video_key || '') ? x.video_key : '', poster_key: key(x.poster_key),

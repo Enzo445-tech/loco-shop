@@ -1322,3 +1322,6 @@ body.has-bulkbar .main { padding-bottom: 110px; }
 .doc-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .doc-list li .muted { margin-left: auto; }
 .doc-list svg { width: 16px; height: 16px; flex: none; }
+/* Éditeur : champ ouvert depuis un clic sur un bouton de l'aperçu */
+.ef-flash input, .ef-flash textarea { animation: efflash 1.6s ease; }
+@keyframes efflash { 0%, 40% { box-shadow: 0 0 0 3px rgba(0, 91, 211, .35); border-color: #005bd3; } 100% { box-shadow: none; } }

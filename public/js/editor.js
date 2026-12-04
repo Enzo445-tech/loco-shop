@@ -118,8 +118,22 @@
       if (view.kind === 'list') render();
       highlight(scrollAfterReload); scrollAfterReload = false;
     }
-    if (e.data.type === 'select') { openItem = null; open(e.data.section, e.data.id); }
+    if (e.data.type === 'select') {
+      openItem = null;
+      const sec = e.data.section === 'home' ? state.home_sections.find((x) => x.id === e.data.id) : null;
+      if (sec && sec.type === 'slideshow' && e.data.slide >= 0) openItem = sec.slides[e.data.slide] || null;
+      open(e.data.section, e.data.id);
+      if (e.data.field) focusField(e.data.field);
+    }
   });
+  // Clic sur un bouton du site dans l'aperçu : on place le curseur dans le champ de son texte
+  function focusField(name) {
+    const f = document.querySelector(`.ep [data-field="${name}"]`) || document.querySelector(`[data-field="${name}"]`);
+    if (!f) return;
+    f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    f.focus({ preventScroll: true }); f.select();
+    const box = f.closest('.ef'); if (box) { box.classList.remove('ef-flash'); void box.offsetWidth; box.classList.add('ef-flash'); }
+  }
   function highlight(scroll = true) {
     if (view.kind === 'list') return toFrame({ type: 'highlight', section: '__none__' });
     toFrame({ type: 'highlight', section: view.kind, id: view.id || '', scroll, slide: view.slide });
@@ -129,6 +143,7 @@
   const field = (label, input, hint) => el('label', { class: 'ef' }, el('span', { class: 'ef-l' }, label), input, hint ? el('small', { class: 'ef-h' }, hint) : null);
   const text = (label, get, set, o = {}) => field(label, el(o.multi ? 'textarea' : 'input', {
     value: get() ?? '', maxlength: o.max || 200, placeholder: o.ph || '', rows: o.multi ? (o.rows || 4) : null,
+    'data-field': o.field || null,
     oninput: (e) => { set(e.target.value); typed(); if (o.live) o.live(); },
   }), o.hint);
   const toggle = (label, get, set, o = {}) => el('label', { class: 'et' },
@@ -398,7 +413,7 @@
           image('Image', () => sl.image_key, (v) => { sl.image_key = v; }, { dir: 'slides', max: 2400, wide: true, hint: 'Format paysage conseillé. Sans image, le texte s\'affiche sur la couleur de fond.' }),
           text('Titre', () => sl.title, (v) => { sl.title = v; }, { max: 120 }),
           text('Sous-titre', () => sl.subtitle, (v) => { sl.subtitle = v; }, { max: 160 }),
-          text('Texte du bouton', () => sl.button_text, (v) => { sl.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }),
+          text('Texte du bouton', () => sl.button_text, (v) => { sl.button_text = v; }, { max: 40, field: 'button', ph: 'Vide = pas de bouton' }),
           linkPick('Le bouton mène vers', () => sl.button_link, (v) => { sl.button_link = v; }),
         ],
         add: () => ({ image_key: '', title: '', subtitle: '', button_text: '', button_link: '' }), addLabel: '+ Ajouter une diapositive', min: 1,
@@ -412,7 +427,7 @@
       body.push(select('Nombre maximum', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12'], [16, '16'], [24, '24']], () => s.limit, (v) => { s.limit = +v; }));
       body.push(toggle('Afficher le lien en dessous (avec la flèche)', () => s.show_button !== false, (v) => { s.show_button = v; }, { rerender: true }));
       if (s.show_button !== false) {
-        body.push(text('Texte du lien', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'ex. Explore Products' }));
+        body.push(text('Texte du lien', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, field: 'button', ph: 'ex. Explore Products' }));
         body.push(linkPick('Le lien mène vers', () => s.button_link, (v) => { s.button_link = v; }));
       }
     }
@@ -422,7 +437,7 @@
       body.push(select("Position de l'image", [['left', 'À gauche du texte'], ['right', 'À droite du texte']], () => s.image_side, (v) => { s.image_side = v; }));
       body.push(text('Titre', () => s.title, (v) => { s.title = v; }, { max: 120 }));
       body.push(text('Texte', () => s.text, (v) => { s.text = v; }, { multi: true, rows: 6, max: 1500, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }));
-      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, field: 'button', ph: 'Vide = pas de bouton' }));
       body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
     }
     if (s.type === 'image') {
@@ -436,10 +451,11 @@
       body.push(text('Texte au-dessus des chiffres', () => s.label, (v) => { s.label = v; }, { max: 60, ph: 'ex. Available in' }));
       body.push(toggle('Afficher la date en dessous', () => s.show_date, (v) => { s.show_date = v; }));
       body.push(text('Message quand c\'est terminé', () => s.end_text, (v) => { s.end_text = v; }, { max: 160, ph: 'ex. Available now', hint: 'Vide = la section disparaît toute seule à la fin du compte à rebours.' }));
-      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, field: 'button', ph: 'Vide = pas de bouton' }));
       body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
       body.push(el('p', { class: 'ef-l' }, 'Liste d\'attente'));
       body.push(toggle('Proposer de laisser son e-mail pour être prévenu à la sortie', () => s.waitlist !== false, (v) => { s.waitlist = v; }, { rerender: true }));
+      if (s.waitlist !== false) body.push(text('Texte du bouton de la liste d\'attente', () => s.waitlist_button, (v) => { s.waitlist_button = v; }, { max: 30, field: 'waitlist_button', ph: 'Notify me' }));
       if (s.waitlist !== false) body.push(text('Phrase au-dessus du champ e-mail', () => s.waitlist_text, (v) => { s.waitlist_text = v; }, { max: 120, ph: 'Get an email the moment it drops.', hint: 'À l\'heure de fin, chaque inscrit reçoit un seul e-mail (modèle « Drop disponible » dans Notifications). Inscrits : menu Clients → Listes d\'attente.' }));
     }
     if (s.type === 'featured_product') {
@@ -449,7 +465,7 @@
       body.push(select('Position de la photo', [['left', 'À gauche du texte'], ['right', 'À droite du texte']], () => s.image_side, (v) => { s.image_side = v; }));
       body.push(text('Petit texte au-dessus du nom (facultatif)', () => s.label, (v) => { s.label = v; }, { max: 60, ph: 'ex. FEATURED, DROP 03' }));
       body.push(text('Texte (facultatif)', () => s.text, (v) => { s.text = v; }, { multi: true, rows: 4, max: 600, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }));
-      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton', hint: 'Le bouton mène à la fiche du produit.' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, field: 'button', ph: 'Vide = pas de bouton', hint: 'Le bouton mène à la fiche du produit.' }));
     }
     if (s.type === 'video') {
       body.push(video('Vidéo', () => s.video_key, (v) => { s.video_key = v; }, { hint: 'MP4 ou MOV, 50 Mo maximum. Idéal : 10 à 20 secondes, en 1080p. Elle tourne en boucle, sans le son. Sur iPhone, choisis « Le plus compatible » dans Réglages > Appareil photo > Formats, sinon elle peut ne pas s\'afficher sur certains ordinateurs.' }));
@@ -458,7 +474,7 @@
       body.push(select('Assombrir la vidéo (pour lire le texte)', [[0, 'Non'], [15, 'Un peu'], [30, 'Moyennement'], [50, 'Beaucoup']], () => s.shade, (v) => { s.shade = +v; }));
       body.push(text('Titre (facultatif)', () => s.title, (v) => { s.title = v; }, { max: 120 }));
       body.push(text('Sous-titre (facultatif)', () => s.subtitle, (v) => { s.subtitle = v; }, { max: 160 }));
-      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, field: 'button', ph: 'Vide = pas de bouton' }));
       body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
     }
     if (s.type === 'marquee') {

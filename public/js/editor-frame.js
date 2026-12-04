@@ -30,7 +30,13 @@
     }
     e.preventDefault();
     e.stopPropagation();
-    if (sec) send({ type: 'select', section: sec.dataset.section, id: sec.dataset.id || '' });
+    if (!sec) return;
+    // Bouton d'une section de l'accueil : l'éditeur ouvre directement le champ de son texte
+    const btn = sec.dataset.section === 'home' ? e.target.closest('a.btn, a.explore, .waitlist button') : null;
+    const slide = btn && btn.closest('[data-slide]');
+    send({ type: 'select', section: sec.dataset.section, id: sec.dataset.id || '',
+      field: btn ? (btn.closest('.waitlist') ? 'waitlist_button' : 'button') : '',
+      slide: slide ? [...slide.parentNode.children].indexOf(slide) : -1 });
   }, true);
   document.addEventListener('submit', (e) => e.preventDefault(), true);
   // Garder la position après un rechargement
