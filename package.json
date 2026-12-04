@@ -10,7 +10,8 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "hono": "4.13.18"
+    "hono": "4.13.18",
+    "qrcode-generator": "^1.4.4"
   },
   "devDependencies": {
     "wrangler": "4.162.0"

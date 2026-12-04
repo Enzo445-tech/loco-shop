@@ -15,6 +15,7 @@ import { domainRoutes } from './domain.js';
 import { statsRoutes } from './stats.js';
 import { manualOrderRoutes } from './manual.js';
 import { notificationRoutes } from './notifications.js';
+import { postmarkRoutes } from './postmark.js';
 import { notifyOrder, notifyReply } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
@@ -73,6 +74,11 @@ const later = (c, p) => { try { c.executionCtx.waitUntil(p); } catch { return p;
 
 // ---------- Outils ----------
 const FLASH = {
+  pm_logout: 'Postmark est déconnecté sur l\'iPad : il faudra retaper le mot de passe.',
+  pm_codes: 'Codes-barres créés. Ils sont cochés ci-dessous, prêts à imprimer.',
+  pm_extras: 'Liste enregistrée : l\'iPad la reprendra à sa prochaine mise à jour.',
+  pm_demo: 'Données de démonstration créées.',
+  pm_demo_del: 'Données de démonstration supprimées.',
   status: 'Statut mis à jour.',
   shipped: 'Commande marquée expédiée.',
   label: 'Étiquette créée chez Sendcloud. Télécharge-la et imprime-la.',
@@ -390,6 +396,7 @@ domainRoutes(admin, page);
 statsRoutes(admin, page);
 manualOrderRoutes(admin, page);
 notificationRoutes(admin, page);
+postmarkRoutes(admin, page);
 
 admin.notFound((c) => c.redirect('/admin', 303));
 

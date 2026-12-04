@@ -24,15 +24,22 @@ async function safeEqual(a, b) {
 
 // La clé des sessions dépend du mot de passe ET d'un numéro (session_epoch) : changer l'un ou l'autre
 // déconnecte tous les appareils
+// Postmark a en plus son propre numéro (postmark_epoch) : « Déconnecter l'iPad » ne coupe que Postmark.
 const sessionSecret = (env, epoch, kind = 'admin') => `${KINDS[kind].key}:${epoch || 0}:${env.ADMIN_PASSWORD}`;
-async function sessionEpoch(c) {
-  const s = c.get('settings');
-  if (s && 'session_epoch' in s) return s.session_epoch;
-  const r = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'session_epoch'").first();
-  return r?.value || 0;
+async function sessionEpoch(c, kind = 'admin') {
+  let s = c.get('settings');
+  if (!s || !('session_epoch' in s) || (kind === 'postmark' && !('postmark_epoch' in s))) {
+    const { results } = await c.env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('session_epoch', 'postmark_epoch')").all();
+    s = Object.fromEntries(results.map((r) => [r.key, r.value]));
+  }
+  const base = s.session_epoch || 0;
+  return kind === 'postmark' && s.postmark_epoch ? `${base}.${s.postmark_epoch}` : base;
 }
 export async function logoutEverywhere(c) {
   await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('session_epoch', ?)").bind(String(Date.now())).run();
+}
+export async function logoutPostmark(c) {
+  await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('postmark_epoch', ?)").bind(String(Date.now())).run();
 }
 
 // Jeton signé pour un usage précis (ex. « returns ») : valable jusqu'à exp (ms)
@@ -53,12 +60,12 @@ export async function isLoggedIn(c, kind = 'admin') {
   if (!v) return false;
   const [exp, sig] = v.split('.');
   if (!exp || !sig || Number(exp) < Date.now()) return false;
-  return safeEqual(sig, await hmac(sessionSecret(c.env, await sessionEpoch(c), kind), exp));
+  return safeEqual(sig, await hmac(sessionSecret(c.env, await sessionEpoch(c, kind), kind), exp));
 }
 
 export async function startSession(c, kind = 'admin') {
   const exp = String(Date.now() + DAYS * 864e5);
-  const sig = await hmac(sessionSecret(c.env, await sessionEpoch(c), kind), exp);
+  const sig = await hmac(sessionSecret(c.env, await sessionEpoch(c, kind), kind), exp);
   setCookie(c, KINDS[kind].cookie, `${exp}.${sig}`, {
     path: KINDS[kind].path, httpOnly: true, sameSite: 'Strict', maxAge: DAYS * 86400,
     secure: new URL(c.req.url).protocol === 'https:',

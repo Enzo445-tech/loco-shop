@@ -525,7 +525,7 @@ body:not(.test-mode) .test-only{display:none!important}
         <h2 class="pane-title">Préparation</h2>
       <section class="card" aria-labelledby="set-prep-title">
         <h2 id="set-prep-title">Préparation des commandes</h2>
-        <p class="sub">Ces consignes sont reprises à l’étape d’emballage (carte, sticker, petit cadeau…). Elles s’appliquent aux prochaines préparations, jamais à une préparation déjà commencée. Le poids du colis vient des fiches produits de la boutique.</p>
+        <p class="sub">Ces consignes sont reprises à l’étape d’emballage (carte, sticker, petit cadeau…). Elles sont gardées par la boutique (aussi modifiables dans l’admin, menu Postmark) et s’appliquent aux prochaines préparations, jamais à une préparation déjà commencée. Le poids du colis vient des fiches produits de la boutique.</p>
         <div class="stack">
           <div class="field">
             <label>À inclure dans le colis</label>
@@ -1739,7 +1739,9 @@ body:not(.test-mode) .test-only{display:none!important}
   async function api(path, { method = 'GET', body, raw = false } = {}) {
     let res;
     try {
-      res = await fetch('./api' + path, { method, credentials: 'same-origin', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+      let ver = ''; try { ver = APP_VERSION; } catch (_) { /* pas encore lu */ }
+      const headers = { 'x-postmark-version': ver }; if (body) headers['content-type'] = 'application/json';
+      res = await fetch('./api' + path, { method, credentials: 'same-origin', cache: 'no-store', headers, body: body ? JSON.stringify(body) : undefined });
     } catch (_) { throw new Error('Boutique injoignable : vérifiez la connexion Internet.'); }
     if (res.status === 401 && path !== '/login') { showLogin(); throw new AuthError('Connexion nécessaire.'); }
     if (raw && res.ok) return res;
@@ -1796,6 +1798,15 @@ body:not(.test-mode) .test-only{display:none!important}
       const before = new Set(state.orders.map((o) => o.id));
       state.sendcloud = !!data.sendcloud;
       state.products = Array.isArray(data.products) ? data.products : [];
+      // Éléments à ajouter dans les colis : la liste de la boutique fait foi (modifiable aussi dans l'admin)
+      if (Array.isArray(data.extras)) {
+        if (JSON.stringify(data.extras) !== JSON.stringify(state.settings.extras)) {
+          state.settings = { ...state.settings, extras: data.extras }; await repo.saveSettings(state.settings);
+          if (document.body.dataset.screen === 'settings') renderSettings();
+        }
+      } else if (state.settings.extras.length) {
+        try { await api('/settings', { method: 'POST', body: { extras: state.settings.extras } }); } catch (e) { if (e instanceof AuthError) throw e; }
+      }
       try { await ensureBarcodes(); } catch (e) { if (e instanceof AuthError) throw e; /* réessayé à la prochaine mise à jour */ }
       state.orders = (Array.isArray(data.orders) ? data.orders : []).map(toOrder);
       await repo.saveShop(state.products, state.orders);
@@ -1880,7 +1891,7 @@ body:not(.test-mode) .test-only{display:none!important}
   $('add-extra').addEventListener('click', () => addExtraRow('', true));
   $('save-settings').addEventListener('click', async () => {
     const b = $('save-settings'); b.disabled = true; b.textContent = 'Enregistrement…';
-    try { const s = readSettings(); await repo.saveSettings(s); state.settings = s; renderSettings(); $('settings-state').textContent = 'Enregistré'; $('settings-state').className = 'inline-note ok'; toast('Paramètres enregistrés'); }
+    try { let s = readSettings(); const r = await api('/settings', { method: 'POST', body: { extras: s.extras } }); if (Array.isArray(r.extras)) s = { ...s, extras: r.extras }; await repo.saveSettings(s); state.settings = s; renderSettings(); $('settings-state').textContent = 'Enregistré'; $('settings-state').className = 'inline-note ok'; toast('Paramètres enregistrés'); }
     catch (e) { toast(e.message || 'Enregistrement impossible.', 'err'); }
     finally { b.disabled = false; b.textContent = 'Enregistrer les paramètres'; }
   });
@@ -2081,8 +2092,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.1.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.2.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],
     ['2.1.1', 'Paramètres › Étiquettes : plus de chevauchement, boutons sur une seule ligne.'],
     ['2.1.0', 'Connexion propre à Postmark (n’ouvre plus l’admin), protections renforcées, commandes de démonstration avec étiquettes simulées, une seule étiquette achetée même en cas de double appui.'],
     ['2.0.2', 'Aucun référencement par les moteurs de recherche.'],

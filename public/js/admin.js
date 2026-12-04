@@ -1065,3 +1065,32 @@ document.querySelectorAll('form[data-reject]').forEach((f) => {
   check();
 });
 
+
+// ---------- Postmark → Codes-barres : tout cocher, cacher les produits masqués ----------
+(() => {
+  const f = document.querySelector('[data-bc]');
+  if (!f) return;
+  const rows = () => [...f.querySelectorAll('[data-bc-row]')].filter((r) => !r.hidden);
+  const boxes = () => rows().map((r) => r.querySelector('input[type=checkbox]')).filter((b) => b && !b.disabled);
+  const all = f.querySelector('[data-bc-all]');
+  const sync = () => { const b = boxes(); all.checked = b.length > 0 && b.every((x) => x.checked); };
+  all.addEventListener('change', () => { boxes().forEach((b) => { b.checked = all.checked; }); });
+  f.querySelector('[data-bc-hide]').addEventListener('change', (e) => {
+    f.querySelectorAll('[data-bc-row]').forEach((r) => {
+      r.hidden = e.target.checked && r.dataset.hidden === '1';
+      if (r.hidden) { const b = r.querySelector('input[type=checkbox]'); if (b) b.checked = false; }
+    });
+    sync();
+  });
+  f.addEventListener('change', (e) => { if (e.target.name === 'id') sync(); });
+  // Le formulaire s'ouvre dans un nouvel onglet : on le rend de nouveau utilisable juste après (anti double clic global)
+  const reset = () => setTimeout(() => { delete f.dataset.sent; f.querySelectorAll('.busy').forEach((x) => x.classList.remove('busy')); }, 500);
+  f.addEventListener('submit', (e) => {
+    reset();
+    if (!f.querySelector('input[name=id]:checked')) { e.preventDefault(); alert('Coche au moins un article à imprimer.'); return; }
+    // Seuls les exemplaires des articles cochés partent à l'impression
+    f.querySelectorAll('[data-bc-row]').forEach((r) => { const b = r.querySelector('input[name=id]'); const q = r.querySelector('.pm-qty'); if (q) q.disabled = !b?.checked; });
+    setTimeout(() => { f.querySelectorAll('[data-bc-row]').forEach((r) => { const b = r.querySelector('input[name=id]'); const q = r.querySelector('.pm-qty'); if (q && b && !b.disabled) q.disabled = false; }); }, 500);
+  });
+  sync();
+})();

@@ -19,6 +19,19 @@ import appleIcon from '../public/postmark/apple-touch-icon.png';
 
 const pm = new Hono();
 
+// Version de l'appli (lue dans index.html) : affichée dans l'admin
+export const APP_VERSION = (indexHtml.match(/const APP_VERSION = '([\d.]+)'/) || [])[1] || '';
+
+// Éléments à ajouter dans chaque colis (stickers, petits cadeaux…) : gardés par la boutique, modifiables dans l'admin et sur l'iPad
+export const cleanExtras = (list) => (Array.isArray(list) ? list : [])
+  .map((x) => String(x ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)).filter(Boolean).slice(0, 20);
+export async function readExtras(db) {
+  const r = await db.prepare("SELECT value FROM settings WHERE key = 'postmark_extras'").first();
+  if (!r) return null; // jamais enregistré : l'iPad garde sa liste et l'envoie
+  try { return cleanExtras(JSON.parse(r.value)); } catch { return []; }
+}
+export const saveExtras = (db, list) => db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('postmark_extras', ?)").bind(JSON.stringify(cleanExtras(list))).run();
+
 const FILES = {
   '/': [indexHtml, 'text/html; charset=utf-8', 'no-cache'],
   '/pdf.min.js': [pdfJs, 'text/javascript; charset=utf-8', 'public, max-age=604800'],
@@ -107,8 +120,16 @@ api.get('/data', async (c) => {
   }
   const prods = await productWeights(db, items);
   const ready = sendcloudConfigured(c.env);
+  // Dernière visite de l'iPad (affichée dans l'admin), notée au plus toutes les 5 minutes
+  const seen = c.req.header('x-postmark-version') ? String(c.req.header('x-postmark-version')).replace(/[^\d.]/g, '').slice(0, 12) : '';
+  try {
+    c.executionCtx.waitUntil(db.prepare(`INSERT INTO settings (key, value) VALUES ('postmark_seen', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value
+      WHERE json_extract(settings.value, '$.at') < datetime('now', '-5 minutes') OR json_extract(settings.value, '$.v') != json_extract(excluded.value, '$.v')`)
+      .bind(JSON.stringify({ at: new Date().toISOString().slice(0, 19).replace('T', ' '), v: seen })).run());
+  } catch { /* local */ }
   return c.json({
     sendcloud: ready,
+    extras: await readExtras(db),
     products: vars.results.map((v) => ({
       id: v.id, productId: v.product_id, name: v.name, variant: vLabel(v), price: (v.price_cents || 0) / 100,
       weight: v.weight_g || null, sku: v.sku || '', barcode: v.barcode || '', imageUrl: media(v.image_key) || null, active: !!v.active,
@@ -135,6 +156,15 @@ api.get('/data', async (c) => {
       };
     }),
   });
+});
+
+// Éléments à ajouter dans les colis : enregistrés depuis l'iPad
+api.post('/settings', async (c) => {
+  let body = {};
+  try { body = await c.req.json(); } catch { /* vide */ }
+  if (!Array.isArray(body.extras)) return fail(c, 'Réglages illisibles.');
+  await saveExtras(c.env.DB, body.extras);
+  return c.json({ extras: await readExtras(c.env.DB) });
 });
 
 // Codes-barres créés par Postmark : gardés sur la variante (seulement si elle n'en a pas encore)

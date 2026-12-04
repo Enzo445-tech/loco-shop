@@ -19,6 +19,7 @@ export const STATUS = {
 export const badge = (status) => { const [l, c] = STATUS[status] || [status, 'grey']; return html`<span class="badge b-${c}">${l}</span>`; };
 
 export const ICONS = {
+  tablet: '<rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   chart: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
   notifications: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   send: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
@@ -107,8 +108,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=38">
-<script src="/admin-assets/admin.js?v=25" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=39">
+<script src="/admin-assets/admin.js?v=26" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -134,6 +135,7 @@ ${iconScript}
       ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
       ${nav('/admin/notifications', 'notifications', 'Notifications')}
+      ${nav('/admin/postmark', 'tablet', 'Postmark')}
       <p class="side-title">Boutique en ligne</p>
       ${nav('/admin/editor', 'look', 'Modifier le site')}
       <p class="side-title">Réglages</p>
@@ -163,7 +165,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=38"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=39"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
