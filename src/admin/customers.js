@@ -116,7 +116,7 @@ const detailView = ({ c, orders, returns, messages, products }) => {
 export function customerRoutes(admin, page) {
   admin.get('/customers', async (c) => {
     const db = c.env.DB;
-    const q = (c.req.query('q') || '').trim().slice(0, 100);
+    const q = (c.req.query('q') || '').trim().slice(0, 40);
     const sort = SORTS[c.req.query('sort')] ? c.req.query('sort') : 'recent';
     const binds = [];
     let filter = '';

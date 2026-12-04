@@ -193,7 +193,7 @@ function monthsList() {
 admin.get('/orders', async (c) => {
   const db = c.env.DB;
   const tab = ORDER_TABS[c.req.query('tab')] ? c.req.query('tab') : 'todo';
-  const q = (c.req.query('q') || '').trim().slice(0, 100);
+  const q = (c.req.query('q') || '').trim().slice(0, 40);
   const where = [ORDER_TABS[tab][1]];
   const binds = [];
   if (q) {

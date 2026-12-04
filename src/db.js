@@ -41,6 +41,7 @@ export async function listProducts(db, { categoryId, sort = 'name-asc', q, featu
   if (categoryId) { where.push('p.category_id = ?'); args.push(categoryId); }
   if (featured) where.push('p.featured = 1');
   if (excludeId) { where.push('p.id != ?'); args.push(excludeId); }
+  q = String(q || '').trim().slice(0, 40); // la base refuse les recherches de plus de 50 caractères
   if (q) { where.push('(p.name LIKE ? OR p.description_html LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
   const order = (SORTS[sort] || SORTS['name-asc']).sql;
   let sql = `${LIST_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${order}, p.id`;

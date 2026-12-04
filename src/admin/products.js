@@ -422,7 +422,9 @@ export function productRoutes(admin, page) {
 
   admin.post('/products/:id{[0-9]+}/toggle', async (c) => {
     await c.env.DB.prepare('UPDATE products SET active = 1 - active WHERE id = ?').bind(Number(c.req.param('id'))).run();
-    return c.redirect(c.req.header('referer')?.includes('/admin/products') ? new URL(c.req.header('referer')).pathname + new URL(c.req.header('referer')).search : '/admin/products', 303);
+    let back = '/admin/products';
+    try { const u = new URL(c.req.header('referer') || ''); if (u.pathname.startsWith('/admin/products')) back = u.pathname + u.search; } catch { /* Referer absent ou cassé */ }
+    return c.redirect(back, 303);
   });
 
   // Dupliquer : même texte, photos, prix, catégorie, poids et variantes (stock à 0, références vides).

@@ -135,6 +135,7 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 
 async function search(c, q) {
   const db = c.env.DB;
+  q = String(q || '').trim().slice(0, 40); // la base refuse les recherches de plus de 50 caractères
   const like = `%${q.replace(/[%_]/g, '')}%`;
   const digits = q.replace(/^#|^n°\s*/i, '');
   const groups = [];
@@ -231,7 +232,8 @@ export function toolsRoutes(admin, page, { tabs, header }) {
   admin.post('/undo/:token{[a-f0-9]{24}}', async (c) => {
     const db = c.env.DB;
     const u = await db.prepare('SELECT * FROM undo_actions WHERE token = ?').bind(c.req.param('token')).first();
-    const back = (c.req.header('referer') && new URL(c.req.header('referer')).pathname.startsWith('/admin')) ? new URL(c.req.header('referer')).pathname : '/admin';
+    let back = '/admin';
+    try { const p = new URL(c.req.header('referer') || '').pathname; if (/^\/admin(\/[\w\/-]*)?$/.test(p)) back = p; } catch { /* Referer absent ou cassé */ }
     if (!u || Date.now() - u.created_at > UNDO_LIMIT_MS) return c.redirect(`${back}?err=${encodeURIComponent('Trop tard pour annuler : l\'action est déjà faite (et l\'e-mail au client est peut-être parti).')}`, 303);
     await db.prepare('DELETE FROM undo_actions WHERE token = ?').bind(u.token).run();
     const n = await runUndo(db, u);
@@ -252,7 +254,11 @@ export function toolsRoutes(admin, page, { tabs, header }) {
     // Safari peut envoyer les clés en base64 classique (+ / =) : on les remet en base64url
     const norm = (v) => String(v || '').trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const p256dh = norm(b.keys?.p256dh); const auth = norm(b.keys?.auth);
-    if (!/^https:\/\/\S{10,2000}$/.test(endpoint)) return c.json({ ok: false, error: 'adresse de l\'appareil invalide' }, 400);
+    let host = '';
+    try { host = new URL(endpoint).hostname; } catch { /* invalide */ }
+    // Seulement les services de notification d'Apple, Google, Mozilla et Microsoft (la boutique n'envoie rien ailleurs)
+    const PUSH_HOSTS = /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+    if (!/^https:\/\/\S{10,2000}$/.test(endpoint) || !PUSH_HOSTS.test(host)) return c.json({ ok: false, error: 'adresse de l\'appareil invalide' }, 400);
     if (!/^[\w-]{40,200}$/.test(p256dh) || !/^[\w-]{10,60}$/.test(auth)) return c.json({ ok: false, error: 'clés de l\'appareil invalides' }, 400);
     const known = await c.env.DB.prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').bind(endpoint).first();
     await c.env.DB.prepare(`INSERT INTO push_subscriptions (endpoint, p256dh, auth, label) VALUES (?, ?, ?, ?)
