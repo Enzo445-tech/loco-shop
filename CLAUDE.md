@@ -295,11 +295,12 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Confidentialité (liste d'attente : données, finalité = consentement, durée 6 mois) et cookies (`loco_wl_…`) mis à jour en ligne + local + `seed/legal-pages.mjs` (`UPDATED_PRIVACY`, texte en ligne vérifié identique avant).
    - Testé en local : redirections, JSON-LD, 16 factures TEST + avoir après remboursement, PDF, liens client (autre numéro / faux jeton = 404), inscription (adresse invalide, autre site, robot, drop inconnu), envoi au passage de la date (une seule fois), pages admin sans connexion = redirection. Script d'attaque : 229 / 230 bloqués (le 230e = redirection voulue ci-dessus).
    - Versions : site.css v=28, site.js v=25, admin.css v=46, editor.js v=12.
+   - **Éditeur : menu des pages** (à sa demande, pour ne pas avoir 200 produits dans la liste) : une seule ligne « Fiche produit » ; un second menu (icône produit, `[data-product-pick]`) apparaît à côté pour choisir l'article, seulement quand une fiche produit est affichée (`syncPick()` dans `public/js/editor.js`). admin.css v=48, editor.js v=13.
 
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0024 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=28, site.js v=25, admin.css v=46, admin.js v=29, editor.js v=12, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=28, site.js v=25, admin.css v=48, admin.js v=29, editor.js v=13, editor-frame.js v=5, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

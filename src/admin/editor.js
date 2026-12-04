@@ -71,11 +71,11 @@ function editorState(settings, draft, legacySlides) {
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=46">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=48">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=16" defer></script>
-<script src="/admin-assets/editor.js?v=12" defer></script>
+<script src="/admin-assets/editor.js?v=13" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">
@@ -84,7 +84,8 @@ ${iconScript}
       <span class="ed-name">LOCO Clothings</span>
       <span class="ed-status" data-status>${hasDraft ? 'Non publié' : 'Publié'}</span>
     </div>
-    <label class="ed-page">${icon('pages')}<select data-page-pick aria-label="Page à modifier"></select></label>
+    <div class="ed-pages"><label class="ed-page">${icon('pages')}<select data-page-pick aria-label="Page à modifier"></select></label>
+    <label class="ed-page ed-prod" data-product-wrap hidden>${icon('products')}<select data-product-pick aria-label="Produit affiché"></select></label></div>
     <div class="ed-right">
       <div class="ed-device" role="group" aria-label="Taille d'écran">
         <button type="button" class="on" data-device="desktop" title="Aperçu ordinateur" aria-label="Aperçu ordinateur">${icon('desktop')}</button>

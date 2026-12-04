@@ -77,15 +77,34 @@
 
   // ---------- Aperçu : page affichée, taille d'écran ----------
   const pick = document.querySelector('[data-page-pick]');
+  const PRODUCT = '__product';
   const opt = (label, href) => el('option', { value: href }, label);
   pick.append(
     el('optgroup', { label: 'Pages principales' }, opt('Accueil', '/'), opt('Tous les produits', '/products'), opt('Contact', '/contact'), opt('Retours', '/returns'), opt('Panier', '/cart')),
     data.categories.length ? el('optgroup', { label: 'Catégories' }, data.categories.map((c) => opt(c.name, `/category/${c.slug}`))) : null,
-    data.products.length ? el('optgroup', { label: 'Produits' }, data.products.map((p) => opt(p.name, `/product/${p.slug}`))) : null,
+    data.products.length ? el('optgroup', { label: 'Produits' }, opt('Fiche produit', PRODUCT)) : null,
     el('optgroup', { label: 'Pages' }, data.pages.map((p) => opt(p.title, p.href))),
     el('optgroup', { label: 'Pages spéciales' }, opt('Page introuvable (404)', '/404'), opt('Boutique fermée', '/__closed')),
   );
-  pick.addEventListener('change', () => { frame.src = `${pick.value}?_preview=1`; view = { kind: 'list' }; render(); });
+  // Fiches produit : une seule ligne dans le menu des pages, l'article se choisit dans un second menu à côté
+  const prodWrap = document.querySelector('[data-product-wrap]');
+  const prodPick = document.querySelector('[data-product-pick]');
+  prodPick.append(...data.products.map((p) => opt(p.name, `/product/${p.slug}`)));
+  const showPage = (href) => { frame.src = `${href}?_preview=1`; view = { kind: 'list' }; render(); };
+  pick.addEventListener('change', () => showPage(pick.value === PRODUCT ? (prodPick.value || prodPick.options[0]?.value) : pick.value));
+  prodPick.addEventListener('change', () => showPage(prodPick.value));
+  // Accorde les deux menus avec la page affichée dans l'aperçu
+  function syncPick(p) {
+    const isProduct = /^\/product\//.test(p);
+    prodWrap.hidden = !isProduct;
+    if (isProduct) {
+      if (![...prodPick.options].some((o) => o.value === p)) prodPick.append(opt(p.replace('/product/', ''), p));
+      prodPick.value = p; pick.value = PRODUCT;
+      return;
+    }
+    if (![...pick.options].some((o) => o.value === p)) pick.append(opt(p, p));
+    pick.value = p;
+  }
   document.querySelectorAll('[data-device]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-device]').forEach((x) => x.classList.toggle('on', x === b));
     document.querySelector('[data-frame-wrap]').classList.toggle('mobile', b.dataset.device === 'mobile');
@@ -95,8 +114,7 @@
     if (e.origin !== location.origin || e.data?.source !== 'loco-frame') return;
     if (e.data.type === 'ready') {
       path = e.data.path;
-      if (![...pick.options].some((o) => o.value === path)) pick.append(opt(path, path));
-      pick.value = path;
+      syncPick(path);
       if (view.kind === 'list') render();
       highlight(scrollAfterReload); scrollAfterReload = false;
     }
@@ -265,7 +283,7 @@
 
   // Ouvre une page dans l'aperçu puis son panneau de réglages
   function goTo(href, kind) {
-    if (path !== href) { frame.src = `${href}?_preview=1`; path = href; pick.value = href; }
+    if (path !== href) { frame.src = `${href}?_preview=1`; path = href; syncPick(href); }
     open(kind);
   }
 
@@ -548,7 +566,7 @@
   // Liste des pages de texte (FAQ, CGV…) + création
   const pageGroup = () => pick.querySelector('optgroup[label="Pages"]');
   function openPage(p) {
-    if (path !== p.href) { frame.src = `${p.href}?_preview=1`; path = p.href; pick.value = p.href; }
+    if (path !== p.href) { frame.src = `${p.href}?_preview=1`; path = p.href; syncPick(p.href); }
     open('page', p.slug);
   }
   async function newPage() {
@@ -580,7 +598,7 @@
     delete pagesDraft[slug];
     pageGroup()?.querySelector(`option[value="${p.href}"]`)?.replaceWith();
     toast(`Page « ${p.title} » supprimée.`);
-    frame.src = '/?_preview=1'; path = '/'; pick.value = '/';
+    frame.src = '/?_preview=1'; path = '/'; syncPick('/');
     view = { kind: 'pages' }; render();
   }
   function pagesListView() {
