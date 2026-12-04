@@ -82,10 +82,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=24">
+<link rel="stylesheet" href="/css/site.css?v=25">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=22" defer></script>
+<script src="/js/site.js?v=23" defer></script>
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=5" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">

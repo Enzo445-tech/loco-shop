@@ -359,9 +359,22 @@
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const dist = (m) => (m == null ? '' : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
+  // Disposition sur téléphone (choix en cours) : ?relay=a|b|c sur la page de paiement pour essayer
+  const RELAY_LAYOUTS = ['a', 'b', 'c'];
+  const relayLayout = (() => {
+    const q = new URLSearchParams(location.search).get('relay');
+    try {
+      if (RELAY_LAYOUTS.includes(q)) sessionStorage.setItem('loco_relay_layout', q);
+      const s = sessionStorage.getItem('loco_relay_layout');
+      if (RELAY_LAYOUTS.includes(s)) return s;
+    } catch { /* ignoré */ }
+    return RELAY_LAYOUTS.includes(q) ? q : 'a';
+  })();
+  const isPhone = () => matchMedia('(max-width: 767px)').matches;
+
   function relayPicker(onPick) {
     const dlg = document.createElement('dialog');
-    dlg.className = 'relay-dlg';
+    dlg.className = `relay-dlg relay-l-${relayLayout}`;
     dlg.setAttribute('aria-labelledby', 'relay-title');
     dlg.innerHTML = `<div class="relay-panel">
       <header class="relay-head"><h2 id="relay-title">Choose a pickup point</h2><button type="button" class="relay-x" data-close aria-label="Close">${'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</button></header>
@@ -370,27 +383,74 @@
         <label class="sr-only" for="relay-city">City</label><input id="relay-city" name="city" placeholder="City (optional)" autocomplete="address-level2" maxlength="60">
         <button type="submit" class="btn btn-light">Search</button>
       </form>
-      <div class="relay-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-view="list">List</button><button type="button" role="tab" aria-selected="false" data-view="map">Map</button></div>
-      <div class="relay-body" data-body="list">
-        <div class="relay-listwrap"><p class="relay-msg" data-msg role="status"></p><ul class="relay-list" data-list></ul></div>
+      <div class="relay-body">
         <div class="relay-map" data-map></div>
+        <div class="relay-listwrap" data-sheet="half"><button type="button" class="relay-handle" data-handle aria-label="Show more pickup points"><span></span></button><p class="relay-msg" data-msg role="status"></p><ul class="relay-list" data-list></ul></div>
       </div>
       <footer class="relay-foot"><button type="button" class="btn btn-light" data-use disabled>Use this pickup point</button></footer>
     </div>`;
     document.body.append(dlg);
     const list = $('[data-list]', dlg); const msg = $('[data-msg]', dlg); const body = $('.relay-body', dlg);
+    const sheet = $('.relay-listwrap', dlg);
     const use = $('[data-use]', dlg); const search = $('[data-search]', dlg);
     let ctx = {}; let points = []; let sel = -1; let map = null; let layer = null; let markers = [];
 
     const close = () => dlg.close();
     $('[data-close]', dlg).addEventListener('click', close);
     dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
-    const setView = (v) => {
-      body.dataset.body = v;
-      dlg.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
-      if (v === 'map') setTimeout(() => { map?.invalidateSize(); focusSel(); }, 30);
+    // Partie de la carte cachée par la liste (b) ou les fiches (c) : on centre le point dans la partie visible
+    const hiddenBottom = () => {
+      if (!isPhone() || relayLayout === 'a') return 0;
+      const r = body.getBoundingClientRect();
+      if (relayLayout === 'c') return r.bottom - list.getBoundingClientRect().top + 8;
+      return Math.max(0, r.bottom - sheet.getBoundingClientRect().top);
     };
-    dlg.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+    // Variante b : liste qui glisse (3 hauteurs), poignée à tirer ou à toucher
+    const STATES = ['peek', 'half', 'full'];
+    const setSheet = (s) => { sheet.dataset.sheet = s; setTimeout(() => { map?.invalidateSize(); focusSel(); }, 260); };
+    const handle = $('[data-handle]', dlg);
+    let drag = null;
+    handle.addEventListener('pointerdown', (e) => {
+      if (relayLayout !== 'b' || !isPhone()) return;
+      drag = { y: e.clientY, h: sheet.getBoundingClientRect().height, moved: false };
+      handle.setPointerCapture(e.pointerId);
+      sheet.style.transition = 'none';
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y;
+      if (Math.abs(dy) > 4) drag.moved = true;
+      const max = body.getBoundingClientRect().height;
+      sheet.style.height = `${Math.min(max, Math.max(96, drag.h - dy))}px`;
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      const max = body.getBoundingClientRect().height;
+      const h = sheet.getBoundingClientRect().height;
+      const moved = drag.moved;
+      drag = null;
+      sheet.style.transition = ''; sheet.style.height = '';
+      if (!moved) { const i = STATES.indexOf(sheet.dataset.sheet); setSheet(STATES[(i + 1) % STATES.length]); return; }
+      setSheet(h < max * 0.3 ? 'peek' : h < max * 0.68 ? 'half' : 'full');
+    };
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+    handle.addEventListener('lostpointercapture', endDrag);
+    handle.addEventListener('click', (e) => { if (!isPhone() || relayLayout !== 'b') e.preventDefault(); });
+
+    // Variante c : la fiche au centre du ruban devient le point choisi
+    let carouselTimer = 0; let carouselLock = false;
+    list.addEventListener('scroll', () => {
+      if (relayLayout !== 'c' || !isPhone() || carouselLock) return;
+      clearTimeout(carouselTimer);
+      carouselTimer = setTimeout(() => {
+        const mid = list.getBoundingClientRect().left + list.clientWidth / 2;
+        let best = -1; let bd = Infinity;
+        [...list.children].forEach((li, k) => { const r = li.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = k; } });
+        if (best >= 0 && best !== sel) select(best, 'carousel');
+      }, 90);
+    }, { passive: true });
 
     const hoursHtml = (p) => {
       const today = (new Date().getDay() + 6) % 7;
@@ -401,7 +461,26 @@
       return h.length ? `Today ${h.join(', ')}` : 'Closed today';
     };
     const pin = (i, on) => window.L.divIcon({ className: '', html: `<span class="relay-pin${on ? ' on' : ''}">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] });
-    const focusSel = () => { if (map && sel >= 0 && points[sel].lat) map.setView([points[sel].lat, points[sel].lng], Math.max(map.getZoom(), 15), { animate: true }); };
+    const focusSel = () => {
+      if (!map || sel < 0 || !points[sel]?.lat) return;
+      const zoom = Math.max(map.getZoom(), 13);
+      const off = hiddenBottom() / 2;
+      const pt = map.project([points[sel].lat, points[sel].lng], zoom).add([0, off]);
+      map.setView(map.unproject(pt, zoom), zoom, { animate: true });
+    };
+    // Fait défiler la liste (ou le ruban) jusqu'au point, sans faire défiler la page
+    const reveal = (i) => {
+      const li = list.children[i];
+      if (!li) return;
+      if (relayLayout === 'c' && isPhone()) {
+        carouselLock = true;
+        list.scrollTo({ left: li.offsetLeft - (list.clientWidth - li.offsetWidth) / 2, behavior: 'smooth' });
+        setTimeout(() => { carouselLock = false; }, 500);
+        return;
+      }
+      const box = sheet; const r = li.getBoundingClientRect(); const b = box.getBoundingClientRect();
+      if (r.top < b.top + 40 || r.bottom > b.bottom) box.scrollTo({ top: box.scrollTop + r.top - b.top - 40, behavior: 'smooth' });
+    };
     const select = (i, from) => {
       sel = i;
       list.querySelectorAll('.relay-item').forEach((el, k) => {
@@ -410,10 +489,16 @@
         const h = el.querySelector('.relay-more');
         if (h) h.hidden = k !== i;
       });
-      markers.forEach((m, k) => m.setIcon(pin(k, k === i)));
+      markers.forEach((m, k) => { m.setIcon(pin(k, k === i)); m.setZIndexOffset(k === i ? 1000 : 0); });
       use.disabled = i < 0;
-      if (from === 'map') list.children[i]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      else focusSel();
+      if (from === 'map') {
+        if (relayLayout === 'b' && isPhone() && sheet.dataset.sheet === 'full') setSheet('half');
+        reveal(i);
+        if (relayLayout === 'c' && isPhone()) focusSel();
+      } else if (from !== 'init') {
+        if (from === 'list' && relayLayout === 'b' && isPhone() && sheet.dataset.sheet === 'full') setSheet('half');
+        focusSel();
+      }
     };
     const drawMap = async () => {
       const withPos = points.filter((p) => p.lat && p.lng);
@@ -421,14 +506,16 @@
       let L;
       try { L = await loadLeaflet(); } catch { return; }
       if (!map) {
-        map = L.map($('[data-map]', dlg), { zoomControl: true, attributionControl: true, scrollWheelZoom: true });
+        map = L.map($('[data-map]', dlg), { zoomControl: false, attributionControl: false, scrollWheelZoom: true });
+        L.control.zoom({ position: isPhone() ? 'topright' : 'topleft' }).addTo(map);
+        L.control.attribution({ position: 'topleft', prefix: false }).addTo(map);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
         layer = L.layerGroup().addTo(map);
       }
       layer.clearLayers();
       markers = points.map((p, i) => (p.lat && p.lng ? L.marker([p.lat, p.lng], { icon: pin(i, i === sel), title: p.name, keyboard: false }).on('click', () => select(i, 'map')).addTo(layer) : null)).filter(Boolean);
       map.invalidateSize();
-      map.fitBounds(L.latLngBounds(withPos.map((p) => [p.lat, p.lng])), { padding: [30, 30], maxZoom: 15 });
+      map.fitBounds(L.latLngBounds(withPos.map((p) => [p.lat, p.lng])), { paddingTopLeft: [30, 40], paddingBottomRight: [30, 30 + hiddenBottom()], maxZoom: 15 });
     };
     const run = async (postal, city) => {
       points = []; sel = -1; use.disabled = true; list.innerHTML = '';
@@ -450,8 +537,9 @@
         <span class="relay-more" hidden>${hoursHtml(p)}</span></span></button></li>`).join('');
       const cur = ctx.current ? points.findIndex((p) => p.code === ctx.current.code) : -1;
       await drawMap();
-      select(cur >= 0 ? cur : 0, 'list');
-      list.scrollTop = 0;
+      select(cur >= 0 ? cur : 0, 'init');
+      sheet.scrollTop = 0;
+      if (cur > 0) reveal(cur);
     };
     list.addEventListener('click', (e) => { const b = e.target.closest('.relay-item'); if (b) select(Number(b.dataset.i), 'list'); });
     search.addEventListener('submit', (e) => {
@@ -471,8 +559,9 @@
         ctx = c;
         search.elements.postal.value = c.current?.postalCode || c.postal || '';
         search.elements.city.value = c.current ? c.current.city : c.city || '';
-        setView('list');
+        sheet.dataset.sheet = 'half';
         dlg.showModal();
+        setTimeout(() => map?.invalidateSize(), 50);
         document.documentElement.classList.add('relay-open');
         dlg.addEventListener('close', () => document.documentElement.classList.remove('relay-open'), { once: true });
         if (search.elements.postal.value) run(search.elements.postal.value, search.elements.city.value);
