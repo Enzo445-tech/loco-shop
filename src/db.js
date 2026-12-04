@@ -60,7 +60,7 @@ export async function getProductBySlug(db, slug) {
   if (!p) return null;
   const [images, variants] = await db.batch([
     db.prepare('SELECT image_key FROM product_images WHERE product_id = ? ORDER BY position, id').bind(p.id),
-    db.prepare('SELECT id, size, color, price_cents, stock FROM variants WHERE product_id = ? ORDER BY position, id').bind(p.id),
+    db.prepare('SELECT id, size, color, sku, price_cents, stock FROM variants WHERE product_id = ? ORDER BY position, id').bind(p.id),
   ]);
   if (p.sales_at && new Date(p.sales_at.replace(' ', 'T') + 'Z') <= new Date()) p.sales_at = null;
   p.images = images.results.map((r) => r.image_key);

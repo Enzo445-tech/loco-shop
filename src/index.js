@@ -1,7 +1,7 @@
 import { isParisMonday, sendWeekly } from './weekly.js';
 import { Hono } from 'hono';
 import { getCartLines, getCategories, getPage, getProductBySlug, getSettings, getSlides, listProducts, SORTS } from './db.js';
-import { layout, media, money } from './views/layout.js';
+import { breadcrumbLd, layout, media, money, productLd } from './views/layout.js';
 import { serveStatic } from './static.js';
 import admin from './admin/index.js';
 import postmark from './postmark.js';
@@ -155,7 +155,12 @@ app.get('/', async (c) => {
       limit: x.limit,
     });
   }));
-  return c.html(layout(c, { active: 'home', body: homeView({ sections, data: { products } }) }));
+  const origin = new URL(c.req.url).origin; const s = c.get('settings');
+  const ld = [{ '@context': 'https://schema.org', '@type': 'Organization', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
+    ...(s.logo_key ? { logo: origin + media(s.logo_key) } : {}) },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
+    potentialAction: { '@type': 'SearchAction', target: `${origin}/search?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }];
+  return c.html(layout(c, { active: 'home', ld, body: homeView({ sections, data: { products } }) }));
 });
 
 app.get('/products', async (c) => {
@@ -187,6 +192,8 @@ app.get('/product/:slug', async (c) => {
     description: product.seo_description,
     image: product.images[0],
     active: 'shop',
+    ld: [productLd(product, url.origin, c.get('settings')), breadcrumbLd(url.origin, [['Home', '/'],
+      ...(product.category_slug ? [[product.category_name, `/category/${product.category_slug}`]] : []), [product.name, `/product/${product.slug}`]])],
     body: productView({ product, others, url: url.origin + url.pathname }),
   }));
 });
@@ -453,8 +460,29 @@ app.get('/sitemap.xml', async (c) => {
   return c.body(xml, 200, { 'content-type': 'application/xml' });
 });
 
-app.notFound((c) => {
+// Anciennes adresses (site SumUp) ou contenus retirés : on envoie vers la page la plus proche plutôt qu'une erreur.
+// /page/necklace → catégorie « necklaces », /category/keychains → tous les produits, /sitemap.products.xml → /sitemap.xml…
+async function closestPage(c) {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return null;
+  const path = c.req.path.toLowerCase();
+  if (/^\/sitemap\.[a-z]+\.xml$/.test(path)) return '/sitemap.xml';
+  const m = path.match(/^\/(page|category|categories|product|products|collections?)\/([a-z0-9-]{1,80})\/?$/);
+  if (!m) return null;
+  const slug = m[2]; const near = [slug, `${slug}s`, slug.replace(/s$/, '')];
+  const cat = (c.get('categories') || []).find((x) => near.includes(x.slug));
+  if (cat) return `/category/${cat.slug}`;
+  if (m[1] !== 'product') {
+    for (const sl of near) if (await getProductBySlug(c.env.DB, sl).catch(() => null)) return `/product/${sl}`;
+  }
+  // Rien de proche : redirection temporaire (302), pour qu'un produit ou une catégorie qui revient soit retrouvé(e)
+  return { to: m[1] === 'page' ? '/' : '/products', temp: true };
+}
+
+app.notFound(async (c) => {
   if (!c.get('settings')) return c.text('Not found', 404);
+  let to = await closestPage(c).catch(() => null);
+  const temp = Boolean(to?.temp); if (to?.to) to = to.to;
+  if (to && to !== c.req.path) return c.redirect(to, temp ? 302 : 301);
   const p404 = get404(c.get('settings'));
   return c.html(layout(c, { title: p404.title, body: notFoundView(p404) }), 404);
 });

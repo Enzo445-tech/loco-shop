@@ -42,7 +42,49 @@ export const breadcrumb = (items) => html`
         : html`<span aria-current="page">${it.label}</span>`)}
   </nav>`;
 
-export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [], bare = false }) {
+// Données structurées pour Google (schema.org, JSON-LD) : « < » échappé pour ne jamais fermer la balise <script>
+const ldJson = (obj) => raw(`<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`);
+const plain = (h) => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Fiche produit : nom, photos, prix, disponibilité (affichés par Google dans ses résultats)
+export function productLd(product, origin, s) {
+  const prices = product.variants.map((v) => v.price_cents).filter((n) => n > 0);
+  const price = prices.length ? Math.min(...prices) : product.price_cents;
+  const inStock = product.variants.some((v) => v.stock > 0);
+  const upcoming = Boolean(product.sales_at);
+  const url = `${origin}/product/${product.slug}`;
+  const sku = product.variants.length === 1 ? product.variants[0].sku : '';
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    url,
+    image: product.images.slice(0, 6).map((k) => origin + media(k)),
+    description: (product.seo_description || plain(product.description_html)).slice(0, 5000) || undefined,
+    sku: sku || undefined,
+    category: product.category_name || undefined,
+    brand: { '@type': 'Brand', name: s.site_title || 'LOCO Clothings' },
+    offers: {
+      '@type': 'Offer',
+      url,
+      priceCurrency: 'EUR',
+      price: (price / 100).toFixed(2),
+      itemCondition: 'https://schema.org/NewCondition',
+      availability: upcoming ? 'https://schema.org/PreSale' : inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      ...(upcoming ? { availabilityStarts: new Date(product.sales_at.replace(' ', 'T') + 'Z').toISOString() } : {}),
+      seller: { '@type': 'Organization', name: s.site_title || 'LOCO Clothings' },
+    },
+  };
+}
+
+// Fil d'Ariane (Accueil › Catégorie › Produit)
+export const breadcrumbLd = (origin, items) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin + path })),
+});
+
+export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [], bare = false, ld = [] }) {
   const s = c.get('settings');
   const cats = c.get('categories');
   const url = new URL(c.req.url);
@@ -80,6 +122,7 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
 <meta property="og:description" content="${desc}">
 ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 <meta name="theme-color" content="#000000">
+${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css?v=26">
