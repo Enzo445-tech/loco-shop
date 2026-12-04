@@ -1,4 +1,5 @@
 // Espace d'administration (/admin) — un seul utilisateur, protégé par mot de passe
+import { speedCard, speedData, todayBar } from './speed.js';
 import { Hono } from 'hono';
 import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './auth.js';
 import {
@@ -140,7 +141,7 @@ admin.get('/', async (c) => {
   const settings = c.get('settings') || {};
   const threshold = parseInt(settings.low_stock_threshold || '3', 10) || 0;
   const mod = `${parisOffset() >= 0 ? '+' : ''}${parisOffset()} minutes`;
-  const [days, todo, low, best, unread] = await Promise.all([
+  const [days, todo, low, best, unread, speed] = await Promise.all([
     db.prepare(`SELECT date(paid_at, ?) d, count(*) n, sum(total_cents - refunded_cents) s FROM orders
                 WHERE ${SOLD} AND paid_at >= datetime('now', '-70 days') GROUP BY d`).bind(mod).all(),
     db.prepare("SELECT * FROM orders WHERE status IN ('paid','preparing') ORDER BY paid_at LIMIT 20").all(),
@@ -149,6 +150,7 @@ admin.get('/', async (c) => {
     db.prepare(`SELECT i.name, sum(i.quantity) qty, sum(i.quantity * i.unit_price_cents) cents FROM order_items i JOIN orders o ON o.id = i.order_id
                 WHERE o.${SOLD} AND o.paid_at >= datetime('now', '-30 days') GROUP BY i.name ORDER BY qty DESC LIMIT 5`).all(),
     db.prepare('SELECT count(*) n FROM messages WHERE read = 0').first(),
+    speedData(db, settings),
   ]);
   const byDay = new Map(days.results.map((r) => [r.d, r]));
   const today = parisDate();
@@ -166,7 +168,7 @@ admin.get('/', async (c) => {
     title: 'Accueil', active: 'home',
     body: dashboardView({
       stats: { today: t.s, todayCount: t.n, month: m.s, monthCount: m.n, lastMonth: l.s, lastMonthCount: l.n },
-      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart,
+      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart, today: todayBar(speed), speed: speedCard(speed),
     }),
   });
 });

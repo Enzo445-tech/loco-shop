@@ -257,10 +257,16 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Réglages** (`/admin/postmark/settings`) : **extras d'emballage** gardés sur le serveur (réglage `postmark_extras`, `cleanExtras/readExtras/saveExtras` dans `src/postmark.js`, `POST /postmark/api/settings` côté iPad ; `null` = jamais enregistré → l'iPad envoie sa liste locale à la première synchro). **Données de démonstration** : boutons Supprimer / Compléter (`src/demo.js` : `demoSql`, `createDemo` n'ajoute que les commandes manquantes, `deleteDemo` ne supprime pas les photos ni un produit TEST utilisé par une vraie commande ; `seed/demo-postmark.mjs` réutilise `demoSql`).
    - Postmark 2.2.0 (en-tête de version, extras synchronisés). admin.css v=39, admin.js v=26.
 
+35. **Accueil de l'admin : rapidité d'envoi** (4 décembre 2026, `src/admin/speed.js`, blocs fabriqués dans la route `/` de `src/admin/index.js` et passés à `dashboardView` en `today` / `speed`) :
+   - Bandeau **« À faire aujourd'hui »** : colis à préparer (payées + en préparation, sans les démos, commandes de test seulement en mode test), dont ceux qui attendent depuis plus de 2 jours (orange), « (+ N de démonstration) », boutons Voir la file / Ouvrir Postmark.
+   - **Note de rapidité sur 100** (30 jours, comparée aux 30 jours d'avant) : points par commande selon le délai paiement → expédition en heures ouvrées (**dimanches exclus**, heure de Paris) : ≤ 24 h = 100, ≤ 48 h = 80, ≤ 3 j = 50, ≤ 5 j = 20, sinon 0 ; une commande pas encore partie compte dès 24 h d'attente ; expédiée « avant » d'être payée = ignorée. Niveaux Excellent ≥ 85, Bien ≥ 70, Moyen ≥ 50, À améliorer. Phrase « X commandes sur N parties en moins de 48 h », délai moyen.
+   - **Temps de préparation** (médiane) : événement « → En préparation » jusqu'à `shipped_at`, gardé seulement entre 0 et 3 h.
+   - admin.css v=40 ; les 4 chiffres de l'accueil sur une ligne (`kpis pm-k4`).
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0020 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=39, admin.js v=26, editor.js v=11, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=26, site.js v=24, admin.css v=40, admin.js v=26, editor.js v=11, editor-frame.js v=5, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

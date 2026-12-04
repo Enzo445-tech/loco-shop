@@ -108,7 +108,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=39">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=40">
 <script src="/admin-assets/admin.js?v=26" defer></script>
 </head>
 <body>
@@ -165,7 +165,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=39"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=40"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -179,16 +179,19 @@ export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 </body></html>`;
 
 // ---------- Accueil ----------
-export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, chart }) => {
+export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, chart, today, speed }) => {
   const max = Math.max(1, ...chart.map((d) => d.cents));
   return html`
   <header class="ph"><h1>Accueil</h1></header>
-  <section class="kpis">
+  ${today || ''}
+  <section class="kpis pm-k4">
     <div class="kpi"><span>Aujourd'hui</span><b>${eur(stats.today)}</b><small>${stats.todayCount} commande${stats.todayCount > 1 ? 's' : ''}</small></div>
     <div class="kpi"><span>Ce mois-ci</span><b>${eur(stats.month)}</b><small>${stats.monthCount} commande${stats.monthCount > 1 ? 's' : ''}</small></div>
     <div class="kpi"><span>Panier moyen (mois)</span><b>${stats.monthCount ? eur(Math.round(stats.month / stats.monthCount)) : '—'}</b><small>par commande</small></div>
     <div class="kpi"><span>Mois dernier</span><b>${eur(stats.lastMonth)}</b><small>${stats.lastMonthCount} commande${stats.lastMonthCount > 1 ? 's' : ''}</small></div>
   </section>
+
+  ${speed || ''}
 
   <section class="card">
     <h2>Ventes des 30 derniers jours</h2>
