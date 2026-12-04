@@ -6,7 +6,7 @@ import { serveStatic } from './static.js';
 import admin from './admin/index.js';
 import postmark from './postmark.js';
 import { get404, getClosed, isClosed } from './special.js';
-import { fillHolidayDates, holidayActive, returnExtension } from './legal.js';
+import { fillHolidayDates, fillVat, holidayActive, returnExtension } from './legal.js';
 import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadReturnFile } from './returns.js';
 import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
@@ -220,7 +220,7 @@ const textPage = (slug, active) => async (c) => {
   // Page des retours des fêtes : visible seulement pendant la prolongation (l'admin connectée la voit toujours)
   const s = c.get('settings');
   if (page.slug === returnExtension(s).page && !holidayActive(s) && !c.get('preview') && !await isLoggedIn(c)) return c.notFound();
-  page = { ...page, title: fillHolidayDates(page.title, s), body_html: fillHolidayDates(page.body_html, s) };
+  page = { ...page, title: fillHolidayDates(page.title, s), body_html: fillVat(fillHolidayDates(page.body_html, s), s) };
   return c.html(layout(c, { title: page.title, active: active && page.slug === 'faq' ? 'faq' : '', body: textPageView(page) }));
 };
 app.get('/page/:slug', textPage(null, true));

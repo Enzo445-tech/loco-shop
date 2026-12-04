@@ -76,6 +76,13 @@ export function fillHolidayDates(text, s) {
   return text.replace(/\{\{\s*(holiday_from|holiday_orders_until|holiday_until)\s*\}\}/g, (_, k) => usDate(e[HOLIDAY_TOKENS[k]]));
 }
 
+// Mention TVA automatique dans les textes : {{vat_prices}} suit le réglage Paramètres → TVA (vat_mode)
+export const VAT_SENTENCES = {
+  vat: 'Prices are shown in euros (€) and include VAT at the French rate in force.',
+  franchise: 'Prices are shown in euros (€). VAT is not applicable (article 293 B of the French General Tax Code): the price shown is the final price you pay.',
+};
+export const fillVat = (text, s) => (text && text.includes('{{') ? text.replace(/\{\{\s*vat_prices\s*\}\}/g, VAT_SENTENCES[s?.vat_mode === 'franchise' ? 'franchise' : 'vat']) : text);
+
 // → { deadline: 'AAAA-MM-JJ' | null, basis: 'delivered' | 'shipped' | 'pending', since: 'AAAA-MM-JJ' | null, extended, expired }
 export function returnDeadline(order, settings, now = new Date()) {
   const delivered = utc(order.delivered_at);

@@ -16,7 +16,7 @@ export const TERMS = `
 <p>The contract is formed once your payment is accepted. You then receive a confirmation with your order details and prices. Your order number (for example #100) is needed for any request about your order.</p>
 
 <h2>2. Prices and payment</h2>
-<p>Prices are shown in euros (€), taxes included. Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by SumUp; LOCO Clothings never sees or stores your card details.</p>
+<p>{{vat_prices}} Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by SumUp; LOCO Clothings never sees or stores your card details.</p>
 
 <h2>3. Delivery</h2>
 <p>Orders are shipped with tracking, using the delivery option you choose at checkout: <strong>Mondial Relay</strong> (delivery to a pickup point) or <strong>Colissimo</strong> (home delivery). The options, prices and countries available are shown at checkout and depend on your destination and the weight of your parcel. Delivery times are estimates. For deliveries outside the European Union, customs duties and import taxes may apply and are paid by the customer.</p>

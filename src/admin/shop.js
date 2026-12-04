@@ -163,6 +163,7 @@ const generalView = (s, sec, pages = [], test = {}) => html`
         <label class="offer-type"><input type="radio" name="vat_mode" value="franchise" ${checked(isVatFree(s))}><span>${icon('user')}<b>Micro-entreprise (franchise en base de TVA)</b>
           <small>Tu ne factures pas de TVA. Le client voit la mention obligatoire « VAT not applicable, article 293 B of the French General Tax Code ».</small></span></label>
       </div>
+      <p class="hint">Les <b>conditions générales de vente</b> suivent ce choix toutes seules (phrase sur les prix, à l'endroit du code <code>{{vat_prices}}</code> dans leur texte), ainsi que la page de commande du client.</p>
       <p class="hint">En cas de doute, regarde ton dernier avis de situation ou demande à ton comptable : la franchise s'arrête si ton chiffre d'affaires dépasse le seuil légal.</p>
     </section>
     <section class="card">
