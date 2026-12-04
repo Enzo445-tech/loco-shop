@@ -42,6 +42,7 @@ export async function removeTestMode(c, { stats }) {
   }
   await db.batch([
     db.prepare(`DELETE FROM return_requests WHERE order_id IN (${TEST})`),
+    db.prepare(`DELETE FROM invoices WHERE test = 1 OR order_id IN (${TEST})`), // factures et avoirs d'essai (série TEST-…)
     db.prepare(`DELETE FROM email_log WHERE order_id IN (${TEST})`),
     db.prepare(`DELETE FROM order_events WHERE order_id IN (${TEST})`),
     db.prepare(`DELETE FROM order_items WHERE order_id IN (${TEST})`),
@@ -87,7 +88,7 @@ export const dangerCard = (s, info) => testRemoved(s)
           <div class="danger-warn">${icon('alert')}<span>Cette action est <b>définitive</b>. Une sauvegarde complète est faite juste avant, au cas où.</span></div>
           <p><b>Ce qui va être supprimé :</b></p>
           <ul class="danger-list">
-            <li>${plural(info.orders, 'commande de test', 'commandes de test')} (essais SumUp, commandes manuelles d'essai et commandes de démonstration Postmark), avec leur historique et leurs e-mails${info.returns ? `, et ${plural(info.returns, 'demande de retour', 'demandes de retour')}` : ''}</li>
+            <li>${plural(info.orders, 'commande de test', 'commandes de test')} (essais SumUp, commandes manuelles d'essai et commandes de démonstration Postmark), avec leur historique, leurs e-mails et leurs factures d'essai (TEST-…)${info.returns ? `, et ${plural(info.returns, 'demande de retour', 'demandes de retour')}` : ''}</li>
             <li>${plural(info.products, 'produit TEST', 'produits TEST')} de démonstration</li>
             <li>Le mode test lui-même : la boutique passe aux <b>vrais paiements</b></li>
           </ul>

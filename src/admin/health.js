@@ -1,5 +1,6 @@
 // Admin : « Santé de la boutique » — tout ce qui doit fonctionner, en coches vertes / orange / rouges,
 // + la liste de la vraie mise en ligne (certains points se vérifient tout seuls, les autres se cochent à la main)
+import { sellerMissing } from '../invoices.js';
 import { html } from 'hono/html';
 import { icon } from './views.js';
 import { securityInfo } from './auth.js';
@@ -91,6 +92,7 @@ export async function healthData(c) {
     { key: 'demo', auto: true, ok: !demo.orders && !demo.products, label: 'Données de démonstration supprimées', detail: demo.orders || demo.products ? 'Bouton dans Postmark → Réglages.' : '', href: '/admin/postmark/settings' },
     { key: 'carriers', auto: true, ok: carriers > 0 && !freeOnly, label: 'Vrais prix de livraison', detail: '', href: '/admin/shop/shipping' },
     { key: 'real_label', ok: Boolean(done.real_label), label: MANUAL.real_label[0], detail: MANUAL.real_label[1] },
+    { key: 'seller', auto: true, ok: !sellerMissing(s).length, label: 'Identité du vendeur pour les factures', detail: sellerMissing(s).length ? `Manque : ${sellerMissing(s).join(', ')}.` : '', href: '/admin/shop/general#seller' },
     { key: 'legal_identity', ok: Boolean(done.legal_identity), label: MANUAL.legal_identity[0], detail: MANUAL.legal_identity[1] },
     { key: 'domain', auto: true, ok: onDomain, label: 'Boutique sur ton nom de domaine', detail: onDomain ? '' : 'Menu Domaine (le jour de la bascule).', href: '/admin/domain' },
     { key: 'search_console', ok: Boolean(done.search_console), label: MANUAL.search_console[0], detail: MANUAL.search_console[1] },

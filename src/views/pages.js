@@ -337,7 +337,7 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
   </div>`;
 
 // ---------- Confirmation de commande ----------
-export const orderView = ({ order, countryName, vatFree }) => {
+export const orderView = ({ order, docs = [], countryName, vatFree }) => {
   const paid = order.status !== 'pending' && order.status !== 'cancelled';
   return html`
   <div class="container page order-page" ${paid ? raw('data-clear-cart') : ''}>
@@ -360,6 +360,7 @@ export const orderView = ({ order, countryName, vatFree }) => {
         <div class="row"><span>Shipping${order.shipping_method ? ` (${order.shipping_method})` : ''}</span><span>${order.shipping_cents ? money(order.shipping_cents) : 'Free'}</span></div>
         <div class="row total"><span>Total</span><strong>${money(order.total_cents)}</strong></div>
         <p class="vat-note">${vatFree ? 'VAT not applicable, article 293 B of the French General Tax Code.' : 'Prices include VAT.'}</p>
+        ${docs.length ? html`<ul class="order-docs">${docs.map((d) => html`<li><a href="/order/${order.token}/invoice/${d.number}" target="_blank" rel="noopener">${d.kind === 'credit' ? 'Credit note' : 'Invoice'} ${d.number} (PDF)</a></li>`)}</ul>` : ''}
         ${pickupOf(order) ? html`<h2 class="co-legend">Pickup point</h2>
         <p class="addr">${pickupOf(order).name}<br>${pickupOf(order).address}<br>${pickupOf(order).postalCode} ${pickupOf(order).city}</p>
         <p class="muted small">You will be notified when your parcel is ready to collect. Bring an ID.</p>` : ''}

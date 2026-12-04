@@ -11,6 +11,7 @@ import { createReturn, lookupOrder, MAX_PHOTOS, REASONS, ReturnError, uploadRetu
 import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
+import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
 import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
@@ -32,7 +33,7 @@ const app = new Hono();
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
   [(m, p) => m === 'POST' && (p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
-  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points', 'RL_MEDIUM'],
+  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points' || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search', 'RL_LOOSE'],
   // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
   [(m, p) => m === 'POST' && p.startsWith('/postmark/api/'), 'RL_MEDIUM'],
@@ -256,7 +257,20 @@ app.get('/order/:token', async (c) => {
   }
   c.header('cache-control', 'no-store');
   c.header('x-robots-tag', 'noindex');
-  return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, countryName: COUNTRIES[order.country] || order.country, vatFree: c.get('settings')?.vat_mode === 'franchise' }) }));
+  if (order.paid_at) await syncInvoices(c.env, order.id).catch((e) => console.error('invoice', e));
+  const docs = order.paid_at ? await documentsOf(c.env.DB, order.id) : [];
+  return c.html(layout(c, { title: `Order ${order.number}`, body: orderView({ order, docs, countryName: COUNTRIES[order.country] || order.country, vatFree: c.get('settings')?.vat_mode === 'franchise' }) }));
+});
+
+// Facture / avoir du client (lien privé de sa commande)
+app.get('/order/:token/invoice/:number{[A-Z0-9-]{6,24}}', async (c) => {
+  const order = await getOrderByToken(c.env.DB, c.req.param('token'));
+  if (!order) return c.notFound();
+  const doc = await c.env.DB.prepare('SELECT * FROM invoices WHERE order_id = ? AND number = ?').bind(order.id, c.req.param('number')).first();
+  if (!doc) return c.notFound();
+  const res = pdfResponse(await documentsPdf([doc], c.get('settings')), `${doc.kind === 'credit' ? 'credit-note' : 'invoice'}-${doc.number}.pdf`);
+  res.headers.set('referrer-policy', 'no-referrer');
+  return res;
 });
 
 const contactPage = (c, props, status) => c.html(layout(c, {
@@ -498,6 +512,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(createBackup(env, 'auto').catch((e) => console.error('backup', e)));
     ctx.waitUntil(pruneStats(env).catch((e) => console.error('stats', e)));
+    ctx.waitUntil(syncInvoices(env).catch((e) => console.error('invoices', e))); // factures / avoirs manquants
     // Lundi : rapport de la semaine par e-mail à la propriétaire
     if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));
   },

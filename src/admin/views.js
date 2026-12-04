@@ -19,6 +19,8 @@ export const STATUS = {
 export const badge = (status) => { const [l, c] = STATUS[status] || [status, 'grey']; return html`<span class="badge b-${c}">${l}</span>`; };
 
 export const ICONS = {
+  ledger: '<path d="M5 3.5h11.5a2 2 0 0 1 2 2v15H7a2 2 0 0 1-2-2v-15z"/><path d="M5 18.5a2 2 0 0 1 2-2h11.5M9 8h6M9 11.5h4"/>',
+  receipt: '<path d="M6 3h12v18l-2.5-1.5L13 21l-2.5-1.5L8 21l-2-1.5V3z"/><path d="M9 8h6M9 11.5h6M9 15h3"/>',
   tablet: '<rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   chart: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
   notifications: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
@@ -110,7 +112,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=45">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=46">
 <script src="/admin-assets/admin.js?v=29" defer></script>
 </head>
 <body>
@@ -143,6 +145,7 @@ ${iconScript}
       ${nav('/admin/customers', 'customers', 'Clients')}
       ${nav('/admin/stats', 'chart', 'Statistiques')}
       ${nav('/admin/offers', 'promos', 'Offres')}
+      ${nav('/admin/accounting', 'ledger', 'Comptabilité')}
       ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
       ${nav('/admin/notifications', 'notifications', 'Notifications')}
@@ -179,7 +182,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=45"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=46"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -316,7 +319,7 @@ const NEXT = {
   delivered: [],
 };
 
-export const orderDetailView = ({ order: o, events, returnsCard = '', countryName, canRefund, label = null }) => {
+export const orderDetailView = ({ order: o, events, returnsCard = '', docsCard = '', countryName, canRefund, label = null }) => {
   const refundable = o.total_cents - (o.refunded_cents || 0);
   const manual = o.source === 'manual';
   const addr = o.address1 ? [`${o.first_name} ${o.last_name}`, o.address1, o.address2, `${o.postal_code} ${o.city}`, countryName].filter(Boolean).join('\n') : '';
@@ -375,6 +378,7 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', countryNam
       </section>
 
       ${returnsCard}
+      ${docsCard}
 
       ${label ? labelCard(o, label) : ''}
 

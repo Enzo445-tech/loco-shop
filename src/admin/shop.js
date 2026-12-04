@@ -1,5 +1,6 @@
 // Admin : Paramètres (TVA, délai de retour, sécurité), codes promo, livraison, sauvegardes
 // (l'apparence, le diaporama, les menus et les pages se modifient dans l'éditeur visuel : src/admin/editor.js)
+import { SELLER_KEYS } from '../invoices.js';
 import { holidayActive, RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension, usDate } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { GRID_WEIGHTS, quote, quoteGrid, sendcloudConfigured, sendcloudReasonFr } from '../sendcloud.js';
@@ -166,6 +167,24 @@ const generalView = (s, sec, pages = [], test = {}) => html`
       <p class="hint">Les <b>conditions générales de vente</b> suivent ce choix toutes seules (phrase sur les prix, à l'endroit du code <code>{{vat_prices}}</code> dans leur texte), ainsi que la page de commande du client.</p>
       <p class="hint">En cas de doute, regarde ton dernier avis de situation ou demande à ton comptable : la franchise s'arrête si ton chiffre d'affaires dépasse le seuil légal.</p>
     </section>
+    <section class="card" id="seller">
+      <h2>Identité du vendeur</h2>
+      <p class="hint">Imprimée sur tes <b>factures</b> et tes avoirs (obligatoire). Rien n'est affiché sur le site pour l'instant.</p>
+      <div class="grid2">
+        <label class="fld"><span>Nom commercial</span><input name="seller_trade" maxlength="80" value="${s.seller_trade || ''}" placeholder="LOCO Clothings"></label>
+        <label class="fld"><span>Ton nom (ou celui de la société)</span><input name="seller_name" maxlength="80" value="${s.seller_name || ''}" placeholder="Prénom Nom"></label>
+        <label class="fld"><span>Statut</span><input name="seller_status" maxlength="80" value="${s.seller_status || ''}" placeholder="EI (micro-entreprise)" list="seller-status"></label>
+        <datalist id="seller-status"><option value="EI (micro-entreprise)"><option value="EI"><option value="EURL"><option value="SASU"><option value="SAS"><option value="SARL"></datalist>
+        <label class="fld"><span>SIRET</span><input name="seller_siret" maxlength="20" inputmode="numeric" value="${s.seller_siret || ''}" placeholder="14 chiffres"></label>
+        <label class="fld"><span>Adresse (une ligne par ligne)</span><textarea name="seller_address" rows="3" maxlength="300" placeholder="12 rue Exemple&#10;75011 Paris&#10;France">${s.seller_address || ''}</textarea></label>
+        <div>
+          <label class="fld"><span>E-mail affiché</span><input name="seller_email" type="email" maxlength="120" value="${s.seller_email || ''}" placeholder="contact@lococlothings.com"></label>
+          ${isVatFree(s) ? '' : html`<label class="fld"><span>N° de TVA intracommunautaire</span><input name="seller_vat_number" maxlength="20" value="${s.seller_vat_number || ''}" placeholder="FR00123456789"></label>`}
+        </div>
+      </div>
+      <label class="fld"><span>Autres mentions (facultatif)</span><input name="seller_extra" maxlength="200" value="${s.seller_extra || ''}" placeholder="Ex. société : capital social, RCS, ville"></label>
+      <p class="hint">En micro-entreprise, le statut s'écrit « EI » (entrepreneur individuel) à côté de ton nom. Les mentions « TVA non applicable, art. 293 B du CGI » et « facture acquittée » sont ajoutées toutes seules.</p>
+    </section>
     <section class="card">
       <h2>Adresse d'expédition</h2>
       <p class="hint">Ton adresse d'expédition se règle dans <b>Sendcloud</b> (Paramètres → Adresses) : c'est elle qui est imprimée sur les étiquettes. Les prix des transporteurs viennent aussi de ton compte Sendcloud.</p>
@@ -225,6 +244,12 @@ export function shopRoutes(admin, page) {
     const out = {};
     if (section === 'general') {
       out.vat_mode = one('vat_mode') === 'franchise' ? 'franchise' : 'vat';
+      for (const k of SELLER_KEYS) {
+        if (!(k in f)) continue;
+        const v = k === 'seller_address' ? one(k).replace(/\r\n?/g, '\n').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 5).join('\n')
+          : one(k).replace(/\s+/g, ' ').trim();
+        out[k] = (k === 'seller_siret' ? v.replace(/[^\d ]/g, '') : v).slice(0, k === 'seller_address' ? 300 : 200);
+      }
       const day = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(one(k)) ? one(k) : '');
       out.return_ext_on = f.return_ext_on ? '1' : '0';
       if (day('return_ext_from')) out.return_ext_from = day('return_ext_from');

@@ -26,6 +26,8 @@ import { parisOffset } from './sanitize.js';
 import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
 import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
 import { pickupOf } from '../shipping.js';
+import { accountingRoutes, orderDocsCard } from './accounting.js';
+import { documentsOf, syncInvoices } from '../invoices.js';
 import { addEvent, cancelLabel, hasLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
 
 const admin = new Hono();
@@ -248,13 +250,15 @@ admin.get('/orders/export.csv', async (c) => {
 admin.get('/orders/:id{[0-9]+}', async (c) => {
   const order = await loadOrder(c.env.DB, c.req.param('id'));
   if (!order) return page(c, { title: 'Introuvable', active: 'orders', body: placeholderView('Commande introuvable', "Cette commande n'existe pas."), status: 404 });
-  const [{ results: events }, { results: returns }] = await Promise.all([
+  if (order.paid_at) await syncInvoices(c.env, order.id).catch((e) => console.error('invoice', e));
+  const [{ results: events }, { results: returns }, docs] = await Promise.all([
     c.env.DB.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC').bind(order.id).all(),
     c.env.DB.prepare('SELECT id, type, status, created_at FROM return_requests WHERE order_id = ? ORDER BY id DESC').bind(order.id).all(),
+    documentsOf(c.env.DB, order.id),
   ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || ['manual', 'demo'].includes(order.source), label: await labelInfo(c.env, order) }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), docsCard: orderDocsCard(docs), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || ['manual', 'demo'].includes(order.source), label: await labelInfo(c.env, order) }),
   });
 });
 
@@ -360,6 +364,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   ]);
   const what = [...picked.map((i) => `${i.q} × ${i.name}${i.variant_label ? ` (${i.variant_label})` : ''}`), ...(shipping ? ['livraison'] : [])].join(', ');
   await addEvent(db, order.id, 'refund', `Remboursement${manual ? ' hors site' : ''} de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
+  await syncInvoices(c.env, order.id).catch((e) => console.error('credit note', e)); // avoir
   later(c, notifyOrder(c.env, 'order_refunded', order.id, { refund_cents: amount }));
   return back(c, order.id, manual ? 'ok=refunded_manual' : 'ok=refunded');
 });
@@ -414,6 +419,7 @@ healthRoutes(admin, page);
 bulkRoutes(admin, { later, ordersCsv });
 productRoutes(admin, page);
 shopRoutes(admin, page);
+accountingRoutes(admin, page);
 editorRoutes(admin);
 returnRoutes(admin, page);
 customerRoutes(admin, page);

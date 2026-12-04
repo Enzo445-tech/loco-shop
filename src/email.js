@@ -7,6 +7,7 @@ import { getSettings } from './db.js';
 import { orderNumber } from './orders.js';
 import { COUNTRIES, pickupOf } from './shipping.js';
 import { REJECT_REASONS } from './legal.js';
+import { syncInvoices } from './invoices.js';
 
 const BREVO = 'https://api.brevo.com/v3/smtp/email';
 export const isEmailConfigured = (env) => Boolean(env.BREVO_API_KEY);
@@ -486,6 +487,7 @@ export async function notifyOrder(env, key, orderId, extra = {}) {
 
 // Commande payée : confirmation au client, prévenir la propriétaire, alerte de stock bas
 export async function onOrderPaid(env, orderId, { customer = true, admin = true } = {}) {
+  await syncInvoices(env, orderId).catch((e) => console.error('invoice', e)); // facture créée au paiement
   if (customer) await notifyOrder(env, 'order_confirmed', orderId);
   if (admin) await notifyOrder(env, 'admin_new_order', orderId);
   await checkLowStock(env, orderId);
