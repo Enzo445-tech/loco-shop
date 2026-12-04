@@ -23,7 +23,20 @@
     'You lost faster than our last drop sold out.',
     'Plot twist: the real prize was the time you wasted.',
     "Try again. Or don't. We're not your mom.",
+    'Your reflexes called. They want a refund.',
+    'Sold out. Just like your chances.',
+    'The bag is empty. So is your excuse.',
+    'That was painful to watch.',
+    'Even our mannequins play better.',
+    'You dropped more than you caught. Iconic.',
+    'Game over. The hoodies are disappointed.',
+    'Not bad for someone who should be working.',
+    'Somewhere, a necklace hit the floor because of you.',
+    'Practice makes perfect. You need a lot of practice.',
+    'Your score has been sent to your mom.',
+    "Legends say you're still missing that last piece.",
   ];
+  const ZERO_LINE = 'Zero. Impressive in its own way.';
   const GOOD_LINE = "OK, you're good. Still no code though.";
   const FIFTH_LINE = "5 games in a row? We're starting to worry about you.";
   const WRONG_LINES = [
@@ -39,6 +52,21 @@
     'Unknown command. Have you tried turning yourself off and on again?',
     'Keyboard detected. Skills not detected.',
     'That command is sold out. Like everything else here.',
+    'Nope.',
+    'Interesting. Wrong, but interesting.',
+    'Even autocorrect gave up on you.',
+    'Our servers laughed. Then crashed.',
+    'That command was discontinued in 1998.',
+    'Command not found. Neither is your sense of direction.',
+    "I'm a terminal, not a mind reader.",
+    'Close. Not really. But close.',
+    'Syntax error. Life error. Pick one.',
+    "That's not how any of this works.",
+    "Have you considered /help? It's right there.",
+    'Computer says no.',
+    'Request denied by the fashion police.',
+    'You type like you dress. Bold.',
+    'Wrong. But we admire the confidence.',
   ];
   const THREE_WRONG = '3 wrong commands in a row. Impressive consistency. Type /help, seriously.';
   const SPECIAL = [
@@ -49,8 +77,33 @@
     [/^(hello|hi|hey|yo|salut|bonjour)\b/, 'Hi. Now type something useful.'],
     [/\bfree\b/, 'Nothing is free. Except this terminal.'],
     [/\blove\b/, 'We love you too. Now go shopping.'],
+    [/^(thanks|thank you|thx|merci)\b/, "You're welcome. Now buy something."],
+    [/^(bye|goodbye|ciao)\b/, 'Leaving already? Type /exit, drama queen.'],
+    [/\b(admin|password)\b/, 'The password is *********. Oh wait, it\'s hidden.'],
+    [/^why\b/, 'Why not?'],
+    [/\b(money|cash)\b/, 'Speaking of money… /shop.'],
+    [/\b(bitcoin|crypto)\b/, 'We accept cards. And good taste.'],
+    [/^(ok|okay|k)$/, 'OK.'],
+    [/^help$/, "So close. It's /help."],
+    [/\b(chatgpt|ai)\b/, "I'm not ChatGPT. I'm cooler."],
+    [/\bloco\b/, "That's us. Hi."],
   ];
-  const COMMANDS = ['help', 'shop', 'play', 'clear', 'exit'];
+  // Fausse liste de fichiers (/ls, /cat)
+  const FILES = [
+    ['secret_discount_codes.txt', '0 KB', 'File is empty. Shocking, right?'],
+    ['next_drop_plans.pdf', 'locked', 'Access denied. Nice try, detective.'],
+    ['ceo_playlist.mp3', '12 MB', "100% bangers. You can't handle it."],
+  ];
+  const FORTUNES = [
+    'A new chain will find you this week.',
+    'Your outfit is a mirror. Fix it.',
+    "The drop you skip is the one you'll regret.",
+    'Confidence is 90% of the fit. The rest is the hoodie.',
+    'You will be asked "where did you get that?"',
+  ];
+  const IDLE_LINE = 'Still there? I can hear you breathing.';
+  const COMMANDS = ['help', 'shop', 'random', 'play', 'clear', 'exit'];
+  const HIDDEN = ['ls', 'cat', 'whoami', 'weather', 'coffee', 'time', 'ping', 'matrix', 'reboot', 'dance', 'fortune', '42'];
   const GOOD_SCORE = 40;
 
   const pick = (list, last) => { let x; do { x = list[Math.floor(Math.random() * list.length)]; } while (list.length > 1 && x === last); return x; };
@@ -139,6 +192,12 @@
   let games = 0;
   let products = null;
   let shopShown = false;
+  let busy = false; // animation en cours (matrix, reboot, dance) : on ne tape pas
+  let anim = null;
+  let pings = 0;
+  let lastFortune = '';
+  let idleTimer = 0;
+  let idleDone = false;
   const history = [];
   let hIdx = 0;
 
@@ -155,11 +214,22 @@
     if (dlg.open) return;
     if (!booted) { boot(); booted = true; }
     dlg.showModal();
+    idleDone = false; armIdle();
     Sound.boot();
     // Sur téléphone, le clavier s'ouvre tout de suite pour taper
     setTimeout(() => input.focus(), 30);
   }
-  function shut() { stopGame(true); dlg.close(); }
+  function shut() { stopGame(true); stopAnim(); clearTimeout(idleTimer); dlg.close(); }
+  // Rien tapé pendant 45 s : une phrase, une seule fois par ouverture
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (idleDone) return;
+    idleTimer = setTimeout(() => {
+      if (!dlg.open || playing || busy) return armIdle();
+      idleDone = true; Sound.blip(); print(IDLE_LINE, 'vos-dim'); blank();
+    }, 45000);
+  }
+  function stopAnim() { if (anim) { clearInterval(anim); anim = null; } busy = false; }
 
   close.addEventListener('click', shut);
   // Safari : le son ne démarre qu'après un geste dans la fenêtre
@@ -169,6 +239,7 @@
   screen.addEventListener('click', () => { if (!playing && !getSelection().toString()) input.focus({ preventScroll: true }); });
 
   input.addEventListener('keydown', (e) => {
+    armIdle();
     if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); hIdx = Math.max(0, hIdx - 1); input.value = history[hIdx] || ''; }
     if (e.key === 'ArrowDown' && history.length) { e.preventDefault(); hIdx = Math.min(history.length, hIdx + 1); input.value = history[hIdx] || ''; }
   });
@@ -176,7 +247,7 @@
     e.preventDefault();
     const raw = input.value.trim();
     input.value = '';
-    if (!raw) return;
+    if (!raw || busy) return;
     history.push(raw); hIdx = history.length;
     print(`> ${raw}`, 'vos-me');
     run(raw);
@@ -186,9 +257,15 @@
   function run(raw) {
     const cmd = raw.toLowerCase().replace(/\s+/g, ' ');
     if (cmd.startsWith('/')) {
-      const name = cmd.slice(1).split(' ')[0];
-      if (COMMANDS.includes(name)) { wrong = 0; if (name !== 'play' && name !== 'exit') Sound.chatter(); return ({ help, shop, play, clear, exit: shut })[name](); }
-      return miss();
+      const [name, ...args] = cmd.slice(1).split(' ');
+      if (!COMMANDS.includes(name) && !HIDDEN.includes(name)) return miss();
+      wrong = 0;
+      // Commande tapée en MAJUSCULES : petite remarque, puis elle marche quand même
+      const typed = raw.slice(1).split(/\s+/)[0];
+      if (/[A-Z]/.test(typed) && typed === typed.toUpperCase()) print('No need to shout.', 'vos-dim');
+      if (!['play', 'exit', 'reboot', 'matrix', 'dance'].includes(name)) Sound.chatter();
+      const fn = { help, shop, random, play, clear, exit: shut, ls, cat, whoami, weather, coffee, time, ping, matrix, reboot, dance, fortune, 42: answer }[name];
+      return fn(args.join(' '));
     }
     // Après /shop : un numéro ou un nom ouvre le produit
     if (shopShown && products && products.length) {
@@ -196,6 +273,7 @@
       const p = n ? products[n - 1] : cmd.length >= 3 ? products.find((x) => x.name.toLowerCase().includes(cmd)) : null;
       if (p) { wrong = 0; print(`Opening ${p.name}…`); setTimeout(() => { location.href = p.url; }, 400); return; }
     }
+    if (cmd === 'help') { Sound.blip(); print("So close. It's /help."); blank(); return; }
     if (COMMANDS.includes(cmd)) { print(`Almost. It's /${cmd}. You were so close.`); blank(); return; }
     for (const [re, text] of SPECIAL) if (re.test(cmd)) { Sound.blip(); print(text); blank(); return; }
     miss();
@@ -210,21 +288,116 @@
 
   function help() {
     print('Available commands:');
-    [['/help', 'show this list'], ['/shop', 'list the products'], ['/play', 'play Catch the Drop'], ['/clear', 'clear the screen'], ['/exit', 'close the terminal']]
-      .forEach(([c, d]) => print(`  ${c.padEnd(8)}${d}`));
+    [['/help', 'show this list'], ['/shop', 'list the products'], ['/random', 'open a random product'], ['/play', 'play Catch the Drop'], ['/clear', 'clear the screen'], ['/exit', 'close the terminal']]
+      .forEach(([c, d]) => print(`  ${c.padEnd(9)}${d}`));
+    blank();
+    print('Some commands are hidden. Good luck.', 'vos-dim');
     blank();
   }
 
   function clear() { out.replaceChildren(); }
 
-  async function shop() {
+  async function loadProducts() {
     const wait = print('Loading products…', 'vos-dim');
     try {
       const r = await fetch('/api/terminal/shop', { headers: { accept: 'application/json' } });
       if (!r.ok) throw new Error();
       products = (await r.json()).items || [];
-    } catch { wait.textContent = 'Connection lost. Even the server needs a break.'; blank(); return; }
+    } catch { wait.textContent = 'Connection lost. Even the server needs a break.'; blank(); return false; }
     wait.remove();
+    return true;
+  }
+
+  async function random() {
+    if (!products && !(await loadProducts())) return;
+    if (!products.length) { print('Nothing here right now. Come back for the next drop.'); blank(); return; }
+    const p = products[Math.floor(Math.random() * products.length)];
+    print('Feeling lucky? Opening something…');
+    setTimeout(() => { location.href = p.url; }, 700);
+  }
+
+  function ls() {
+    FILES.forEach(([f, size]) => print(`${f.padEnd(28)}${size}`));
+    blank();
+  }
+  function cat(arg) {
+    const name = (arg || '').trim();
+    if (!name) { print('cat what? Try /ls.'); blank(); return; }
+    const f = FILES.find(([n]) => n === name || (name.length >= 3 && n.startsWith(name)));
+    if (!f) { Sound.error(); print(`cat: ${name}: no such file. Try /ls.`); blank(); return; }
+    print(f[2]); blank();
+  }
+  function whoami() { print('A visitor with too much free time.'); blank(); }
+  function weather() { print('Forecast: 100% chance of drip.'); blank(); }
+  function coffee() {
+    ['    ( (', '     ) )', '  ........', '  |      |]', '  \\      /', "   `----'"].forEach((l) => print(l));
+    blank();
+    Sound.error();
+    print("Error 418: I'm a teapot.", 'vos-b');
+    blank();
+  }
+  function time() {
+    const d = new Date();
+    print(`It's ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}. Perfect time to buy a hoodie.`);
+    blank();
+  }
+  function ping() { pings += 1; print(pings === 1 ? 'pong.' : 'Stop it.'); blank(); }
+  function fortune() { lastFortune = pick(FORTUNES, lastFortune); print(lastFortune); blank(); }
+  function answer() { print("Yes. That's the answer. Now what was the question?"); blank(); }
+
+  // Petites animations : on bloque la saisie le temps qu'elles se jouent
+  function animate(frames, ms, total, done) {
+    busy = true;
+    const box = print('', 'vos-anim');
+    let i = 0;
+    const t0 = performance.now();
+    const step = () => {
+      if (performance.now() - t0 >= total) { stopAnim(); box.remove(); done(); input.focus({ preventScroll: true }); return; }
+      box.textContent = typeof frames === 'function' ? frames(i) : frames[i % frames.length];
+      i += 1; screen.scrollTop = screen.scrollHeight;
+    };
+    step(); anim = setInterval(step, ms);
+  }
+  function matrix() {
+    const cols = 30; const rows = 12;
+    const drops = Array.from({ length: cols }, () => -Math.floor(Math.random() * rows));
+    const chars = '01LOCO#$%&*+=<>/\\|';
+    const grid = Array.from({ length: rows }, () => Array(cols).fill(' '));
+    animate(() => {
+      for (let c = 0; c < cols; c++) {
+        for (let r = rows - 1; r > 0; r--) grid[r][c] = grid[r - 1][c] === ' ' || Math.random() < 0.08 ? ' ' : grid[r][c] === ' ' ? ' ' : grid[r][c];
+        drops[c] += 1;
+        if (drops[c] >= 0 && drops[c] < rows) grid[drops[c]][c] = chars[Math.floor(Math.random() * chars.length)];
+        if (drops[c] > rows + Math.random() * 8) drops[c] = -Math.floor(Math.random() * 6);
+        if (Math.random() < 0.15) for (let r = 0; r < rows; r++) if (grid[r][c] !== ' ' && Math.random() < 0.3) grid[r][c] = chars[Math.floor(Math.random() * chars.length)];
+      }
+      if (Math.random() < 0.3) Sound.tone(1200 + Math.random() * 1600, 0.02, { vol: 0.008 });
+      return grid.map((r) => r.join('')).join('\n');
+    }, 80, 4000, () => { print('Wake up. Go shopping.', 'vos-b'); blank(); });
+  }
+  function dance() {
+    const frames = [' o \n/|\\\n/ \\', '\\o/\n | \n/ \\', ' o/\n/| \n /\\', '\\o \n |\\\n/\\ '];
+    let k = 0;
+    animate((i) => { if (i % 2 === 0) Sound.tone(k++ % 2 ? 660 : 440, 0.05, { vol: 0.02 }); return frames[i % frames.length]; }, 250, 3000, () => { print("That's all you get."); blank(); });
+  }
+  function reboot() {
+    busy = true;
+    out.replaceChildren();
+    Sound.tone(220, 0.3, { type: 'sawtooth', vol: 0.02, to: 60 });
+    const steps = ['Rebooting…', 'Loading drip… OK', 'Loading attitude… OK', 'Loading discount codes… FAILED'];
+    steps.forEach((s, i) => setTimeout(() => { if (!busy) return; print(s, i === 3 ? 'vos-b' : 'vos-dim'); Sound.tone(i === 3 ? 160 : 900, 0.05, { vol: 0.02 }); }, 500 + i * 550));
+    anim = setTimeout(() => {
+      anim = null;
+      if (!busy) return;
+      busy = false;
+      boot(); Sound.boot();
+      print('Nothing changed. As expected.', 'vos-b'); blank();
+      input.focus({ preventScroll: true });
+    }, 500 + steps.length * 550 + 500);
+  }
+
+  async function shop() {
+    if (!(await loadProducts())) return;
     if (!products.length) { print('Nothing here right now. Come back for the next drop.'); blank(); return; }
     products.forEach((p, i) => {
       const tag = p.available ? ` [AVAILABLE ${p.available}]` : p.soldOut ? ' [SOLD OUT]' : '';
@@ -381,6 +554,7 @@
     blank();
     let msg;
     if (games === 5) msg = FIFTH_LINE;
+    else if (st.score === 0) msg = ZERO_LINE;
     else if (record && st.score >= GOOD_SCORE) msg = GOOD_LINE;
     else { msg = pick(END_LINES, lastEnd); lastEnd = msg; }
     print(msg, 'vos-b');
@@ -389,6 +563,7 @@
     blank();
     if (record && st.score > 0) Sound.record(); else Sound.over();
     refocus();
+    armIdle();
   }
 
   // Clavier : écouté sur toute la page pendant la partie (le focus peut être n'importe où)

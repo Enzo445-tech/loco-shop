@@ -17,6 +17,7 @@
 .vos-l { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
 .vos-b { font-weight: 700; }
 .vos-dim { opacity: .6; }
+.vos-anim { white-space: pre; overflow: hidden; line-height: 1.2; }
 .vos-me { opacity: .85; }
 .vos-line { display: flex; gap: 8px; align-items: center; }
 .vos-line[hidden] { display: none; }

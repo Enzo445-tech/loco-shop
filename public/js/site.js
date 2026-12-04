@@ -284,8 +284,8 @@
     let clicks = [];
     let loading = null;
     const load = () => loading || (loading = new Promise((ok, ko) => {
-      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/css/terminal.css?v=2'; document.head.append(css);
-      const js = document.createElement('script'); js.src = '/js/terminal.js?v=2'; js.onload = ok; js.onerror = () => { loading = null; ko(); }; document.head.append(js);
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/css/terminal.css?v=3'; document.head.append(css);
+      const js = document.createElement('script'); js.src = '/js/terminal.js?v=3'; js.onload = ok; js.onerror = () => { loading = null; ko(); }; document.head.append(js);
     }));
     egg.addEventListener('click', () => {
       const now = Date.now();
