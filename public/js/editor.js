@@ -169,6 +169,38 @@
     return el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label), box, o.hint ? el('small', { class: 'ef-h' }, o.hint) : null);
   }
 
+  // Vidéo : envoyée telle quelle (MP4 / MOV / WebM, 50 Mo max), avec la progression
+  function video(label, get, set, o = {}) {
+    const box = el('div', { class: 'ei' });
+    const draw = (pct) => {
+      const k = get();
+      box.replaceChildren(
+        el('div', { class: 'ei-prev wide' }, pct != null ? el('span', {}, `Envoi… ${pct} %`)
+          : k ? el('video', { src: `${media(k)}#t=0.5`, preload: 'metadata', muted: true, playsinline: true }) : el('span', {}, 'Aucune vidéo')),
+        el('div', { class: 'ei-btns' },
+          el('label', { class: 'btn small' }, k ? 'Changer' : 'Choisir une vidéo', el('input', { type: 'file', accept: 'video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm', hidden: true, onchange: upload })),
+          k ? el('button', { type: 'button', class: 'link', onclick: () => { set(''); draw(); changed(); } }, 'Retirer') : null));
+    };
+    function upload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 50 * 1024 * 1024) { alert(`Cette vidéo pèse ${Math.round(file.size / 1048576)} Mo : 50 Mo maximum. Raccourcis-la ou exporte-la en plus petit (1080p suffit).`); return; }
+      const type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4');
+      const x = new XMLHttpRequest();
+      x.open('POST', '/admin/upload?dir=video');
+      x.setRequestHeader('content-type', type);
+      x.upload.onprogress = (ev) => { if (ev.lengthComputable) draw(Math.round((ev.loaded / ev.total) * 100)); };
+      x.onload = () => {
+        let d = {}; try { d = JSON.parse(x.responseText); } catch { /* vide */ }
+        if (x.status >= 200 && x.status < 300 && d.key) { set(d.key); draw(); changed(); } else { draw(); alert(`La vidéo n'a pas pu être envoyée : ${d.error || x.status}`); }
+      };
+      x.onerror = () => { draw(); alert("La vidéo n'a pas pu être envoyée (connexion)."); };
+      draw(0); x.send(file);
+    }
+    draw();
+    return el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label), box, o.hint ? el('small', { class: 'ef-h' }, o.hint) : null);
+  }
+
   function color(label, get, set) {
     const sw = el('input', { type: 'color', value: get(), oninput: (e) => { set(e.target.value); hex.value = e.target.value; typed(); } });
     const hex = el('input', { class: 'hex', value: get(), maxlength: 7, oninput: (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) { set(e.target.value.toLowerCase()); sw.value = e.target.value; typed(); } } });
@@ -250,7 +282,8 @@
   }
 
   // ---------- Contenu du panneau ----------
-  const SEC_ICONS = { slideshow: 'slides', products: 'grid', quote: 'quote', image_text: 'imagetext', image: 'image', text: 'text', countdown: 'clock' };
+  const SEC_ICONS = { slideshow: 'slides', products: 'grid', quote: 'quote', image_text: 'imagetext', image: 'image', text: 'text', countdown: 'clock',
+    featured_product: 'star', video: 'video', marquee: 'marquee', spacer: 'spacer' };
   const SEC_HELP = {
     slideshow: 'Grandes images défilantes avec titre et bouton.',
     products: 'Une grille de produits (mis en avant, récents ou d\'une catégorie).',
@@ -259,6 +292,10 @@
     image: 'Une grande photo sur toute la largeur, avec un lien.',
     text: 'Un titre et un paragraphe.',
     countdown: 'Un compte à rebours jusqu\'à une date (sortie d\'une collection, événement…).',
+    featured_product: 'Un seul produit en grand : photo, nom, prix et bouton.',
+    video: 'Une vidéo courte en boucle, sans le son, avec un texte et un bouton par-dessus.',
+    marquee: 'Un texte qui défile en continu sur toute la largeur.',
+    spacer: 'Un espace vide, avec ou sans fine ligne, pour aérer la page.',
   };
   const secSummary = (s) => {
     if (s.type === 'slideshow') return `${s.slides.length} diapositive${s.slides.length > 1 ? 's' : ''}`;
@@ -342,6 +379,10 @@
       image: { image_key: '', link: '', title: '' },
       text: { title: 'TITLE', text: 'Your text here.', align: 'center' },
       countdown: { title: 'NEW DROP', label: 'Available in', at: inDays(7), show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products', waitlist: true, waitlist_text: '' },
+      featured_product: { product: data.products.find((p) => !p.hidden)?.slug || '', label: 'FEATURED', text: '', button_text: 'SHOP NOW', image_side: 'left' },
+      video: { video_key: '', poster_key: '', title: '', subtitle: '', button_text: '', button_link: '/products', height: 'full', shade: 30 },
+      marquee: { text: 'FREE SHIPPING FROM €50', speed: 'normal', size: 'medium', invert: false },
+      spacer: { height: 48, line: false },
     }[type];
     return { id, type, hidden: false, ...base };
   }
@@ -400,6 +441,35 @@
       body.push(el('p', { class: 'ef-l' }, 'Liste d\'attente'));
       body.push(toggle('Proposer de laisser son e-mail pour être prévenu à la sortie', () => s.waitlist !== false, (v) => { s.waitlist = v; }, { rerender: true }));
       if (s.waitlist !== false) body.push(text('Phrase au-dessus du champ e-mail', () => s.waitlist_text, (v) => { s.waitlist_text = v; }, { max: 120, ph: 'Get an email the moment it drops.', hint: 'À l\'heure de fin, chaque inscrit reçoit un seul e-mail (modèle « Drop disponible » dans Notifications). Inscrits : menu Clients → Listes d\'attente.' }));
+    }
+    if (s.type === 'featured_product') {
+      const cur = data.products.find((p) => p.slug === s.product);
+      body.push(select('Produit', [['', '— Choisir —'], ...data.products.map((p) => [p.slug, p.hidden ? `${p.name} (masqué)` : p.name])], () => s.product, (v) => { s.product = v; }, { rerender: true,
+        hint: cur && cur.hidden ? 'Ce produit est masqué : la section n\'apparaît pas sur le site tant qu\'il n\'est pas en ligne.' : 'Photo, nom et prix viennent de la fiche du produit.' }));
+      body.push(select('Position de la photo', [['left', 'À gauche du texte'], ['right', 'À droite du texte']], () => s.image_side, (v) => { s.image_side = v; }));
+      body.push(text('Petit texte au-dessus du nom (facultatif)', () => s.label, (v) => { s.label = v; }, { max: 60, ph: 'ex. FEATURED, DROP 03' }));
+      body.push(text('Texte (facultatif)', () => s.text, (v) => { s.text = v; }, { multi: true, rows: 4, max: 600, hint: 'Laisse une ligne vide pour faire un nouveau paragraphe.' }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton', hint: 'Le bouton mène à la fiche du produit.' }));
+    }
+    if (s.type === 'video') {
+      body.push(video('Vidéo', () => s.video_key, (v) => { s.video_key = v; }, { hint: 'MP4 ou MOV, 50 Mo maximum. Idéal : 10 à 20 secondes, en 1080p. Elle tourne en boucle, sans le son. Sur iPhone, choisis « Le plus compatible » dans Réglages > Appareil photo > Formats, sinon elle peut ne pas s\'afficher sur certains ordinateurs.' }));
+      body.push(image('Image de départ (facultatif)', () => s.poster_key, (v) => { s.poster_key = v; }, { dir: 'slides', max: 2000, wide: true, hint: 'Affichée le temps que la vidéo se charge.' }));
+      body.push(select('Hauteur', [['full', 'Presque tout l\'écran'], ['large', 'Grande'], ['medium', 'Moyenne']], () => s.height, (v) => { s.height = v; }));
+      body.push(select('Assombrir la vidéo (pour lire le texte)', [[0, 'Non'], [15, 'Un peu'], [30, 'Moyennement'], [50, 'Beaucoup']], () => s.shade, (v) => { s.shade = +v; }));
+      body.push(text('Titre (facultatif)', () => s.title, (v) => { s.title = v; }, { max: 120 }));
+      body.push(text('Sous-titre (facultatif)', () => s.subtitle, (v) => { s.subtitle = v; }, { max: 160 }));
+      body.push(text('Texte du bouton', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, ph: 'Vide = pas de bouton' }));
+      body.push(linkPick('Le bouton mène vers', () => s.button_link, (v) => { s.button_link = v; }));
+    }
+    if (s.type === 'marquee') {
+      body.push(text('Texte qui défile', () => s.text, (v) => { s.text = v; }, { max: 200, ph: 'ex. NEW DROP — FREE SHIPPING FROM €50' }));
+      body.push(select('Vitesse', [['slow', 'Lente'], ['normal', 'Normale'], ['fast', 'Rapide']], () => s.speed, (v) => { s.speed = v; }));
+      body.push(select('Taille du texte', [['small', 'Petite'], ['medium', 'Moyenne'], ['large', 'Très grande']], () => s.size, (v) => { s.size = v; }));
+      body.push(toggle('Couleurs inversées (fond plein)', () => s.invert, (v) => { s.invert = v; }));
+    }
+    if (s.type === 'spacer') {
+      body.push(select('Hauteur de l\'espace', [[0, 'Aucune (juste la ligne)'], [16, 'Très petite'], [32, 'Petite'], [48, 'Moyenne'], [80, 'Grande'], [120, 'Très grande']], () => s.height, (v) => { s.height = +v; }));
+      body.push(toggle('Afficher une fine ligne au milieu', () => s.line, (v) => { s.line = v; }));
     }
     if (s.type === 'text') {
       body.push(text('Titre', () => s.title, (v) => { s.title = v; }, { max: 120 }));

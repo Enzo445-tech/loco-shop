@@ -459,14 +459,17 @@ export function productRoutes(admin, page) {
   // Envoi d'une photo (déjà réduite par le navigateur)
   admin.post('/upload', async (c) => {
     const type = (c.req.header('content-type') || '').split(';')[0];
-    const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' }[type];
-    if (!ext) return c.json({ error: 'Format non pris en charge.' }, 415);
-    const dir = ['products', 'slides', 'site'].includes(c.req.query('dir')) ? c.req.query('dir') : 'products';
+    const isVideo = c.req.query('dir') === 'video';
+    const ext = (isVideo ? { 'video/mp4': 'mp4', 'video/quicktime': 'mp4', 'video/webm': 'webm' } : { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' })[type];
+    if (!ext) return c.json({ error: isVideo ? 'Format non pris en charge : MP4, MOV ou WebM seulement.' : 'Format non pris en charge.' }, 415);
+    const dir = isVideo ? 'video' : ['products', 'slides', 'site'].includes(c.req.query('dir')) ? c.req.query('dir') : 'products';
+    const max = (isVideo ? 50 : 10) * 1024 * 1024;
+    if (Number(c.req.header('content-length')) > max) return c.json({ error: isVideo ? 'Vidéo trop lourde (50 Mo max).' : 'Image trop lourde (10 Mo max).' }, 413);
     const body = await c.req.arrayBuffer();
-    if (!body.byteLength || body.byteLength > 10 * 1024 * 1024) return c.json({ error: 'Image trop lourde (10 Mo max).' }, 413);
+    if (!body.byteLength || body.byteLength > max) return c.json({ error: isVideo ? 'Vidéo trop lourde (50 Mo max).' : 'Image trop lourde (10 Mo max).' }, 413);
     const rnd = crypto.getRandomValues(new Uint8Array(6)).reduce((s, b) => s + b.toString(16).padStart(2, '0'), '');
     const key = `${dir}/${Date.now().toString(36)}-${rnd}.${ext}`;
-    await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: type } });
+    await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: type === 'video/quicktime' ? 'video/mp4' : type } });
     return c.json({ key, url: media(key) });
   });
 

@@ -256,6 +256,16 @@
     });
   });
 
+  // ---------- Sections vidéo : lecture seulement quand elles sont à l'écran ----------
+  const vids = $$('[data-vid]');
+  if (vids.length) {
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+      const v = e.target;
+      if (e.isIntersecting) { v.muted = true; v.play().catch(() => {}); } else v.pause();
+    }), { threshold: 0.15 }) : null;
+    vids.forEach((v) => { v.muted = true; if (io) io.observe(v); else v.play().catch(() => {}); });
+  }
+
   // ---------- Compte à rebours (ouverture des ventes) ----------
   $$('[data-countdown]').forEach((cd) => {
     const end = new Date(cd.dataset.countdown).getTime();

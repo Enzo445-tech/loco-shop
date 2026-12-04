@@ -297,10 +297,19 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Versions : site.css v=28, site.js v=25, admin.css v=46, editor.js v=12.
    - **Éditeur : menu des pages** (à sa demande, pour ne pas avoir 200 produits dans la liste) : une seule ligne « Fiche produit » ; un second menu (icône produit, `[data-product-pick]`) apparaît à côté pour choisir l'article, seulement quand une fiche produit est affichée (`syncPick()` dans `public/js/editor.js`). admin.css v=48, editor.js v=13.
 
+40. **Nouvelles sections de l'éditeur** (4 décembre 2026, choisies par elle) — `SECTION_TYPES` / `defaultSection` / `cleanSection` (`src/theme.js`), rendu `SECTIONS` (`src/views/pages.js`), panneaux + `SEC_ICONS` / `SEC_HELP` / `newSection` (`public/js/editor.js`) :
+   - **Produit mis en avant** (`featured_product` : `product` = slug, `label`, `text`, `button_text`, `image_side`) : grande photo + nom + prix (barré si besoin) + « Sold out » / « Available … » + bouton vers la fiche. Produit lu par `getProductBySlug` dans la route `/` (`featured`) : masqué / pas encore en ligne = la section n'apparaît pas. Menu de l'éditeur : produits masqués marqués « (masqué) » (`hidden` dans `data.products`).
+   - **Vidéo** (`video` : `video_key` = `video/….mp4|webm`, `poster_key`, `title`, `subtitle`, `button_text/link`, `height` full/large/medium, `shade` 0–70 %) : `<video autoplay muted loop playsinline>`, lecture seulement à l'écran (`[data-vid]` + IntersectionObserver dans `site.js`). Envoi : `POST /admin/upload?dir=video` (MP4, MOV enregistré en .mp4, WebM ; 50 Mo max ; barre de progression XHR dans l'éditeur, `video()`). **`/media/*` gère maintenant les requêtes `Range`** (206, `accept-ranges`) : obligatoire pour Safari / iPhone.
+   - **Bande défilante** (`marquee` : `text`, `speed`, `size`, `invert`) : 2 × 6 copies, animation CSS `translateX(-50%)`, durée `--dur` calculée selon la longueur du texte (même vitesse quel que soit le message), pause au survol, ralentie si « réduire les animations ».
+   - **Espace / séparateur** (`spacer` : `height` 0–200 px, `line`).
+   - Icônes `marquee` et `spacer` ajoutées à `ICONS`.
+   - **Bug CSS corrigé** (introduit au point 33) : une accolade manquait dans le bloc téléphone du choix du point relais (`site.css`) → tout ce qui suivait (fenêtre point relais **sur ordinateur**, liste d'attente, liens de factures) ne s'appliquait que sur téléphone. Vérifié : fenêtre point relais de nouveau liste à gauche + carte à droite sur ordinateur. Astuce : compter les accolades (`awk`) après une modification de `site.css`.
+   - Versions : site.css v=29, site.js v=26, admin.css v=49, editor.js v=14.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0024 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=28, site.js v=25, admin.css v=48, admin.js v=29, editor.js v=13, editor-frame.js v=5, returns.js v=5.
+- Versions des fichiers : site.css v=29, site.js v=26, admin.css v=49, admin.js v=29, editor.js v=14, editor-frame.js v=5, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

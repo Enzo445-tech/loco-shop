@@ -68,6 +68,10 @@ export const SECTION_TYPES = {
   image: 'Grande image',
   text: 'Texte',
   countdown: 'Compte à rebours',
+  featured_product: 'Produit mis en avant',
+  video: 'Vidéo',
+  marquee: 'Bande défilante',
+  spacer: 'Espace / séparateur',
 };
 
 let n = 0;
@@ -82,6 +86,10 @@ export function defaultSection(type) {
     case 'image': return { type, image_key: '', link: '', title: '' };
     case 'text': return { type, title: 'TITLE', text: 'Your text here.', align: 'center' };
     case 'countdown': return { type, title: 'NEW DROP', label: 'Available in', at: '', show_date: true, end_text: 'Available now', button_text: 'SHOP NOW', button_link: '/products', waitlist: true, waitlist_text: '' };
+    case 'featured_product': return { type, product: '', label: 'FEATURED', text: '', button_text: 'SHOP NOW', image_side: 'left' };
+    case 'video': return { type, video_key: '', poster_key: '', title: '', subtitle: '', button_text: '', button_link: '/products', height: 'full', shade: 30 };
+    case 'marquee': return { type, text: 'FREE SHIPPING FROM €50', speed: 'normal', size: 'medium', invert: false };
+    case 'spacer': return { type, height: 48, line: false };
     default: return null;
   }
 }
@@ -105,6 +113,14 @@ export function cleanSection(x) {
     case 'countdown': return { ...base, title: s(x.title, 120), label: s(x.label, 60), at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.at || '') ? x.at : '',
       show_date: x.show_date !== false, end_text: s(x.end_text, 160), button_text: s(x.button_text, 40), button_link: link(x.button_link),
       waitlist: x.waitlist !== false, waitlist_text: s(x.waitlist_text, 120) };
+    case 'featured_product': return { ...base, product: /^[\w-]{1,120}$/.test(x.product || '') ? x.product : '', label: s(x.label, 60), text: s(x.text, 600),
+      button_text: s(x.button_text, 40), image_side: x.image_side === 'right' ? 'right' : 'left' };
+    case 'video': return { ...base, video_key: /^video\/[\w.-]{1,120}\.(mp4|webm)$/.test(x.video_key || '') ? x.video_key : '', poster_key: key(x.poster_key),
+      title: s(x.title, 120), subtitle: s(x.subtitle, 160), button_text: s(x.button_text, 40), button_link: link(x.button_link),
+      height: ['full', 'large', 'medium'].includes(x.height) ? x.height : 'full', shade: Math.max(0, Math.min(70, Math.round(Number(x.shade) || 0))) };
+    case 'marquee': return { ...base, text: s(x.text, 200), speed: ['slow', 'normal', 'fast'].includes(x.speed) ? x.speed : 'normal',
+      size: ['small', 'medium', 'large'].includes(x.size) ? x.size : 'medium', invert: Boolean(x.invert) };
+    case 'spacer': return { ...base, height: Math.max(0, Math.min(200, Math.round(Number(x.height) || 0))), line: Boolean(x.line) };
     default: return null;
   }
 }

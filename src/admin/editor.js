@@ -71,11 +71,11 @@ function editorState(settings, draft, legacySlides) {
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=48">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=49">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=16" defer></script>
-<script src="/admin-assets/editor.js?v=13" defer></script>
+<script src="/admin-assets/editor.js?v=14" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">
@@ -113,14 +113,14 @@ export function editorRoutes(admin) {
       loadDraft(db),
       db.prepare('SELECT name, slug FROM categories ORDER BY position, id').all().then((r) => r.results),
       db.prepare('SELECT title, slug FROM pages ORDER BY title').all().then((r) => r.results),
-      db.prepare('SELECT name, slug, (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY position, id LIMIT 1) img FROM products p ORDER BY name').all().then((r) => r.results),
+      db.prepare('SELECT name, slug, active, (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY position, id LIMIT 1) img FROM products p ORDER BY name').all().then((r) => r.results),
       settings.home_sections ? [] : getSlides(db),
     ]);
     const pageHref = (slug) => (slug === 'cookie-policy' ? '/cookie-policy' : `/page/${slug}`);
     const data = {
       categories: cats,
       pages: pages.map((p) => ({ title: p.title, slug: p.slug, href: pageHref(p.slug), core: Boolean(CORE_PAGES[p.slug]) })),
-      products: products.map((p) => ({ name: p.name, slug: p.slug, img: p.img ? media(p.img) : '' })),
+      products: products.map((p) => ({ name: p.name, slug: p.slug, img: p.img ? media(p.img) : '', hidden: !p.active })),
       fonts: FONTS.map((f) => ({ id: f.id, name: f.name, family: f.family })),
       sectionTypes: SECTION_TYPES,
       media: '/media/',

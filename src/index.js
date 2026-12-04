@@ -124,21 +124,35 @@ app.get('/media/*', async (c) => {
   // Les sauvegardes (données clients) ne sont jamais servies publiquement
   // Les sauvegardes et les fichiers des demandes de retour (données clients) ne sont jamais servis publiquement
   if (key.startsWith('backups/') || key.startsWith('returns/') || key.includes('..')) return c.notFound();
-  const obj = await c.env.MEDIA.get(key);
+  // Lecture par morceaux (vidéos : Safari sur iPhone l'exige)
+  const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header('range') || '');
+  const opt = range && (range[1] || range[2])
+    ? (range[1] ? { offset: Number(range[1]), ...(range[2] ? { length: Number(range[2]) - Number(range[1]) + 1 } : {}) } : { suffix: Number(range[2]) })
+    : null;
+  let obj;
+  try { obj = await c.env.MEDIA.get(key, opt ? { range: opt } : undefined); } catch { return c.body(null, 416); }
   if (!obj) return c.notFound();
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   if (!headers.get('content-type')) headers.set('content-type', guessType(key));
   headers.set('cache-control', 'public, max-age=31536000, immutable');
   headers.set('etag', obj.httpEtag);
+  headers.set('accept-ranges', 'bytes');
   headers.set('x-content-type-options', 'nosniff');
   headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  if (opt && obj.range) {
+    const off = obj.range.offset ?? (obj.size - obj.range.suffix);
+    const len = obj.range.length ?? (obj.size - off);
+    headers.set('content-range', `bytes ${off}-${off + len - 1}/${obj.size}`);
+    headers.set('content-length', String(len));
+    return new Response(obj.body, { status: 206, headers });
+  }
   return new Response(obj.body, { headers });
 });
 
 function guessType(key) {
   const ext = key.split('.').pop().toLowerCase();
-  return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' }[ext] || 'application/octet-stream';
+  return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm' }[ext] || 'application/octet-stream';
 }
 
 // ---------- Pages publiques ----------
@@ -157,12 +171,17 @@ app.get('/', async (c) => {
       limit: x.limit,
     });
   }));
+  // Produit de chaque section « Produit mis en avant » (seulement s'il est visible sur le site)
+  const featured = {};
+  await Promise.all(sections.filter((x) => x.type === 'featured_product' && x.product && !x.hidden).map(async (x) => {
+    featured[x.id] = await getProductBySlug(db, x.product);
+  }));
   const origin = new URL(c.req.url).origin; const s = c.get('settings');
   const ld = [{ '@context': 'https://schema.org', '@type': 'Organization', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
     ...(s.logo_key ? { logo: origin + media(s.logo_key) } : {}) },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
     potentialAction: { '@type': 'SearchAction', target: `${origin}/search?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }];
-  return c.html(layout(c, { active: 'home', ld, body: homeView({ sections, data: { products } }) }));
+  return c.html(layout(c, { active: 'home', ld, body: homeView({ sections, data: { products, featured } }) }));
 });
 
 app.get('/products', async (c) => {

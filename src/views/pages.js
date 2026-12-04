@@ -90,6 +90,52 @@ const SECTIONS = {
     ${sec.button_text && sec.button_link ? html`<a class="btn btn-outline cdsec-btn" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text}</a>` : ''}
   </section>`;
   },
+  featured_product: (sec, d) => {
+    const p = d.featured?.[sec.id];
+    if (!p) return sec.product ? '' : html`<section class="section container"><p class="muted-note">Featured product: choose a product</p></section>`;
+    const was = wasPrice(p.compare_at_cents, p.price_cents);
+    const stock = p.variants.reduce((n, v) => n + Math.max(0, v.stock || 0), 0);
+    const img = p.images[0];
+    return html`
+  <section class="section container featp ${sec.image_side === 'right' ? 'is-right' : ''}">
+    <a class="featp-img" href="/product/${p.slug}">${img ? html`<img src="${media(img)}" alt="${p.name}" loading="lazy" width="900" height="900">` : html`<div class="img-ph"></div>`}</a>
+    <div class="featp-body">
+      ${sec.label ? html`<p class="featp-label">${sec.label}</p>` : ''}
+      <h2 class="h2 featp-name"><a href="/product/${p.slug}">${p.name}</a></h2>
+      <p class="featp-price">${was ? html`<s class="was"><span class="sr">Regular price </span>${money(was)}</s> ` : ''}<span>${money(p.price_cents)}</span></p>
+      ${p.sales_at ? html`<p class="featp-note">Available ${new Date(p.sales_at.replace(' ', 'T') + 'Z').toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })}</p>`
+        : stock <= 0 ? html`<p class="featp-note">Sold out</p>` : ''}
+      ${sec.text ? html`<div class="featp-text">${paragraphs(sec.text)}</div>` : ''}
+      ${sec.button_text ? html`<a class="btn featp-btn" href="/product/${p.slug}">${sec.button_text}</a>` : ''}
+    </div>
+  </section>`;
+  },
+  video: (sec, _d, first) => {
+    if (!sec.video_key) return html`<section class="vidsec h-${sec.height}">${sec.poster_key ? html`<img class="vid-media" src="${media(sec.poster_key)}" alt="">` : ''}<div class="container vid-text"><p class="muted-note">Video: choose a video</p></div></section>`;
+    const type = sec.video_key.endsWith('.webm') ? 'video/webm' : 'video/mp4';
+    return html`
+  <section class="vidsec h-${sec.height}" style="--shade:${sec.shade / 100}">
+    <video class="vid-media" data-vid autoplay muted loop playsinline ${raw(first ? 'preload="auto"' : 'preload="metadata"')} ${sec.poster_key ? raw(`poster="${media(sec.poster_key)}"`) : ''} aria-hidden="true">
+      <source src="${media(sec.video_key)}" type="${type}">
+    </video>
+    ${sec.title || sec.subtitle || sec.button_text ? html`<div class="container vid-text">
+      ${sec.title ? html`<h2 class="hero-title">${sec.title}</h2>` : ''}
+      ${sec.subtitle ? html`<p class="hero-sub">${sec.subtitle}</p>` : ''}
+      ${sec.button_text && sec.button_link ? html`<a class="btn btn-light hero-btn" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text}</a>` : ''}
+    </div>` : ''}
+  </section>`;
+  },
+  marquee: (sec) => {
+    if (!sec.text.trim()) return '';
+    const run = Array.from({ length: 6 }, () => html`<span>${sec.text}</span><i aria-hidden="true"></i>`);
+    // Durée selon la longueur du texte : même vitesse à l'écran, quel que soit le message
+    const dur = Math.max(8, Math.round(sec.text.length * 6 * { slow: 0.3, normal: 0.2, fast: 0.12 }[sec.speed] * { small: 0.75, medium: 1, large: 2.2 }[sec.size] + 6));
+    return html`
+  <section class="marq m-${sec.size} ${sec.invert ? 'is-inv' : ''}" style="--dur:${dur}s" aria-label="${sec.text}">
+    <div class="marq-track" aria-hidden="true"><div class="marq-run">${run}</div><div class="marq-run">${run}</div></div>
+  </section>`;
+  },
+  spacer: (sec) => html`<div class="spacer" style="height:${sec.height}px">${sec.line ? html`<div class="container"><hr class="spacer-line"></div>` : ''}</div>`,
   text: (sec) => html`
   <section class="section container textsec ${sec.align === 'left' ? '' : 'is-center'}">
     ${sec.title ? html`<h2 class="h2">${sec.title}</h2>` : ''}
@@ -101,7 +147,7 @@ export const homeView = ({ sections, data }) => {
   let first = true;
   return html`${sections.filter((x) => !x.hidden).map((sec) => {
     const out = html`<div class="hs" data-section="home" data-id="${sec.id}" data-label="${SECTION_TYPES[sec.type]}">${SECTIONS[sec.type](sec, data, first)}</div>`;
-    if (sec.type === 'slideshow') first = false;
+    if (sec.type === 'slideshow' || sec.type === 'video') first = false;
     return out;
   })}`;
 };
