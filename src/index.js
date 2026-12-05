@@ -534,7 +534,7 @@ app.get('/gift-card', async (c) => {
   const today = parisDate();
   return c.html(layout(c, {
     title: 'Gift Card', description: 'The LOCO Clothings gift card: sent by email on the day you choose, with your message.',
-    bodyClass: 'is-gift', scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js', '/js/giftcard.js?v=2'],
+    bodyClass: 'is-gift', scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js', '/js/giftcard.js?v=3'],
     body: giftBuyView({ g: giftSettings(settings), today, max: parisDate(new Date(Date.now() + 365 * 864e5)), configured: isConfigured(c.env), test: isTestMode(settings),
       others: await listProducts(c.env.DB, { sort: 'newest', limit: 4 }) }),
   }));
@@ -567,7 +567,7 @@ app.get('/gift-card/order/:token', async (c) => {
   }
   c.header('cache-control', 'no-store');
   c.header('referrer-policy', 'no-referrer');
-  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=2'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
+  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=3'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
 });
 // Page du cadeau (lien privé reçu par e-mail)
 app.get('/gift/:token', async (c) => {
@@ -577,7 +577,7 @@ app.get('/gift/:token', async (c) => {
   c.header('cache-control', 'no-store');
   c.header('referrer-policy', 'no-referrer');
   const s = c.get('settings');
-  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=2'],
+  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=3'],
     body: giftRevealView({ card, code: await cardCode(c.env.DB, card), logo: media(s.logo_key), balance: card.balance_cents }) }));
 });
 

@@ -45,7 +45,19 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       err.hidden = true;
-      if (!form.reportValidity()) return;
+      // Champ manquant : message visible sur la page (Safari sur iPhone n'affiche souvent pas la bulle du navigateur)
+      const bad = [...form.elements].find((el) => el.willValidate && !el.checkValidity());
+      if (bad) {
+        const name = bad.closest('label')?.querySelector('.label')?.textContent.trim();
+        err.textContent = bad.name === 'terms' ? 'Please accept the Terms and Conditions to continue.'
+          : bad.validity.valueMissing ? `Please fill in “${name}”.`
+          : bad.type === 'email' ? `Please check “${name}”: this email address does not look right.`
+          : `Please check “${name}”.`;
+        err.hidden = false;
+        bad.focus({ preventScroll: true });
+        bad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       const f = form.elements;
       const body = { amount: Number(f.amount.value), to_name: f.to_name.value, to_email: f.to_email.value, message: f.message.value, send_on: f.send_on.value,
         buyer_name: f.buyer_name.value, buyer_email: f.buyer_email.value, terms: f.terms.checked };
