@@ -27,13 +27,76 @@
     const count = () => { $('[data-gb-count]', buy).textContent = `${msg.value.length} / 300`; };
     msg.addEventListener('input', count);
 
+    // ---------- Calendrier « Send on » (dans le style du site) ----------
+    const datePicker = (root) => {
+      const input = root.querySelector('input[name=send_on]');
+      const btn = root.querySelector('[data-gdp-btn]');
+      const text = root.querySelector('[data-gdp-text]');
+      const pop = root.querySelector('[data-gdp-pop]');
+      const MIN = root.dataset.min; const MAX = root.dataset.max;
+      const D = (iso) => new Date(`${iso}T12:00:00Z`);
+      const iso = (d) => d.toISOString().slice(0, 10);
+      const add = (v, n) => { const d = D(v); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+      const clamp = (v) => (!/^\d{4}-\d{2}-\d{2}$/.test(v || '') || v < MIN ? MIN : v > MAX ? MAX : v);
+      const label = (v) => (v === MIN ? 'Today' : D(v).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }));
+      let month = MIN.slice(0, 7); let focus = MIN;
+      const set = (v) => { input.value = clamp(v); text.textContent = label(input.value); };
+      const draw = () => {
+        const first = D(`${month}-01`);
+        const lead = (first.getUTCDay() + 6) % 7; // lundi en premier
+        const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+        const title = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const canPrev = month > MIN.slice(0, 7); const canNext = month < MAX.slice(0, 7);
+        let cells = '';
+        for (let i = 0; i < lead; i++) cells += '<span></span>';
+        for (let d = 1; d <= days; d++) {
+          const v = `${month}-${String(d).padStart(2, '0')}`;
+          const off = v < MIN || v > MAX;
+          cells += `<button type="button" data-d="${v}" class="${v === input.value ? 'is-sel' : ''}${v === MIN ? ' is-today' : ''}" ${off ? 'disabled' : ''} tabindex="${v === focus ? 0 : -1}" aria-pressed="${v === input.value}" aria-label="${D(v).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}">${d}</button>`;
+        }
+        pop.innerHTML = `<div class="gdp-head"><button type="button" data-m="-1" aria-label="Previous month" ${canPrev ? '' : 'disabled'}>‹</button><b>${title}</b><button type="button" data-m="1" aria-label="Next month" ${canNext ? '' : 'disabled'}>›</button></div>
+          <div class="gdp-wd" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+          <div class="gdp-grid">${cells}</div>
+          <div class="gdp-foot"><button type="button" data-today>Today</button><span>Sent in the morning, Paris time</span></div>`;
+      };
+      const open = () => {
+        focus = input.value; month = focus.slice(0, 7); draw();
+        pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+        pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        pop.querySelector(`[data-d="${focus}"]`)?.focus({ preventScroll: true });
+      };
+      const close = (back) => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); };
+      const pick = (v) => { set(v); close(true); };
+      btn.addEventListener('click', () => (pop.hidden ? open() : close()));
+      pop.addEventListener('click', (e) => {
+        e.stopPropagation(); // le contenu est redessiné : le clic ne doit pas être pris pour un clic à côté
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        if (b.dataset.d) pick(b.dataset.d);
+        else if (b.dataset.today !== undefined) pick(MIN);
+        else if (b.dataset.m) { const d = D(`${month}-15`); d.setUTCMonth(d.getUTCMonth() + Number(b.dataset.m)); month = iso(d).slice(0, 7); focus = clamp(`${month}-01`); draw(); }
+      });
+      pop.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+        const cur = document.activeElement?.dataset?.d; if (!cur) return;
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        focus = clamp(add(cur, step)); month = focus.slice(0, 7); draw();
+        pop.querySelector(`[data-d="${focus}"]`)?.focus();
+      });
+      document.addEventListener('click', (e) => { if (!pop.hidden && !root.contains(e.target)) close(); });
+      set(input.value);
+      return { set };
+    };
+    const gdp = datePicker($('[data-gdp]', buy));
+
     // Saisie gardée si la page est rechargée
     try {
       const saved = JSON.parse(sessionStorage.getItem(SAVE) || '{}');
       for (const [k, v] of Object.entries(saved)) {
         const el = form.elements[k];
         if (!el || k === 'terms') continue;
-        if (k === 'amount') { const r = $(`input[name=amount][value="${CSS.escape(String(v))}"]`, form); if (r) r.checked = true; } else el.value = v;
+        if (k === 'amount') { const r = $(`input[name=amount][value="${CSS.escape(String(v))}"]`, form); if (r) r.checked = true; } else if (k === 'send_on') gdp.set(v); else el.value = v;
       }
       show(); count();
     } catch { /* ignoré */ }

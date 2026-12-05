@@ -54,7 +54,14 @@ export const giftBuyView = ({ g, today, max, configured, test, others = [] }) =>
           ${field('to_name', 'Their first name', 'required maxlength="60" autocomplete="off"')}
           ${field('to_email', 'Their email', 'type="email" required maxlength="200" inputmode="email" autocomplete="off"')}
           <label class="field"><span class="label">A message (optional)</span><textarea name="message" rows="3" maxlength="300" data-gb-msg></textarea><small class="gb-count" data-gb-count>0 / 300</small></label>
-          <label class="field"><span class="label">Send on</span><input type="date" name="send_on" value="${today}" min="${today}" max="${max}" required></label>
+          <div class="field"><span class="label" id="gdp-l">Send on</span>
+            <div class="gdp" data-gdp data-min="${today}" data-max="${max}">
+              <input type="hidden" name="send_on" value="${today}">
+              <button type="button" class="gdp-btn" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="gdp-l gdp-v" data-gdp-btn><span id="gdp-v" data-gdp-text>Today</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
+              <div class="gdp-pop" role="dialog" aria-label="Choose a sending date" data-gdp-pop hidden></div>
+            </div>
+          </div>
           <p class="gb-hint">Sent in the morning (Paris time) on that day. Today: right after payment. Want to give it in person? Enter your own email and print it.</p>
           <p class="gb-l">From</p>
           <div class="two">
