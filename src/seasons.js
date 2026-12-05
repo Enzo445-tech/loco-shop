@@ -9,7 +9,7 @@ export const FX_DEFAULTS = {
   halloween: { on: false, from: '10-25', until: '10-31', level: 2 },
   newyear: { on: false, from: '12-31', until: '01-01' },
   bastille: { on: false, from: '07-13', until: '07-14', evening: true },
-  birthday: { on: false, from: '01-01', year: 0, text: 'It\'s our birthday today. Thank you for being part of LOCO Clothings.' },
+  birthday: { on: false, from: '01-01', year: 0, title: 'HAPPY BIRTHDAY', text: 'It\'s our birthday today. Thank you for being part of LOCO Clothings.' },
 };
 
 // Pas d'effet sur le panier, le paiement et les pages de commande
@@ -38,6 +38,7 @@ export function cleanSeasons(v) {
     if (t === 'birthday') {
       const y = parseInt(i.year, 10);
       o.year = y >= 1950 && y <= 2100 ? y : 0;
+      o.title = typeof i.title === 'string' ? i.title.replace(/\s+/g, ' ').trim().slice(0, 30) : d.title;
       o.text = typeof i.text === 'string' ? i.text.replace(/\s+/g, ' ').trim().slice(0, 140) : d.text;
     }
     out[t] = o;
@@ -67,14 +68,16 @@ export function activeEffects(s, now = new Date()) {
     if (t === 'birthday') {
       if (today !== e.from) continue;
       const age = e.year ? y - e.year : 0;
-      out.birthday = { text: e.text.replace(/\{\{age\}\}/g, age > 0 ? String(age) : '').replace(/\s+/g, ' ').trim(), day: `${y}-${today}` };
+      const fill = (t) => t.replace(/\{\{age\}\}/g, age > 0 ? String(age) : '').replace(/\s+/g, ' ').trim();
+      out.birthday = { title: fill(e.title), text: fill(e.text), day: `${y}-${today}` };
     } else if (inRange(today, e.from, e.until)) out[t] = e;
   }
   return out;
 }
 
-// Texte de l'anniversaire pour l'aperçu de l'éditeur
+// Titre et phrase de l'anniversaire pour l'aperçu de l'éditeur
 export function birthdayPreview(e, y) {
   const age = e.year ? y - e.year : 0;
-  return e.text.replace(/\{\{age\}\}/g, age > 0 ? String(age) : '').replace(/\s+/g, ' ').trim();
+  const fill = (t) => t.replace(/\{\{age\}\}/g, age > 0 ? String(age) : '').replace(/\s+/g, ' ').trim();
+  return { title: fill(e.title), text: fill(e.text) };
 }

@@ -536,11 +536,11 @@
   const FX_NAMES = { snow: 'Neige (Noël)', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire LOCO Clothings' };
   const FX_SHORT = { snow: 'Neige', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire' };
   const FX_HELP = {
-    snow: 'Des flocons tombent sur tout le site et la neige s\'accumule petit à petit sur le haut des boutons, des photos produit et du logo. Un clic sur un élément enneigé fait tomber sa neige ; la souris (ou le doigt) écarte les flocons. Sur certains téléphones, secouer le téléphone fait tout tomber.',
+    snow: 'Des flocons tombent sur tout le site et la neige s\'accumule petit à petit sur le haut des boutons et des icônes recherche et panier (jamais sur le logo ni les photos). Un clic sur un élément enneigé fait tomber sa neige ; la souris (ou le doigt) écarte les flocons. Sur certains téléphones, secouer le téléphone fait tout tomber.',
     halloween: 'De la brume en bas de l\'écran, des chauves-souris qui traversent de temps en temps, des toiles d\'araignée dans les coins des photos produit, et une araignée qui descend de l\'en-tête une fois par visite (elle remonte si on la touche).',
     newyear: 'Toute la période : des feux d\'artifice dorés, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), et des paillettes dorées à chaque clic. Le 31 décembre : compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, les 10 dernières secondes en grand au milieu, puis à minuit « HAPPY 2027 », confettis et grand final pendant une minute. Le 1er janvier : un court grand final à la première visite.',
     bastille: 'Des feux d\'artifice bleus, blancs et rouges, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), avec régulièrement un bouquet de plusieurs fusées. Tout en bas de la page, on voit seulement les fusées monter.',
-    birthday: 'Ce jour-là, une pluie de confettis à la première visite de la journée, avec ta petite phrase en bas de l\'écran.',
+    birthday: 'Ce jour-là, à la première visite de la journée : un grand titre au milieu de l\'écran qui apparaît puis s\'efface, une pluie de confettis noirs et blancs, puis ta petite phrase en bas de l\'écran. Rien ne bloque la visite.',
   };
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const parisMd = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { md: `${p.month}-${p.day}`, y: +p.year }; };
@@ -573,10 +573,11 @@
         ? [mdPick('Date de l\'anniversaire', () => e.from, (v) => { e.from = v; }),
           field('Année de création de LOCO Clothings', el('input', { type: 'number', min: 1950, max: 2100, value: e.year || '', placeholder: 'ex. 2023', inputmode: 'numeric',
             oninput: (ev) => { e.year = +ev.target.value || 0; typed(); } }), 'Sert à calculer l\'âge, pour {{age}} dans la phrase.'),
+          text('Grand titre (anglais)', () => e.title, (v) => { e.title = v; }, { max: 30, hint: 'Au milieu de l\'écran, environ 4 secondes. {{age}} = l\'âge (ex. « 3 YEARS »). Vide = pas de titre.' }),
           text('Phrase affichée (anglais)', () => e.text, (v) => { e.text = v; }, { multi: true, rows: 2, max: 140, hint: '{{age}} = l\'âge de LOCO Clothings (ex. « LOCO Clothings turns 3 today »). Vide = seulement les confettis.' })]
         : [mdPick('Du', () => e.from, (v) => { e.from = v; }), mdPick('Au (compris)', () => e.until, (v) => { e.until = v; }),
           el('p', { class: 'ef-h' }, 'Une période à cheval sur deux années marche aussi (ex. du 1er décembre au 2 janvier).')],
-      fxType === 'snow' ? [level('Quantité de neige'), toggle('La neige s\'accumule sur les boutons et les photos', () => e.pile, (v) => { e.pile = v; })] : null,
+      fxType === 'snow' ? [level('Quantité de neige'), toggle('La neige s\'accumule sur les boutons', () => e.pile, (v) => { e.pile = v; })] : null,
       fxType === 'halloween' ? level('Intensité (brume et chauves-souris)') : null,
       fxType === 'bastille' ? select('Quand', [['1', 'Le soir, à partir de 22 h (heure de Paris)'], ['0', 'Toute la journée']], () => (e.evening ? '1' : '0'), (v) => { e.evening = v === '1'; }) : null,
       el('p', { class: 'ef-h' }, 'Jamais sur le panier, le paiement et les pages de commande. Coupé pour les visiteurs qui ont réglé leur téléphone sur « réduire les animations ». Les effets ne bloquent jamais les clics.'))];

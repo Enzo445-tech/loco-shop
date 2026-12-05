@@ -511,21 +511,28 @@
 
   // ---------- Grand texte au milieu de l'écran (compte à rebours final, « Happy 2027 ») ----------
   let bigEl = null;
-  function bigText(text, ms) {
+  // glow : 'gold' (nouvel an) ou 'white' (anniversaire, noir et blanc). steady : on change juste le texte
+  // s'il est déjà affiché (compte à rebours : pas de clignotement entre deux chiffres).
+  function bigText(text, ms, { glow = 'gold', steady = false } = {}) {
     if (!bigEl) {
       bigEl = document.createElement('div'); bigEl.setAttribute('aria-hidden', 'true');
-      bigEl.style.cssText = `position:fixed;z-index:57;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;
-        font:700 clamp(46px,13vw,150px)/1 var(--mono,monospace);letter-spacing:-.02em;color:${LIGHT ? '#111' : '#fff'};
-        text-shadow:${LIGHT ? 'none' : '0 0 24px rgba(255,215,106,.55),0 0 60px rgba(255,180,70,.35)'};transition:opacity .4s, transform .4s`;
       document.body.append(bigEl);
     }
+    const shadow = LIGHT ? 'none' : glow === 'gold' ? '0 0 24px rgba(255,215,106,.55),0 0 60px rgba(255,180,70,.35)' : '0 0 22px rgba(255,255,255,.35),0 0 60px rgba(255,255,255,.18)';
+    const size = text.length > 9 ? 'clamp(38px,9vw,120px)' : 'clamp(46px,13vw,150px)';
+    bigEl.style.cssText = `position:fixed;z-index:57;left:4vw;right:4vw;top:50%;text-align:center;pointer-events:none;
+      font:700 ${size}/1.02 var(--mono,monospace);letter-spacing:-.02em;color:${LIGHT ? '#111' : '#fff'};text-shadow:${shadow};
+      transition:opacity .5s, transform .5s;opacity:${bigEl.style.opacity || 0};transform:${bigEl.style.transform || 'translateY(-50%) scale(.9)'}`;
+    clearTimeout(bigEl.t); clearTimeout(bigEl.t2);
+    const shown = !bigEl.hidden && bigEl.style.opacity === '1';
     bigEl.textContent = text; bigEl.hidden = false;
-    bigEl.style.opacity = '0'; bigEl.style.transform = 'translateY(-50%) scale(.85)';
-    requestAnimationFrame(() => { bigEl.style.opacity = '1'; bigEl.style.transform = 'translateY(-50%) scale(1)'; });
-    clearTimeout(bigEl.t);
-    if (ms) bigEl.t = setTimeout(() => { bigEl.style.opacity = '0'; setTimeout(() => { bigEl.hidden = true; }, 400); }, ms);
+    if (!(steady && shown)) {
+      bigEl.style.opacity = '0'; bigEl.style.transform = 'translateY(-50%) scale(.9)';
+      requestAnimationFrame(() => requestAnimationFrame(() => { bigEl.style.opacity = '1'; bigEl.style.transform = 'translateY(-50%) scale(1)'; }));
+    }
+    if (ms) bigEl.t = setTimeout(() => { bigEl.style.opacity = '0'; bigEl.t2 = setTimeout(() => { bigEl.hidden = true; }, 500); }, ms);
   }
-  const hideBig = () => { if (bigEl) { clearTimeout(bigEl.t); bigEl.hidden = true; } };
+  const hideBig = () => { if (bigEl) { clearTimeout(bigEl.t); clearTimeout(bigEl.t2); bigEl.hidden = true; bigEl.style.opacity = '0'; } };
 
   // ---------- Nouvel an : champagne, compte à rebours, grand final à minuit ----------
   const GOLD = LIGHT ? ['#b8860b', '#555', '#c9a227'] : ['#ffd76a', '#ffffff', '#ffb347', '#f5e6c4'];
@@ -544,19 +551,23 @@
       const fw = fireworks({ rate: MOBILE ? 2.2 : 3, pal: GOLD, salvo: 2200, until: performance.now() + ms });
       stops.push(() => { fw.stop = true; });
     };
-    const countdown = (left, year) => {
+    // Calé sur l'horloge (pas de dérive) : un chiffre par seconde, les 10 dernières en grand, sans clignoter
+    const countdown = (secs, year) => {
+      const end = Date.now() + secs * 1000; let shown = -1;
       const tick = () => {
+        const left = Math.ceil((end - Date.now()) / 1000);
+        if (left === shown) return;
+        shown = left;
         if (left > 0) {
           pill(`${year} in ${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`);
-          if (left <= 10) bigText(String(left), 900);
-          left -= 1;
+          if (left <= 10) bigText(String(left), 0, { steady: true });
         } else { clearInterval(iv); finale(year, preview ? 15000 : 60000); }
       };
-      tick(); const iv = setInterval(tick, 1000); stops.push(() => clearInterval(iv));
+      tick(); const iv = setInterval(tick, 100); stops.push(() => clearInterval(iv));
     };
     const p = paris();
-    if (preview) countdown(10, p.y + 1);
-    else if (p.md === '12-31') countdown(86400 - p.sec, p.y + 1);
+    if (preview) countdown(15, p.y + 1);
+    else if (p.md === '12-31') countdown(86400 - p.sec, p.y + 1); // p.sec = secondes écoulées depuis minuit (Paris)
     else if (p.md === '01-01' && !store(sessionStorage, 'loco_fx_ny')) {
       store(sessionStorage, 'loco_fx_ny', '1');
       setTimeout(() => finale(p.y, 8000), 700);
@@ -576,11 +587,17 @@
     return { off() { clearInterval(iv); if (fw) fw.stop = true; } };
   }
 
-  // ---------- Anniversaire LOCO Clothings : confettis à la première visite du jour ----------
+  // ---------- Anniversaire LOCO Clothings : grand titre + confettis noir et blanc, à la première visite du jour ----------
   function birthday(e, preview = false) {
     if (!preview) { if (store(localStorage, 'loco_fx_bday') === e.day) return null; store(localStorage, 'loco_fx_bday', e.day); }
-    setTimeout(() => { confetti(MOBILE ? 90 : 160); if (e.text) pill(e.text, 7000); }, preview ? 100 : 900);
-    return { off() { hidePill(); parts.length = 0; } };
+    const timers = [];
+    timers.push(setTimeout(() => {
+      if (e.title) bigText(e.title, 3800, { glow: 'white' });
+      confetti(MOBILE ? 110 : 220);
+      timers.push(setTimeout(() => confetti(MOBILE ? 60 : 120), 1400));
+      if (e.text) timers.push(setTimeout(() => pill(e.text, 7000), e.title ? 2600 : 0));
+    }, preview ? 150 : 900));
+    return { off() { timers.forEach(clearTimeout); hidePill(); hideBig(); parts.length = 0; } };
   }
 
   // ---------- Démarrage ----------

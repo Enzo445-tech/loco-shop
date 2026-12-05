@@ -113,7 +113,7 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   if (!bare && !FX_SKIP.test(url.pathname)) {
     if (c.get('preview')) {
       const all = getSeasons(s);
-      fx = { preview: 1, ...all, birthday: { ...all.birthday, text: birthdayPreview(all.birthday, parisToday().y) } };
+      fx = { preview: 1, ...all, birthday: { ...all.birthday, ...birthdayPreview(all.birthday, parisToday().y) } };
     } else {
       const a = activeEffects(s);
       if (Object.keys(a).length) fx = a;
@@ -146,7 +146,7 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=32" defer></script>
-${fx ? html`<script src="/js/seasons.js?v=7" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
+${fx ? html`<script src="/js/seasons.js?v=8" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=8" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
