@@ -51,6 +51,7 @@
     if (type === 'highlight') {
       const bar = document.querySelector('[data-cookie-bar]');
       if (bar) bar.hidden = section !== 'cookies';
+      if (window.locoFxPreview) window.locoFxPreview(section === 'fx' ? (e.data.step || 'snow') : null);
       if (window.locoWelcomePreview) window.locoWelcomePreview(section === 'welcome' ? (e.data.step || 'form') : null);
       document.querySelectorAll('.ed-on').forEach((x) => x.classList.remove('ed-on'));
       const el = document.querySelector(`[data-section="${section}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}`);

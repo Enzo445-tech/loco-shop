@@ -137,7 +137,7 @@
   function highlight(scroll = true) {
     if (view.kind === 'list') return toFrame({ type: 'highlight', section: '__none__' });
     toFrame({ type: 'highlight', section: view.kind, id: view.id || '', scroll, slide: view.slide,
-      step: view.kind === 'welcome' ? (welcomeStep === 'form' ? 'form' : state.welcome_popup.mode) : '' });
+      step: view.kind === 'welcome' ? (welcomeStep === 'form' ? 'form' : state.welcome_popup.mode) : view.kind === 'fx' ? fxType : '' });
   }
 
   // ---------- Champs de formulaire ----------
@@ -372,6 +372,7 @@
       card('look', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
       card('globe', 'Référencement Google', 'Nom du site et description', () => open('seo')),
       card('promos', 'Pop-up de bienvenue', state.welcome_popup.on ? `Affichée · ${offerFr(state.welcome_popup)} contre un e-mail` : 'Masquée', () => goTo('/', 'welcome')),
+      card('snow', 'Effets saisonniers', (() => { const on = Object.keys(FX_NAMES).filter((t) => state.seasonal_effects[t].on); return on.length ? `Programmés : ${on.map((t) => FX_SHORT[t]).join(', ')}` : 'Aucun'; })(), () => open('fx')),
       card('info', 'Bandeau cookies', state.cookie_banner ? 'Affiché à la première visite' : 'Masqué', () => open('cookies')),
       el('p', { class: 'ep-group' }, 'Pages spéciales'),
       card('alert', 'Page introuvable (404)', 'Quand une adresse n\'existe pas', () => goTo('/404', 'notfound')),
@@ -527,6 +528,58 @@
       toggle('Afficher le bandeau cookies', () => state.cookie_banner, (v) => { state.cookie_banner = v; }),
       text('Message', () => state.cookie_text, (v) => { state.cookie_text = v; }, { multi: true, max: 400, hint: 'Un lien vers la page Cookie Policy est ajouté à la fin. Le client choisit « Accept » ou « Essential only » ; son choix est gardé et le bandeau ne revient plus.' }),
       el('p', { class: 'ef-h' }, 'Dans l\'aperçu, le bandeau n\'apparaît que lorsque ce panneau est ouvert.'))];
+  }
+
+
+  // ---------- Effets saisonniers (neige, Halloween, nouvel an, 14 juillet, anniversaire) ----------
+  let fxType = 'snow';
+  const FX_NAMES = { snow: 'Neige (Noël)', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire LOCO' };
+  const FX_SHORT = { snow: 'Neige', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire' };
+  const FX_HELP = {
+    snow: 'Des flocons tombent sur tout le site et la neige s\'accumule petit à petit sur le haut des boutons, des photos produit et du logo. Un clic sur un élément enneigé fait tomber sa neige ; la souris (ou le doigt) écarte les flocons. Sur certains téléphones, secouer le téléphone fait tout tomber.',
+    halloween: 'De la brume en bas de l\'écran, des chauves-souris qui traversent de temps en temps, des toiles d\'araignée dans les coins des photos produit, et une araignée qui descend de l\'en-tête une fois par visite (elle remonte si on la touche).',
+    newyear: 'Le 31 décembre : un petit compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, puis un feu d\'artifice pour tous ceux qui sont sur le site à minuit pile. Le 1er janvier : un court feu d\'artifice à la première visite. Toute la période : des paillettes à chaque clic.',
+    bastille: 'Des feux d\'artifice blancs et argentés qui éclatent de temps en temps au-dessus du site.',
+    birthday: 'Ce jour-là, une pluie de confettis à la première visite de la journée, avec ta petite phrase en bas de l\'écran.',
+  };
+  const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const parisMd = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { md: `${p.month}-${p.day}`, y: +p.year }; };
+  const fxNow = (t, e) => { const d = parisMd().md; return e.on && (t === 'birthday' ? d === e.from : e.from <= e.until ? d >= e.from && d <= e.until : d >= e.from || d <= e.until); };
+  const mdText = (v) => { const [m, d] = v.split('-').map(Number); return `${d === 1 ? '1er' : d} ${MONTHS[m - 1]}`; };
+  function mdPick(label, get, set) {
+    const [m0, d0] = get().split('-').map(Number);
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = el('select', { 'aria-label': `${label} : jour` }, Array.from({ length: 31 }, (_, i) => el('option', { value: i + 1, selected: i + 1 === d0 }, String(i + 1))));
+    const mon = el('select', { 'aria-label': `${label} : mois` }, MONTHS.map((n, i) => el('option', { value: i + 1, selected: i + 1 === m0 }, n)));
+    const upd = () => { const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mon.value - 1]; if (+day.value > max) day.value = max; set(`${pad(mon.value)}-${pad(day.value)}`); changed(); render(); };
+    day.onchange = upd; mon.onchange = upd;
+    return el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, label), el('div', { class: 'efx-date' }, day, mon));
+  }
+  function fxView() {
+    const all = state.seasonal_effects; const e = all[fxType];
+    const live = fxNow(fxType, e);
+    const level = (lbl) => select(lbl, [[1, 'Léger'], [2, 'Moyen'], [3, 'Fort']], () => e.level, (v) => { e.level = +v; });
+    return [head('Effets saisonniers', 'Des animations sur tout le site, aux dates que tu choisis. Elles reviennent toutes seules chaque année.'), el('div', { class: 'ep-body' },
+      el('div', { class: 'eseg wrap', role: 'group', 'aria-label': 'Effet' }, Object.keys(FX_NAMES).map((t) => el('button', { type: 'button', class: `${t === fxType ? 'on' : ''} ${all[t].on ? 'act' : ''}`,
+        onclick: () => { fxType = t; render(); highlight(false); } }, FX_SHORT[t]))),
+      el('div', { class: `ep-switch ${e.on ? 'on' : ''}` },
+        toggle(`Activer « ${FX_NAMES[fxType]} »`, () => e.on, (v) => { e.on = v; }, { rerender: true }),
+        el('p', { class: 'ef-h' }, !e.on ? 'Désactivé : rien ne s\'affiche sur le site, même aux bonnes dates.'
+          : live ? 'Visible en ce moment sur le site (après « Publier »).'
+            : fxType === 'birthday' ? `S'affichera le ${mdText(e.from)}, chaque année (après « Publier »).` : `S'affichera du ${mdText(e.from)} au ${mdText(e.until)}, chaque année (après « Publier »).`)),
+      el('p', { class: 'ef-h' }, FX_HELP[fxType]),
+      el('p', { class: 'ef-h' }, 'Tu vois l\'effet dans l\'aperçu tant que ce panneau est ouvert, quelle que soit la date.'),
+      fxType === 'birthday'
+        ? [mdPick('Date de l\'anniversaire', () => e.from, (v) => { e.from = v; }),
+          field('Année de création de LOCO', el('input', { type: 'number', min: 1950, max: 2100, value: e.year || '', placeholder: 'ex. 2023', inputmode: 'numeric',
+            oninput: (ev) => { e.year = +ev.target.value || 0; typed(); } }), 'Sert à calculer l\'âge, pour {{age}} dans la phrase.'),
+          text('Phrase affichée (anglais)', () => e.text, (v) => { e.text = v; }, { multi: true, rows: 2, max: 140, hint: '{{age}} = l\'âge de LOCO (ex. « LOCO turns 3 today »). Vide = seulement les confettis.' })]
+        : [mdPick('Du', () => e.from, (v) => { e.from = v; }), mdPick('Au (compris)', () => e.until, (v) => { e.until = v; }),
+          el('p', { class: 'ef-h' }, 'Une période à cheval sur deux années marche aussi (ex. du 1er décembre au 2 janvier).')],
+      fxType === 'snow' ? [level('Quantité de neige'), toggle('La neige s\'accumule sur les boutons et les photos', () => e.pile, (v) => { e.pile = v; })] : null,
+      fxType === 'halloween' ? level('Intensité (brume et chauves-souris)') : null,
+      fxType === 'bastille' ? select('Quand', [['1', 'Le soir, à partir de 22 h (heure de Paris)'], ['0', 'Toute la journée']], () => (e.evening ? '1' : '0'), (v) => { e.evening = v === '1'; }) : null,
+      el('p', { class: 'ef-h' }, 'Jamais sur le panier, le paiement et les pages de commande. Coupé pour les visiteurs qui ont réglé leur téléphone sur « réduire les animations ». Les effets ne bloquent jamais les clics.'))];
   }
 
   // ---------- Pop-up de bienvenue (code promo unique contre un e-mail) ----------
@@ -788,9 +841,12 @@
         : el('p', { class: 'ep-note' }, 'Cette page est indispensable (lien en pied de page ou obligation légale) : elle ne peut pas être supprimée.'))];
   }
 
+  let renderedKind = null;
   function render() {
     const scroll = panel.scrollTop;
-    const keep = view.kind === 'list' ? 0 : scroll;
+    // Nouveau panneau : on repart du haut (sinon il garde la position de la liste)
+    const keep = view.kind === 'list' || view.kind !== renderedKind ? 0 : scroll;
+    renderedKind = view.kind;
     let content;
     if (view.kind === 'list') content = listView();
     else if (view.kind === 'add') content = addView();
@@ -806,6 +862,7 @@
     else if (view.kind === 'closed') content = closedPanel();
     else if (view.kind === 'cookies') content = cookiesView();
     else if (view.kind === 'welcome') content = welcomeView();
+    else if (view.kind === 'fx') content = fxView();
     else content = listView();
     panel.replaceChildren(...[content].flat(Infinity).filter(Boolean));
     panel.scrollTop = keep;

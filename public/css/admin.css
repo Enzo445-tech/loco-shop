@@ -1345,6 +1345,10 @@ body.has-bulkbar .main { padding-bottom: 110px; }
 .eseg button { flex: 1; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: #616161; font: inherit; font-size: 13px; cursor: pointer; }
 .eseg button:hover { color: var(--strong); }
 .eseg button.on { background: #fff; color: var(--strong); box-shadow: var(--shadow); font-weight: 600; }
+.eseg.wrap { flex-wrap: wrap; }
+.eseg.wrap button { flex: 1 1 30%; }
+.eseg button.act::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #29845a; margin-left: 6px; vertical-align: 1px; }
+.efx-date { display: grid; grid-template-columns: 80px 1fr; gap: 8px; }
 /* ---------- Statistiques : écran de veille (plein écran, iPad en paysage) ---------- */
 .ss { position: fixed; inset: 0; z-index: 10000; overflow: hidden; color: #eaf2ff; opacity: 0; transition: opacity .7s ease;
   background: radial-gradient(ellipse 80% 90% at 32% 55%, #0d2148 0%, #071027 45%, #02050d 100%);

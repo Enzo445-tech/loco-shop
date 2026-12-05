@@ -5,6 +5,7 @@ import { icons } from './icons.js';
 import { bannerInterval, bannerMessages, cookieBanner } from '../banner.js';
 import { fillHolidayDates, holidayActive, isHolidayLink } from '../legal.js';
 import { getWelcome, offerText, termsLine, WELCOME_SKIP } from '../welcome.js';
+import { activeEffects, birthdayPreview, FX_SKIP, getSeasons, parisToday } from '../seasons.js';
 import { turnstileKey } from '../turnstile.js';
 
 export const media = (key) => (key ? `/media/${key.split('/').map(encodeURIComponent).join('/')}` : '');
@@ -107,6 +108,17 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   // Pop-up de bienvenue (code promo) : jamais sur le paiement, les commandes, les pages légales…
   const welcome = !bare && !WELCOME_SKIP.test(url.pathname) ? getWelcome(s) : null;
   const showWelcome = welcome && (welcome.on || c.get('preview'));
+  // Effets saisonniers : ceux du jour (aperçu de l'éditeur : tous, pour les montrer à la demande)
+  let fx = null;
+  if (!bare && !FX_SKIP.test(url.pathname)) {
+    if (c.get('preview')) {
+      const all = getSeasons(s);
+      fx = { preview: 1, ...all, birthday: { ...all.birthday, text: birthdayPreview(all.birthday, parisToday().y) } };
+    } else {
+      const a = activeEffects(s);
+      if (Object.keys(a).length) fx = a;
+    }
+  }
   const menu = headerMenu(s, cats).filter(keepLink).map((i) => ({ ...i, children: i.children.filter(keepLink) }));
   const footer = footerMenu(s).map((col) => ({ ...col, links: col.links.filter(keepLink) }));
   const ext = (href) => (/^https?:/i.test(href) ? raw('target="_blank" rel="noopener"') : '');
@@ -134,7 +146,8 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=32" defer></script>
-${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=7" defer></script>` : ''}
+${fx ? html`<script src="/js/seasons.js?v=1" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
+${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=8" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
