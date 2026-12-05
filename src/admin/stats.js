@@ -253,7 +253,7 @@ const statsView = (st, period, live) => {
   <div class="chart-tip" data-chart-tip hidden></div>
   <script src="/admin-assets/globe-data.js?v=1" defer></script>
   <div class="ss" data-ss hidden data-shop="${st.shopName}" data-logo="${st.logo}"></div>
-  <script src="/admin-assets/stats.js?v=7" defer></script>`;
+  <script src="/admin-assets/stats.js?v=8" defer></script>`;
 };
 
 // Visiteurs pour le globe : en ligne (5 min) et dernières 24 h
@@ -325,6 +325,12 @@ export function statsRoutes(admin, page) {
     return page(c, { title: 'Statistiques', active: 'stats', body: statsView(st, period, live) });
   });
   admin.get('/stats/live', async (c) => c.json(await liveData(c.env.DB, await productNames(c.env.DB))));
+  // Rapport technique de l'écran de veille (navigateur, images par seconde, logo) : gardé pour le dépannage
+  admin.post('/stats/diag', async (c) => {
+    const body = (await c.req.text()).slice(0, 3000);
+    await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('ss_diag', ?)").bind(JSON.stringify({ at: new Date().toISOString(), d: body })).run();
+    return c.body(null, 204);
+  });
   admin.get('/stats/screen', async (c) => {
     const db = c.env.DB;
     const [live, data] = await Promise.all([liveData(db, await productNames(db)), screenData(db, c.get('settings') || {})]);

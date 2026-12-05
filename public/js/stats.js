@@ -373,7 +373,7 @@
 
   let ssData = null;
   function render(d) {
-    ssData = d;
+    ssData = d; cardsDirty = true;
     bigGlobe.setData(d.live, d.past);
     vGlobe?.setData(d.live, d.past);
     $('[data-ss-online]').textContent = num(d.count);
@@ -502,6 +502,12 @@
   let vGlobe = null; let vCanvas = null; let vCtx = null; let video = null; let vStream = null; let vTimer = 0;
   let vW = 0; let vH = 0; let vR = 1; let vStars = []; let vT0 = 0;
   const shown = { sales: 0, orders: 0, visits: 0 }; // chiffres qui défilent jusqu'à leur valeur
+  // Calques mis de côté (fond, cartes) : redessinés seulement quand il faut, pour tenir 60 images par seconde
+  let bgL = null; let bgAt = 0; let cardsL = null; let cardsAt = 0; let cardsDirty = true; let lowRes = false;
+  const layer = (l) => { l = l || document.createElement('canvas'); if (l.width !== vCanvas.width || l.height !== vCanvas.height) { l.width = vCanvas.width; l.height = vCanvas.height; } return l; };
+  // Petit rapport technique envoyé à l'admin (lu par Claude pour corriger un souci sur l'iPad) : rien de personnel
+  const diag = { ua: navigator.userAgent.slice(0, 180), standalone: navigator.standalone === true, gif: '', fps: 0, paintMs: 0, R: 0, fs: false, errors: [] };
+  const sendDiag = () => { try { fetch('/admin/stats/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(diag), keepalive: true }).catch(() => {}); } catch { /* rien */ } };
   const imgs = new Map();
   const getImg = (url) => {
     if (!url) return null;
@@ -515,9 +521,10 @@
     const land = innerWidth >= innerHeight;
     const a = Math.max(screen.width, screen.height); const b = Math.min(screen.width, screen.height);
     const W = land ? a : b; const H = land ? b : a;
-    const R = Math.max(1, Math.min(2, devicePixelRatio || 1, 2400 / W));
+    const R = Math.max(1, Math.min(lowRes ? 1.5 : 2, devicePixelRatio || 1, 2400 / W));
     if (W === vW && H === vH && R === vR) return;
-    vW = W; vH = H; vR = R;
+    vW = W; vH = H; vR = R; diag.R = R;
+    bgAt = -1e9; cardsDirty = true;
     vCanvas.width = Math.round(W * R); vCanvas.height = Math.round(H * R);
     const n = Math.round((W * H) / 4200);
     vStars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.1 + 0.25, a: Math.random() * 0.6 + 0.15, s: Math.random() * 0.002 + 0.0004, p: Math.random() * 6 }));
@@ -648,7 +655,22 @@
     const c = vCtx; const W = vW; const H = vH; const d = ssData;
     c.setTransform(vR, 0, 0, vR, 0, 0);
     c.textBaseline = 'top'; c.textAlign = 'left';
-    // Fond : nuit bleue, halos qui dérivent lentement, étoiles qui scintillent
+    // Fond : nuit bleue, halos qui dérivent lentement (calque refait 5 fois par seconde), étoiles qui scintillent
+    if (t - bgAt > 200) {
+      bgL = layer(bgL); bgAt = t;
+      paintBg(bgL.getContext('2d'), W, H, t);
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(bgL, 0, 0); c.setTransform(vR, 0, 0, vR, 0, 0);
+    c.fillStyle = '#dfeaff';
+    for (const s of vStars) {
+      c.globalAlpha = reduce ? s.a : s.a * (0.6 + 0.4 * Math.sin(t * s.s + s.p));
+      c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    paintTop(c, W, H, t, d);
+  }
+  function paintBg(c, W, H, t) {
+    c.setTransform(vR, 0, 0, vR, 0, 0);
     const bg = c.createRadialGradient(W * 0.32, H * 0.55, 0, W * 0.32, H * 0.55, Math.max(W, H) * 0.85);
     bg.addColorStop(0, '#0d2148'); bg.addColorStop(0.45, '#071027'); bg.addColorStop(1, '#02050d');
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
@@ -658,13 +680,9 @@
       g.addColorStop(0, `rgba(${col})`); g.addColorStop(0.62, 'rgba(0,0,0,0)');
       c.fillStyle = g; c.fillRect(x, y, r * 2, r * 2);
     }
-    c.fillStyle = '#dfeaff';
-    for (const s of vStars) {
-      c.globalAlpha = reduce ? s.a : s.a * (0.6 + 0.4 * Math.sin(t * s.s + s.p));
-      c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill();
-    }
-    c.globalAlpha = 1;
-
+  }
+  function paintTop(c, W, H, t, d) {
+    c.textBaseline = 'top'; c.textAlign = 'left';
     const land = W >= H;
     const padX = 40; const top = land ? 128 : 130; const bottom = 30;
     // En-tête : logo, « En direct », horloge
@@ -714,8 +732,19 @@
       c.font = font(200, os); c.fillStyle = '#c8f6ff'; c.fillText(num(d.count), ga.x, oy); c.restore();
       c.font = font(600, 12); c.fillStyle = MUTED; spaced(c, (d.count > 1 ? 'visiteurs en ligne' : 'visiteur en ligne').toUpperCase(), ga.x, oy + os + 6, 1.7);
     }
-    // Cartes
-    if (d) {
+    // Cartes (calque refait quand les chiffres changent, et chaque seconde pour « il y a … min »)
+    if (d && (cardsDirty || t - cardsAt > 1000)) {
+      cardsL = layer(cardsL); cardsAt = t; cardsDirty = false;
+      const k = cardsL.getContext('2d');
+      k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, cardsL.width, cardsL.height); k.setTransform(vR, 0, 0, vR, 0, 0);
+      paintCards(k, d, W, H, cards, cp, padX, top, bottom);
+    }
+    if (d && cardsL) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cardsL, 0, 0); c.setTransform(vR, 0, 0, vR, 0, 0); }
+    paintToast(c, W, H, t);
+  }
+  function paintCards(c, d, W, H, cards, cp, padX, top, bottom) {
+    c.textBaseline = 'top'; c.textAlign = 'left';
+    {
       if (cards.portrait) {
         todayCard(c, d, padX, cards.y, W - padX * 2, cp, true);
         const y2 = cards.y + cards.hT + 14;
@@ -731,6 +760,8 @@
         [todayCard, recentCard, topCard].slice(0, hs.length).forEach((fn, i) => { fn(c, d, cards.x, y, cards.w, cp, true); y += hs[i] + g; });
       }
     }
+  }
+  function paintToast(c, W, H, t) {
     // Nouvelle commande : grande carte au centre pendant 9 secondes
     if (toastOrder) {
       const e = t - toastAt;
@@ -842,11 +873,41 @@
     if (!frames.length) return null;
     return { frames, delays, total: delays.reduce((a, b) => a + b, 0), w: W, h: H };
   }
+  async function decodeNative(url, px) { // décodeur du navigateur (WebCodecs), quand il existe
+    if (!('ImageDecoder' in window)) return null;
+    const res = await fetch(url);
+    const dec = new window.ImageDecoder({ data: await res.arrayBuffer(), type: 'image/gif' });
+    await dec.tracks.ready;
+    const n = dec.tracks.selectedTrack?.frameCount || 0;
+    if (n < 2) return null;
+    const frames = []; const delays = []; let w = 0; let h = 0;
+    for (let i = 0; i < n; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      w = image.displayWidth; h = image.displayHeight;
+      const k = px / Math.max(w, h);
+      const fr = document.createElement('canvas'); fr.width = Math.round(w * k); fr.height = Math.round(h * k);
+      fr.getContext('2d').drawImage(image, 0, 0, fr.width, fr.height);
+      frames.push(fr); delays.push(Math.max(20, (image.duration || 50000) / 1000));
+      image.close();
+    }
+    dec.close();
+    return { frames, delays, total: delays.reduce((a, b) => a + b, 0), w, h };
+  }
   let gifLogo = null; let gifTried = false;
   const logoFrame = (t) => { // image du logo à l'instant t (GIF animé), ou le logo fixe
     const url = ss.dataset.logo;
     if (!url) return null;
-    if (!gifTried && /\.gif(\?|$)/i.test(url)) { gifTried = true; decodeGif(url, 120).then((g) => { gifLogo = g; }).catch(() => {}); }
+    if (!gifTried && /\.gif(\?|$)/i.test(url)) {
+      gifTried = true; diag.gif = 'en cours';
+      (async () => {
+        let g = null;
+        try { g = await decodeNative(url, 120); if (g) diag.gif = `navigateur : ${g.frames.length} images`; } catch (e) { diag.gif = `navigateur : erreur ${String(e.message || e).slice(0, 80)} ; `; }
+        if (!g) {
+          try { g = await decodeGif(url, 120); diag.gif += g ? `maison : ${g.frames.length} images` : 'maison : rien'; } catch (e) { diag.gif += `maison : erreur ${String(e.message || e).slice(0, 80)}`; }
+        }
+        gifLogo = g;
+      })();
+    }
     if (gifLogo) {
       let m = t % gifLogo.total; let i = 0;
       while (m >= gifLogo.delays[i] && i < gifLogo.frames.length - 1) { m -= gifLogo.delays[i]; i++; }
@@ -856,23 +917,33 @@
     return im ? { im, w: im.naturalWidth, h: im.naturalHeight } : null;
   };
 
-  // Boucle de la vidéo : environ 30 images par seconde (minuterie plutôt que requestAnimationFrame,
-  // qui peut s'arrêter quand le lecteur vidéo de l'iPad recouvre la page)
-  let vLast = 0;
+  // Boucle de la vidéo : 60 images par seconde. requestAnimationFrame quand l'iPad le donne,
+  // une minuterie en secours (il peut s'arrêter quand le lecteur vidéo recouvre la page) ; un seul des deux dessine.
+  let vLast = 0; let vRaf = 0; let fpsN = 0; let fpsAt = 0; let slow = 0;
+  const vSchedule = () => { cancelAnimationFrame(vRaf); clearTimeout(vTimer); vRaf = requestAnimationFrame(vLoop); vTimer = setTimeout(vLoop, 16); };
   function vLoop() {
     if (!video) return;
     const t = performance.now();
-    const dt = vLast ? Math.min(100, t - vLast) : 33; vLast = t;
+    if (vLast && t - vLast < 13) { vSchedule(); return; }
+    const dt = vLast ? Math.min(100, t - vLast) : 16; vLast = t;
     if (ssData) {
       const ease = 1 - Math.pow(0.996, dt);
       for (const k of ['sales', 'orders', 'visits']) {
         const target = ssData.today[k];
-        shown[k] = reduce || Math.abs(target - shown[k]) < 0.5 ? target : shown[k] + (target - shown[k]) * ease;
+        const v = reduce || Math.abs(target - shown[k]) < 0.5 ? target : shown[k] + (target - shown[k]) * ease;
+        if (v !== shown[k]) cardsDirty = true;
+        shown[k] = v;
       }
     }
     videoSize();
-    try { paint(t); } catch (e) { console.error('écran de veille', e); }
-    vTimer = setTimeout(vLoop, 33);
+    try { paint(t); } catch (e) { if (diag.errors.length < 5) diag.errors.push(String(e.message || e).slice(0, 120)); }
+    const ms = performance.now() - t;
+    diag.paintMs = Math.round((diag.paintMs * 0.95 + ms * 0.05) * 10) / 10;
+    // trop lent pour 60 images par seconde : image un peu moins fine (une seule fois)
+    if (ms > 14) slow++; else slow = Math.max(0, slow - 1);
+    if (slow > 90 && !lowRes) { lowRes = true; diag.lowRes = true; }
+    fpsN++; if (t - fpsAt >= 1000) { diag.fps = fpsN; fpsN = 0; fpsAt = t; }
+    vSchedule();
   }
 
   function enterVideo() {
@@ -893,7 +964,9 @@
     if (ssData) vGlobe.setData(ssData.live, ssData.past);
     vW = 0; vLast = 0; vT0 = performance.now();
     videoSize(); paint(performance.now());
-    vStream = vCanvas.captureStream(30);
+    vStream = vCanvas.captureStream(60);
+    diag.errors = []; diag.fs = false;
+    setTimeout(sendDiag, 12000);
     video = document.createElement('video');
     video.className = 'ss-video';
     video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
@@ -903,7 +976,7 @@
     video.addEventListener('webkitendfullscreen', () => close());
     // Pendant la vidéo, la version de la page (cachée dessous) s'arrête pour ne pas fatiguer l'iPad
     const pauseDom = () => { bigGlobe.stop(); cancelAnimationFrame(skyRaf); };
-    video.addEventListener('webkitbeginfullscreen', pauseDom);
+    video.addEventListener('webkitbeginfullscreen', () => { diag.fs = true; pauseDom(); });
     video.addEventListener('fullscreenchange', () => { if (document.fullscreenElement === video) pauseDom(); });
     video.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) close(); });
     document.addEventListener('fullscreenchange', onVideoFs);
@@ -916,7 +989,8 @@
   const onVideoFs = () => { if (video && document.fullscreenElement === video) fullBtn.hidden = true; };
   function stopVideo() {
     if (!video) return;
-    clearTimeout(vTimer);
+    clearTimeout(vTimer); cancelAnimationFrame(vRaf);
+    sendDiag();
     document.removeEventListener('fullscreenchange', onVideoFs);
     const v = video; video = null;
     vStream?.getTracks().forEach((tr) => tr.stop()); vStream = null;
