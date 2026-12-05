@@ -63,7 +63,7 @@
       } catch (ex) {
         err.textContent = ex.message; err.hidden = false;
       } finally {
-        btn.disabled = false; btn.textContent = 'Continue to payment';
+        btn.disabled = false; btn.textContent = 'Buy now';
       }
     });
     $('[data-gb-edit]', buy).addEventListener('click', () => {

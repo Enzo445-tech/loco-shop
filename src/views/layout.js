@@ -32,9 +32,9 @@ export const productCard = (p) => html`
     <p class="card-price">${wasPrice(p.compare_at_cents, p.price_cents) ? html`<s class="was"><span class="sr">Regular price </span>${money(p.compare_at_cents)}</s> ` : ''}<span>${money(p.price_cents)}</span></p>
   </a>`;
 
-export const productGrid = (products) =>
-  products.length
-    ? html`<div class="grid">${products.map(productCard)}</div>`
+export const productGrid = (products, extra = '') =>
+  products.length || extra
+    ? html`<div class="grid">${products.map(productCard)}${extra}</div>`
     : html`<p class="empty-note">No products found.</p>`;
 
 export const breadcrumb = (items) => html`
@@ -142,7 +142,7 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=35">
+<link rel="stylesheet" href="/css/site.css?v=36">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=34" defer></script>

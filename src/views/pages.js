@@ -167,7 +167,7 @@ const select = (name, label, options, value) => html`
 const sortOptions = Object.entries(SORTS).map(([k, v]) => [k, v.label]);
 
 // ---------- Tous les produits ----------
-export const productsView = ({ products, categories, sort }) => html`
+export const productsView = ({ products, categories, sort, extra = '' }) => html`
   <div class="container page">
     ${breadcrumb([{ href: '/', label: 'Home' }, { label: 'Products' }])}
     <div class="list-head">
@@ -177,7 +177,7 @@ export const productsView = ({ products, categories, sort }) => html`
         ${select('sort', 'Sort by', sortOptions, sort)}
       </form>
     </div>
-    ${productGrid(products)}
+    ${productGrid(products, extra)}
   </div>`;
 
 // ---------- Catégorie ----------
@@ -194,7 +194,7 @@ export const categoryView = ({ category, products, sort }) => html`
   </div>`;
 
 // ---------- Recherche ----------
-export const searchView = ({ q, products }) => html`
+export const searchView = ({ q, products, extra = '' }) => html`
   <div class="container page">
     ${breadcrumb([{ href: '/', label: 'Home' }, { label: 'Search' }])}
     <h1 class="h1">Search</h1>
@@ -202,7 +202,7 @@ export const searchView = ({ q, products }) => html`
       <input type="search" name="q" value="${q}" placeholder="Search products" aria-label="Search products">
       <button class="btn btn-light" type="submit">Search</button>
     </form>
-    ${q ? html`<p class="count">${products.length} result${products.length === 1 ? '' : 's'} for “${q}”</p>${productGrid(products)}` : ''}
+    ${q ? html`<p class="count">${products.length + (extra ? 1 : 0)} result${products.length + (extra ? 1 : 0) === 1 ? '' : 's'} for “${q}”</p>${productGrid(products, extra)}` : ''}
   </div>`;
 
 // ---------- Fiche produit ----------

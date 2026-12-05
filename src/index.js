@@ -15,7 +15,7 @@ import { processWaitlist, subscribe } from './waitlist.js';
 import { confirmSignup, offerText, pruneWelcome, signup } from './welcome.js';
 import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
 import { cardCode, giftSettings, GiftError, parisDate, processGiftCards, pruneGift, releaseStale, startGiftPurchase, verifyGiftPayment } from './giftcards.js';
-import { giftBuyView, giftOrderView, giftRevealView } from './views/gift.js';
+import { giftBuyView, giftOrderView, giftRevealView, giftTile } from './views/gift.js';
 import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
@@ -196,7 +196,7 @@ app.get('/products', async (c) => {
   }
   const sort = sortParam(c);
   const products = await listProducts(c.env.DB, { sort });
-  return c.html(layout(c, { title: 'Products', active: 'shop', body: productsView({ products, categories: c.get('categories'), sort }) }));
+  return c.html(layout(c, { title: 'Products', active: 'shop', body: productsView({ products, categories: c.get('categories'), sort, extra: await giftOn(c) ? giftTile() : '' }) }));
 });
 
 app.get('/category/:slug', async (c) => {
@@ -226,7 +226,8 @@ app.get('/product/:slug', async (c) => {
 app.get('/search', async (c) => {
   const q = (c.req.query('q') || '').trim().slice(0, 100);
   const products = q ? await listProducts(c.env.DB, { q, sort: 'name-asc' }) : [];
-  return c.html(layout(c, { title: 'Search', body: searchView({ q, products }) }));
+  const giftHit = q && /gift|card|cadeau|present|voucher/i.test(q) && await giftOn(c);
+  return c.html(layout(c, { title: 'Search', body: searchView({ q, products, extra: giftHit ? giftTile() : '' }) }));
 });
 
 // Suggestions en direct (barre de recherche) : quelques produits, ceux dont le NOM correspond d'abord
@@ -533,8 +534,9 @@ app.get('/gift-card', async (c) => {
   const today = parisDate();
   return c.html(layout(c, {
     title: 'Gift Card', description: 'The LOCO Clothings gift card: sent by email on the day you choose, with your message.',
-    bodyClass: 'is-gift', scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js', '/js/giftcard.js?v=1'],
-    body: giftBuyView({ g: giftSettings(settings), today, max: parisDate(new Date(Date.now() + 365 * 864e5)), configured: isConfigured(c.env), test: isTestMode(settings) }),
+    bodyClass: 'is-gift', scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js', '/js/giftcard.js?v=2'],
+    body: giftBuyView({ g: giftSettings(settings), today, max: parisDate(new Date(Date.now() + 365 * 864e5)), configured: isConfigured(c.env), test: isTestMode(settings),
+      others: await listProducts(c.env.DB, { sort: 'newest', limit: 4 }) }),
   }));
 });
 app.post('/api/gift-cards', async (c) => {
@@ -565,7 +567,7 @@ app.get('/gift-card/order/:token', async (c) => {
   }
   c.header('cache-control', 'no-store');
   c.header('referrer-policy', 'no-referrer');
-  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=1'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
+  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=2'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
 });
 // Page du cadeau (lien privé reçu par e-mail)
 app.get('/gift/:token', async (c) => {
@@ -575,7 +577,7 @@ app.get('/gift/:token', async (c) => {
   c.header('cache-control', 'no-store');
   c.header('referrer-policy', 'no-referrer');
   const s = c.get('settings');
-  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=1'],
+  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=2'],
     body: giftRevealView({ card, code: await cardCode(c.env.DB, card), logo: media(s.logo_key), balance: card.balance_cents }) }));
 });
 

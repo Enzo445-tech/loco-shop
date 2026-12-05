@@ -1,7 +1,7 @@
 // Pages des cartes cadeaux : achat (/gift-card), suivi de l'acheteur (/gift-card/order/…), page du cadeau (/gift/…)
 import { html, raw } from 'hono/html';
 import { AMOUNTS, dayText, tierOf } from '../giftcards.js';
-import { money } from './layout.js';
+import { breadcrumb, money, productGrid } from './layout.js';
 
 const big = (cents) => (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
 const dmy = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '');
@@ -19,20 +19,31 @@ export const giftCard = ({ cents, last4 = '', until = '', months = 12, cls = '' 
 const field = (name, label, attrs = '', value = '') => html`
   <label class="field"><span class="label">${label}</span><input name="${name}" value="${value}" ${raw(attrs)}></label>`;
 
-export const giftBuyView = ({ g, today, max, configured, test }) => html`
+// Vignette dans les grilles de la boutique (comme un produit)
+export const giftTile = () => html`
+  <a class="card card-gift" href="/gift-card">
+    <div class="card-img gb-tile">${giftCard({ cents: AMOUNTS[1] })}</div>
+    <h3 class="card-name">Gift Card</h3>
+    <p class="card-price">From ${money(AMOUNTS[0])}</p>
+  </a>`;
+
+// Fiche « produit » de la carte cadeau : même présentation qu'une fiche produit
+export const giftBuyView = ({ g, today, max, configured, test, others = [] }) => html`
   <div class="container page gift-buy" data-gift-buy>
     ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use a SumUp test card.</p>` : ''}
-    <div class="gb-grid">
-      <div class="gb-vis">${giftCard({ cents: AMOUNTS[1], months: g.months })}</div>
-      <div class="gb-main">
-        <h1 class="gb-title">LOCO Clothings Gift Card</h1>
-        <p class="gb-price" data-gb-price>${money(AMOUNTS[1])}</p>
-        <p class="gb-lead">Let them choose. Sent by email on the day you pick, with your message. Usable on everything, in several orders, for ${g.months} months.</p>
-        <form class="form gb-form" data-gb-form novalidate>
-          <p class="gb-l">Amount</p>
-          <div class="gb-chips" role="radiogroup" aria-label="Amount">
-            ${AMOUNTS.map((a) => html`<label class="gb-chip"><input type="radio" name="amount" value="${a}" ${a === AMOUNTS[1] ? raw('checked') : ''}><span>${money(a).replace('.00', '')}</span></label>`)}
-          </div>
+    ${breadcrumb([{ href: '/', label: 'Home' }, { href: '/products', label: 'Products' }, { label: 'Gift Card' }])}
+    <div class="pdp">
+      <div class="gallery"><div class="gb-vis">${giftCard({ cents: AMOUNTS[1], months: g.months })}</div></div>
+      <div class="pdp-info">
+        <h1 class="pdp-name">Gift Card</h1>
+        <p class="pdp-price" data-gb-price>${money(AMOUNTS[1])}</p>
+        <form class="buy gb-form" data-gb-form novalidate>
+          <fieldset class="opt">
+            <legend class="label">Amount</legend>
+            <div class="opt-list">
+              ${AMOUNTS.map((a) => html`<label class="chip"><input type="radio" name="amount" value="${a}" ${a === AMOUNTS[1] ? raw('checked') : ''}><span>${money(a).replace('.00', '')}</span></label>`)}
+            </div>
+          </fieldset>
           <p class="gb-l">For</p>
           ${field('to_name', 'Their first name', 'required maxlength="60" autocomplete="off"')}
           ${field('to_email', 'Their email', 'type="email" required maxlength="200" inputmode="email" autocomplete="off"')}
@@ -47,7 +58,7 @@ export const giftBuyView = ({ g, today, max, configured, test }) => html`
           <label class="consent"><input type="checkbox" name="terms" required>
             <span>I have read and accept the <a href="/page/terms-and-conditions" target="_blank">Terms and Conditions</a> and the <a href="/page/privacy-policy" target="_blank">Privacy Policy</a>.</span></label>
           <p class="notice err" data-gb-error role="alert" hidden></p>
-          <button class="btn btn-light" type="submit" data-gb-submit ${configured ? '' : raw('disabled')}>Continue to payment</button>
+          <button class="btn btn-light" type="submit" data-gb-submit ${configured ? '' : raw('disabled')}>Buy now</button>
         </form>
         <section class="co-pay" data-gb-pay hidden>
           <div class="co-pay-head"><h2 class="co-legend">Payment</h2><button type="button" class="link" data-gb-edit>Edit details</button></div>
@@ -56,8 +67,13 @@ export const giftBuyView = ({ g, today, max, configured, test }) => html`
           <p class="notice err" data-gb-pay-error role="alert" hidden></p>
           <p class="muted secure">Secure payment by SumUp. Card details never pass through our website.</p>
         </section>
+        <div class="rich">
+          <p>Let them choose. The LOCO Clothings gift card is sent by email on the day you pick, with your message.</p>
+          <ul><li>Usable on everything, in one or several orders.</li><li>Valid for ${g.months} months.</li><li>No shipping: it arrives by email.</li></ul>
+        </div>
       </div>
     </div>
+    ${others.length ? html`<section class="others"><h2 class="h2">Other products</h2>${productGrid(others)}</section>` : ''}
   </div>`;
 
 // Page de l'acheteur après le paiement

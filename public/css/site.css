@@ -810,7 +810,7 @@ html.relay-open { overflow: hidden; }
 
 /* ---------- Cartes cadeaux ---------- */
 /* La carte (format carte bancaire 85,6 × 54 mm) : toujours noire, quel que soit le thème du site */
-.gc { position: relative; container-type: inline-size; width: 100%; aspect-ratio: 1.586; border-radius: 16px; overflow: hidden; background: #000; color: #fff; font-family: "Roboto Mono", ui-monospace, monospace;
+.gc { position: relative; container-type: inline-size; width: 100%; aspect-ratio: 1.586; border-radius: 3.7% / 5.9%; overflow: hidden; background: #000; color: #fff; font-family: "Roboto Mono", ui-monospace, monospace;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 24px 50px rgba(0,0,0,.45); -webkit-print-color-adjust: exact; print-color-adjust: exact; text-align: left; }
 .gc-t { position: absolute; left: 4.6cqw; top: 4.4cqw; z-index: 2; font-size: clamp(8px, 2.5cqw, 13px); line-height: 1.5; letter-spacing: .04em; }
 .gc-t b { display: block; font-size: 1.1em; }
@@ -827,28 +827,20 @@ html.relay-open { overflow: hidden; }
   text-shadow: -1px -1px 0 rgba(255,255,255,.2); }
 .gc-black .gc-eur { display: inline; }
 
-/* Page d'achat */
-.gift-buy .gb-grid { display: grid; gap: 32px; margin-top: 28px; }
-.gb-vis { display: grid; place-items: center; padding: 40px 22px; background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
-.gb-vis .gc { max-width: 460px; }
-.gb-title { margin: 0; font-size: 24px; font-weight: 700; }
-.gb-price { margin: 6px 0 12px; font-size: 18px; }
-.gb-lead { margin: 0 0 8px; color: var(--muted); font: 14px/1.6 var(--sans); max-width: 520px; }
+/* Fiche « produit » de la carte cadeau (même présentation qu'une fiche produit) */
+.gb-vis { display: grid; place-items: center; aspect-ratio: 1; padding: 11%; background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
 .gb-l { margin: 26px 0 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.gb-chips { display: flex; gap: 10px; flex-wrap: wrap; }
-.gb-chip { position: relative; cursor: pointer; }
-.gb-chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.gb-chip span { display: block; min-width: 88px; padding: 12px 18px; border: 1px solid var(--fg); text-align: center; font-size: 15px; transition: background .15s, color .15s; }
-.gb-chip input:checked + span { background: var(--fg); color: var(--bg); font-weight: 700; }
-.gb-chip input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 3px; }
 .gb-form textarea { width: 100%; resize: vertical; }
 .gb-count { display: block; text-align: right; color: var(--muted); font-size: 12px; margin-top: 4px; }
 .gb-hint { margin: -4px 0 0; color: var(--muted); font: 13px/1.55 var(--sans); }
 .gb-form .btn { width: 100%; margin-top: 18px; }
-@media (min-width: 900px) {
-  .gift-buy .gb-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
-  .gb-vis { position: sticky; top: 110px; min-height: 520px; padding: 56px; }
-}
+.gift-buy .rich { margin-top: 28px; }
+@media (min-width: 768px) { .gift-buy .gallery { position: sticky; top: 110px; } }
+/* Vignette dans la grille de la boutique */
+.gb-tile { display: grid; place-items: center; padding: 0 13%; background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
+.gb-tile .gc { box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 14px 30px rgba(0,0,0,.4); transition: transform .5s cubic-bezier(.2,.6,.3,1); }
+@media (hover: hover) { .card:hover .gb-tile .gc { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .gb-tile .gc { transition: none; } .card:hover .gb-tile .gc { transform: none; } }
 
 /* Page de l'acheteur */
 .gift-order .gb-done { max-width: 560px; margin: 0 auto; text-align: center; padding-top: 48px; }
@@ -865,7 +857,7 @@ html.relay-open { overflow: hidden; }
 .gr-inner { position: relative; display: block; aspect-ratio: 1.586; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3,.7,.2,1); }
 .gr-flip.is-on .gr-inner { transform: rotateY(180deg); cursor: default; }
 .gr-back, .gr-front { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.gr-back { display: grid; place-items: center; border-radius: 18px; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.85), 0 24px 50px rgba(0,0,0,.45); color: #fff; }
+.gr-back { display: grid; place-items: center; border-radius: 3.7% / 5.9%; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.85), 0 24px 50px rgba(0,0,0,.45); color: #fff; }
 .gr-back img { width: 34%; height: auto; }
 .gr-front { transform: rotateY(180deg); }
 .gr-flip:not(.is-on):hover .gr-inner { transform: rotateY(-8deg) rotateX(4deg); }
