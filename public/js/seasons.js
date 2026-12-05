@@ -101,17 +101,16 @@
   }
   const dot = (x, y, vx, vy, o = {}) => ({ x, y, vx, vy, g: 0.04, drag: 0.985, life: 80, fade: 40, r: 1.5, c: SILVER[0], ...o });
 
-  function sparkle(x, y, n = 16) {
+  function sparkle(x, y, n = 16, pal = SILVER) {
     particles(Array.from({ length: n }, () => {
       const a = rnd(0, 6.283); const s = rnd(0.8, 3.2);
-      return dot(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.6, { g: 0.05, drag: 0.95, life: rnd(30, 55), fade: 25, r: rnd(0.8, 1.9), c: SILVER[(Math.random() * 3) | 0], tw: true });
+      return dot(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.6, { g: 0.05, drag: 0.95, life: rnd(30, 55), fade: 25, r: rnd(0.8, 1.9), c: pal[(Math.random() * pal.length) | 0], tw: true, glow: true });
     }));
   }
-  function confetti(n) {
-    const pal = LIGHT ? ['#000', '#555', '#999'] : ['#fff', '#cfcfcf', '#8a8a8a'];
+  function confetti(n, pal = LIGHT ? ['#000', '#555', '#999'] : ['#fff', '#cfcfcf', '#8a8a8a']) {
     particles(Array.from({ length: n }, () => ({
       kind: 'rect', x: rnd(0, W), y: rnd(-H * 0.5, -10), vx: rnd(-1.2, 1.2), vy: rnd(1, 3.2), g: 0.045, drag: 0.992,
-      life: rnd(220, 340), fade: 60, w: rnd(5, 8), h: rnd(8, 13), rot: rnd(0, 6.283), vr: rnd(-0.12, 0.12), c: pal[(Math.random() * 3) | 0],
+      life: rnd(220, 340), fade: 60, w: rnd(5, 8), h: rnd(8, 13), rot: rnd(0, 6.283), vr: rnd(-0.12, 0.12), c: pal[(Math.random() * pal.length) | 0],
     })));
   }
   // Bleu, blanc, rouge (14 juillet), un peu éclaircis pour bien briller sur fond noir
@@ -139,31 +138,44 @@
   }
 
   // ---------- Feux d'artifice ----------
+  // Accrochés à la page : les fusées partent du bas de la page et éclatent tout en haut (bandeau, diaporama),
+  // même quand on défile. En bas de la page, on ne voit que les fusées qui montent.
   function fireworks({ rate = 0.6, until = Infinity, alpha = 1, pal = SILVER, salvo = 0 } = {}) {
     const rockets = []; let next = 0; let nextSalvo = performance.now() + salvo;
-    const launch = (x) => rockets.push({ x, y: H + 4, vx: rnd(-0.6, 0.6), vy: -rnd(7, 10) * Math.sqrt(H / 850), top: rnd(H * 0.1, H * 0.42), big: rnd(0.9, 1.35) });
+    const docH = () => Math.max(document.documentElement.scrollHeight, H);
+    const launch = (x) => {
+      const from = docH() + 4; const top = rnd(H * 0.06, H * 0.42);
+      // Toujours environ 2 à 3 s de montée, quelle que soit la longueur de la page
+      rockets.push({ x, py: from, vx: rnd(-0.5, 0.5), vy: -(from - top) / rnd(120, 170), top, big: rnd(0.95, 1.4) });
+    };
     return add({
       stop: false,
       step(k, now) {
         if (!this.stop && now < until && now > next) {
-          launch(rnd(W * 0.12, W * 0.88));
+          launch(rnd(W * 0.1, W * 0.9));
           next = now + rnd(0.5, 1.5) * (1000 / rate);
         }
         // Bouquet : plusieurs fusées en même temps, de temps en temps
         if (salvo && !this.stop && now < until && now > nextSalvo) {
-          for (let i = 0; i < 5; i++) launch(W * (0.15 + i * 0.175) + rnd(-20, 20));
+          for (let i = 0; i < 5; i++) launch(W * (0.12 + i * 0.19) + rnd(-20, 20));
           nextSalvo = now + salvo * rnd(0.8, 1.2);
         }
         for (let i = rockets.length - 1; i >= 0; i--) {
           const r = rockets[i];
-          r.x += r.vx * k; r.y += r.vy * k - DY; r.top -= DY; r.vy += 0.07 * k;
-          if (r.y <= r.top || r.vy >= -1.2) { explode(r.x, r.y, pal, r.big); rockets.splice(i, 1); }
+          r.x += r.vx * k; r.py += r.vy * k;
+          if (r.py <= r.top) { explode(r.x, r.top - scrollY, pal, r.big); rockets.splice(i, 1); }
         }
         return rockets.length > 0 || (!this.stop && now < until);
       },
       draw() {
-        ctx.globalAlpha = alpha; ctx.strokeStyle = pal === TRICOLOR ? (LIGHT ? '#555' : '#fff') : SILVER[1]; ctx.lineWidth = 1.5;
-        for (const r of rockets) { ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.vx * 3, r.y - r.vy * 3); ctx.stroke(); }
+        ctx.globalAlpha = alpha; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        for (const r of rockets) {
+          const y = r.py - scrollY; if (y < -60 || y > H + 60) continue;
+          const len = Math.min(70, -r.vy * 3);
+          const g = ctx.createLinearGradient(r.x, y, r.x, y + len);
+          g.addColorStop(0, LIGHT ? '#444' : '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x - r.vx * 3, y + len); ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       },
     });
@@ -495,38 +507,59 @@
   }
   const hidePill = () => { if (pillEl) { clearTimeout(pillEl.t); pillEl.hidden = true; } };
 
-  // ---------- Nouvel an ----------
+  // ---------- Grand texte au milieu de l'écran (compte à rebours final, « Happy 2027 ») ----------
+  let bigEl = null;
+  function bigText(text, ms) {
+    if (!bigEl) {
+      bigEl = document.createElement('div'); bigEl.setAttribute('aria-hidden', 'true');
+      bigEl.style.cssText = `position:fixed;z-index:57;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;
+        font:700 clamp(46px,13vw,150px)/1 var(--mono,monospace);letter-spacing:-.02em;color:${LIGHT ? '#111' : '#fff'};
+        text-shadow:${LIGHT ? 'none' : '0 0 24px rgba(255,215,106,.55),0 0 60px rgba(255,180,70,.35)'};transition:opacity .4s, transform .4s`;
+      document.body.append(bigEl);
+    }
+    bigEl.textContent = text; bigEl.hidden = false;
+    bigEl.style.opacity = '0'; bigEl.style.transform = 'translateY(-50%) scale(.85)';
+    requestAnimationFrame(() => { bigEl.style.opacity = '1'; bigEl.style.transform = 'translateY(-50%) scale(1)'; });
+    clearTimeout(bigEl.t);
+    if (ms) bigEl.t = setTimeout(() => { bigEl.style.opacity = '0'; setTimeout(() => { bigEl.hidden = true; }, 400); }, ms);
+  }
+  const hideBig = () => { if (bigEl) { clearTimeout(bigEl.t); bigEl.hidden = true; } };
+
+  // ---------- Nouvel an : champagne, compte à rebours, grand final à minuit ----------
+  const GOLD = LIGHT ? ['#b8860b', '#555', '#c9a227'] : ['#ffd76a', '#ffffff', '#ffb347', '#f5e6c4'];
   function newyear(preview = false) {
-    const timers = [];
-    const onDown = (ev) => sparkle(ev.clientX, ev.clientY);
+    const stops = [];
+    const onDown = (ev) => sparkle(ev.clientX, ev.clientY, 22, GOLD);
     addEventListener('pointerdown', onDown, { passive: true, capture: true });
     const pad = (n) => String(n).padStart(2, '0');
-    const show = (year, done) => {
-      if (done) {
-        pill(`Happy ${year}.`, 60000);
-        const fw = fireworks({ rate: 1.3, until: performance.now() + (preview ? 15000 : 60000) });
-        timers.push(() => { fw.stop = true; });
-        return;
-      }
+    // Feux d'artifice dorés toute la période
+    const ambient = fireworks({ rate: MOBILE ? 0.55 : 0.75, pal: GOLD, salvo: 15000 });
+    stops.push(() => { ambient.stop = true; });
+    const finale = (year, ms) => {
+      bigText(`HAPPY ${year}`, Math.min(ms, 9000));
+      pill(`Happy ${year}. Thank you for being part of LOCO Clothings.`, Math.min(ms, 12000));
+      confetti(MOBILE ? 110 : 190, GOLD);
+      const fw = fireworks({ rate: MOBILE ? 2.2 : 3, pal: GOLD, salvo: 2200, until: performance.now() + ms });
+      stops.push(() => { fw.stop = true; });
+    };
+    const countdown = (left, year) => {
+      const tick = () => {
+        if (left > 0) {
+          pill(`${year} in ${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`);
+          if (left <= 10) bigText(String(left), 900);
+          left -= 1;
+        } else { clearInterval(iv); finale(year, preview ? 15000 : 60000); }
+      };
+      tick(); const iv = setInterval(tick, 1000); stops.push(() => clearInterval(iv));
     };
     const p = paris();
-    if (preview) {
-      let left = 10; const y = p.y + 1;
-      const tick = () => { if (left > 0) { pill(`${y} in 00:00:${pad(left)}`); left -= 1; timers.push(clearTimeout.bind(null, setTimeout(tick, 1000))); } else show(y, true); };
-      tick();
-    } else if (p.md === '12-31') {
-      let left = 86400 - p.sec; const y = p.y + 1;
-      const tick = () => {
-        if (left > 0) { pill(`${y} in ${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`); left -= 1; }
-        else { show(y, true); clearInterval(iv); }
-      };
-      tick(); const iv = setInterval(tick, 1000); timers.push(() => clearInterval(iv));
-    } else if (p.md === '01-01' && !store(sessionStorage, 'loco_fx_ny')) {
+    if (preview) countdown(10, p.y + 1);
+    else if (p.md === '12-31') countdown(86400 - p.sec, p.y + 1);
+    else if (p.md === '01-01' && !store(sessionStorage, 'loco_fx_ny')) {
       store(sessionStorage, 'loco_fx_ny', '1');
-      pill(`Happy ${p.y}.`, 8000);
-      const fw = fireworks({ rate: 1.2, until: performance.now() + 6000 }); timers.push(() => { fw.stop = true; });
+      setTimeout(() => finale(p.y, 8000), 700);
     }
-    return { off() { removeEventListener('pointerdown', onDown, { capture: true }); timers.forEach((f) => f()); hidePill(); } };
+    return { off() { removeEventListener('pointerdown', onDown, { capture: true }); stops.forEach((f) => f()); hidePill(); hideBig(); } };
   }
 
   // ---------- 14 juillet : feux d'artifice (le soir, ou toute la journée) ----------
@@ -568,7 +601,7 @@
     if (type === currentType) return;
     if (current?.off) current.off();
     for (const l of [...layers]) { if (l.off) l.off(); layers.delete(l); }
-    parts.length = 0; hidePill();
+    parts.length = 0; hidePill(); hideBig();
     current = null; currentType = type;
     if (type && START[type] && cfg[type]) current = START[type](cfg[type], true);
   };

@@ -538,8 +538,8 @@
   const FX_HELP = {
     snow: 'Des flocons tombent sur tout le site et la neige s\'accumule petit à petit sur le haut des boutons, des photos produit et du logo. Un clic sur un élément enneigé fait tomber sa neige ; la souris (ou le doigt) écarte les flocons. Sur certains téléphones, secouer le téléphone fait tout tomber.',
     halloween: 'De la brume en bas de l\'écran, des chauves-souris qui traversent de temps en temps, des toiles d\'araignée dans les coins des photos produit, et une araignée qui descend de l\'en-tête une fois par visite (elle remonte si on la touche).',
-    newyear: 'Le 31 décembre : un petit compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, puis un feu d\'artifice pour tous ceux qui sont sur le site à minuit pile. Le 1er janvier : un court feu d\'artifice à la première visite. Toute la période : des paillettes à chaque clic.',
-    bastille: 'Des feux d\'artifice bleus, blancs et rouges au-dessus du site, avec régulièrement un bouquet de plusieurs fusées à la fois.',
+    newyear: 'Toute la période : des feux d\'artifice dorés, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), et des paillettes dorées à chaque clic. Le 31 décembre : compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, les 10 dernières secondes en grand au milieu, puis à minuit « HAPPY 2027 », confettis et grand final pendant une minute. Le 1er janvier : un court grand final à la première visite.',
+    bastille: 'Des feux d\'artifice bleus, blancs et rouges, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), avec régulièrement un bouquet de plusieurs fusées. Tout en bas de la page, on voit seulement les fusées monter.',
     birthday: 'Ce jour-là, une pluie de confettis à la première visite de la journée, avec ta petite phrase en bas de l\'écran.',
   };
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];

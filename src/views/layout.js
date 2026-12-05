@@ -146,7 +146,7 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=32" defer></script>
-${fx ? html`<script src="/js/seasons.js?v=5" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
+${fx ? html`<script src="/js/seasons.js?v=6" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=8" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
