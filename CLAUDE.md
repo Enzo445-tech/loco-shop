@@ -49,7 +49,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
   - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/sumup.js`, `src/backup.js`, `src/db.js`
-  - `migrations/0001…0025` — toutes appliquées en local et en ligne
+  - `migrations/0001…0026` — toutes appliquées en local et en ligne
   - `src/sendcloud.js` — **transporteurs** (prix, points relais, étiquettes, point 30) ; `src/boxtal.js` a été supprimé (point 36, il reste dans l'historique git)
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
@@ -337,10 +337,15 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Tests en local : `BREVO_API_BASE` (facultatif, nouveau) = adresse d'un faux Brevo (ex. petit serveur Node sur 8798 qui note les e-mails) + `BREVO_API_KEY` factice dans `.dev.vars` ; Turnstile injoignable depuis l'environnement cloud → commenter `TURNSTILE_SECRET` le temps du test. Vérifié : 3 modes, variante `+mob` reconnue, mauvaise adresse au paiement refusée, jetable / robot / autre site / client existant refusés, double clic sur le lien = un seul code.
    - Versions : site.css v=33, site.js v=31, editor.js v=17, editor-frame.js v=7, admin.css v=56.
 
+44. **Bloc « Size & details » + « Compare with yours »** (5 décembre 2026, design A choisi par elle) — migration **0026** (local + en ligne) : `products.dimensions` (JSON `[[nom, dimension], …]`, 12 lignes max), `compare_on`, `compare_kind` (`necklace` / `bracelet` / `other`). Outils : `src/dimensions.js` (`cleanDims`, `parseDims`, `toCm`, `lengthCm`, `guessKind`, `COMPARE_KINDS`).
+   - Admin, fiche produit → carte **« Dimensions »** sous Variantes : tableau simple Nom | Dimension (voulu par elle : pas de modèles, pas de colonne unité), croix pour supprimer, « Ajouter une ligne », poignée pour glisser (JS `[data-dims]` dans `admin.js`, icône `grip`). Case **« Proposer « Compare with yours » »** (désactivée par défaut, pour bijoux / accessoires, **pas les vêtements**) + type d'article (pré-rempli selon la catégorie). Copié par « Dupliquer ».
+   - Site (`sizeBlock()` dans `src/views/pages.js`, avant Share) : lignes nom gris à gauche / valeur à droite, traits fins ; bouton **cm / in** si une valeur est en cm, mm ou in (choix gardé dans `localStorage loco_unit`, mentionné dans la Cookie Policy en ligne + `seed/legal-pages.mjs`). Comparateur (si activé et ligne « Length »/« Longueur » avec une longueur) : le client tape la longueur du sien → 2 barres + phrase (collier : « 5 cm longer than yours. It will hang about 2.5 cm lower on your chest. » ; bracelet : looser / tighter on your wrist ; autre : différence seule). Script en fin de `site.js`, CSS `.sz` / `.cmp` en fin de `site.css`.
+   - Versions : site.css v=34, site.js v=32, admin.css v=57, admin.js v=30 (l'éditeur charge aussi admin.js v=30).
+
 ## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0025 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0026 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=33, site.js v=31, terminal.js v=3, terminal.css v=3, admin.css v=56, admin.js v=29, editor.js v=17, editor-frame.js v=7, returns.js v=5.
+- Versions des fichiers : site.css v=34, site.js v=32, terminal.js v=3, terminal.css v=3, admin.css v=57, admin.js v=30, editor.js v=17, editor-frame.js v=7, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

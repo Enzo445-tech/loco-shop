@@ -6,6 +6,7 @@ import { SECTION_TYPES } from '../theme.js';
 import { parisToDate, reopenAt } from '../special.js';
 import { returnConditionsHtml, VIDEO_RULES } from '../legal.js';
 import { pickupOf } from '../shipping.js';
+import { COMPARE_KINDS, lengthCm, parseDims, toCm } from '../dimensions.js';
 
 // Compte à rebours (fiche produit, section de page, boutique fermée) ; même présentation partout
 // done : texte affiché à la fin (sinon la page se recharge)
@@ -205,6 +206,29 @@ export const searchView = ({ q, products }) => html`
   </div>`;
 
 // ---------- Fiche produit ----------
+// ---------- Bloc « Size & details » + « Compare with yours » ----------
+function sizeBlock(p) {
+  const dims = parseDims(p.dimensions);
+  if (!dims.length) return '';
+  const convertible = dims.some(([, v]) => toCm(v) != null);
+  const len = p.compare_on ? lengthCm(dims) : null;
+  const kind = COMPARE_KINDS.find(([k]) => k === p.compare_kind) || COMPARE_KINDS[2];
+  return html`<section class="sz" data-sz aria-labelledby="sz-h">
+    <div class="sz-h"><h2 id="sz-h">Size &amp; details</h2>
+      ${convertible ? html`<div class="sz-unit" role="group" aria-label="Units"><button type="button" data-unit="cm" aria-pressed="true">cm</button><button type="button" data-unit="in" aria-pressed="false">in</button></div>` : ''}</div>
+    <dl>${dims.map(([n, v]) => html`<div><dt>${n}</dt><dd ${toCm(v) != null ? raw(`data-cm="${toCm(v)}"`) : ''} data-orig="${v}">${v}</dd></div>`)}</dl>
+    ${len ? html`<div class="cmp" data-cmp="${len}" data-kind="${kind[0]}">
+      <div class="cmp-t">Compare with yours</div>
+      <label class="cmp-in"><span>${kind[2]}:</span><span class="cmp-f"><input type="number" inputmode="decimal" min="1" max="300" step="0.5" placeholder="${kind[0] === 'bracelet' ? '18' : '45'}" aria-label="Length of yours" data-cmp-in><i data-cmp-u>cm</i></span></label>
+      <div class="cmp-bars" data-cmp-bars hidden>
+        <div class="cmp-bar"><span>Yours</span><div><i data-cmp-me></i></div><span data-cmp-me-v></span></div>
+        <div class="cmp-bar is-this"><span>This one</span><div><i data-cmp-it></i></div><span data-cmp-it-v></span></div>
+      </div>
+      <p class="cmp-msg" data-cmp-msg aria-live="polite">Measure yours from end to end, clasp included.</p>
+    </div>` : ''}
+  </section>`;
+}
+
 export function productView({ product: p, others, url }) {
   const sizes = [...new Set(p.variants.map((v) => v.size).filter(Boolean))];
   const colors = [...new Set(p.variants.map((v) => v.color).filter(Boolean))];
@@ -265,6 +289,8 @@ export function productView({ product: p, others, url }) {
           <button class="btn btn-outline" type="submit" name="action" value="add" data-add-btn ${canBuy ? '' : raw('disabled')}>Add to cart ${icons.cart(18)}</button>
           <p class="added" data-added role="status" hidden>Added to cart. <a href="/cart">View cart →</a></p>
         </form>
+
+        ${sizeBlock(p)}
 
         <div class="label">Share</div>
         <div class="share">

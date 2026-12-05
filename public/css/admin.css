@@ -257,6 +257,17 @@ tr.dim td:last-child { opacity: 1; }
 .vtbl input { width: 100%; padding: 6px 8px; }
 .vtbl td { padding: 6px 4px; }
 .vtbl .x:hover { background: #fee8eb; color: #c70a24; }
+.dtbl { width: 100%; border-collapse: separate; border-spacing: 0 6px; margin: 2px 0 8px; }
+.dtbl th { font-size: 12px; color: var(--muted, #616161); font-weight: 550; text-align: left; padding: 0 4px; }
+.dtbl td { padding: 0 4px; }
+.dtbl input { width: 100%; padding: 6px 10px; }
+.dtbl td.dgrip, .dtbl th:first-child { width: 22px; padding: 0; color: #a8a8a8; cursor: grab; text-align: center; }
+.dtbl td.dgrip .ic { width: 16px; height: 16px; }
+.dtbl td:last-child, .dtbl th:last-child { width: 32px; text-align: center; }
+.dtbl .x:hover { background: #fee8eb; color: #c70a24; }
+.dtbl tr.dragging { opacity: .45; }
+.dcmp { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dcmp .fld { max-width: 320px; margin-top: 8px; }
 td.order { white-space: nowrap; width: 90px; }
 td.order form { display: inline; }
 .row-form.tight { margin: 0; }

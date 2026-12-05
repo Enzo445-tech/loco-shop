@@ -4,6 +4,7 @@ import { media } from '../views/layout.js';
 import { eur, icon } from './views.js';
 import { isVatFree } from './shop.js';
 import { frDate, htmlToText, isFuture, parisInputToUtc, sanitizeHtml, slugify, utcToParisInput } from './sanitize.js';
+import { COMPARE_KINDS, cleanDims, guessKind, lengthCm, parseDims } from '../dimensions.js';
 
 const euros = (cents) => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','));
 const toCents = (v) => {
@@ -47,6 +48,38 @@ const listView = ({ products, categories, q, cat, threshold }) => html`
         <td><form method="post" action="/admin/products/${p.id}/toggle"><button type="submit" class="switch ${p.active ? 'on' : ''}" title="${p.active ? 'En ligne — cliquer pour masquer' : 'Masqué — cliquer pour mettre en ligne'}"><i></i><span>${p.active ? 'En ligne' : 'Masqué'}</span></button></form></td>
       </tr>`)}</tbody></table>` : html`<p class="empty pad">Aucun produit. <a href="/admin/products/new">Créer le premier</a></p>`}
   </section>`;
+
+const dimRow = (d = ['', '']) => html`<tr>
+  <td class="dgrip" title="Glisser pour changer l'ordre" aria-hidden="true">${icon('grip')}</td>
+  <td><input name="d_name" value="${d[0]}" placeholder="ex. Length" maxlength="40" aria-label="Nom"></td>
+  <td><input name="d_value" value="${d[1]}" placeholder="ex. 50 cm" maxlength="60" aria-label="Dimension"></td>
+  <td><button type="button" class="x" data-del-dim title="Supprimer la ligne" aria-label="Supprimer la ligne">${icon('x')}</button></td>
+</tr>`;
+
+const dimsCard = (p, categories) => {
+  const dims = parseDims(p.dimensions);
+  const rows = dims.length ? dims : [['', '']];
+  const cat = categories.find((c) => c.id === p.category_id);
+  const kind = p.compare_kind || guessKind(cat?.name);
+  const on = Boolean(p.compare_on);
+  return html`<section class="card">
+    <h2>Dimensions</h2>
+    <p class="hint">Affichées sur la fiche produit, dans un bloc « Size &amp; details ». Écris en anglais (le site est en anglais). Mets l'unité dans la dimension (ex. 50 cm, 4 mm, 18 g) : le client pourra passer en pouces. Tout vide = rien d'affiché.</p>
+    <table class="dtbl"><thead><tr><th></th><th>Nom</th><th>Dimension</th><th></th></tr></thead>
+      <tbody data-dims>${rows.map((d) => dimRow(d))}</tbody></table>
+    <template data-dim-tpl>${dimRow()}</template>
+    <button type="button" class="btn small" data-add-dim>${icon('plus')}Ajouter une ligne</button>
+    <div class="dcmp">
+      <label class="check"><input type="checkbox" name="compare_on" value="1" data-reveal="cmp-box" ${on ? raw('checked') : ''}> Proposer « Compare with yours »</label>
+      <div id="cmp-box" ${on ? '' : raw('hidden')}>
+        <p class="hint">Le client tape la longueur d'un bijou qu'il a déjà, et voit la différence avec celui-ci (ex. « 5 cm longer than yours. It will hang about 2.5 cm lower on your chest. »). Pour les bijoux et accessoires, pas pour les vêtements. Il faut une ligne <b>Length</b> avec une longueur (ex. 50 cm).</p>
+        <label class="fld"><span>Type d'article</span><select name="compare_kind">
+          ${COMPARE_KINDS.map(([k, fr]) => html`<option value="${k}" ${k === kind ? raw('selected') : ''}>${fr}</option>`)}</select></label>
+        ${on && !lengthCm(dims) ? html`<p class="hint warn">Pas de ligne « Length » avec une longueur en cm, mm ou in : le comparateur n'apparaît pas sur le site.</p>` : ''}
+      </div>
+    </div>
+  </section>`;
+};
 
 const variantRow = (v = {}) => html`<tr>
   <td><input type="hidden" name="v_id" value="${v.id || ''}"><input name="v_size" value="${v.size || ''}" placeholder="ex. M" maxlength="40" aria-label="Taille"></td>
@@ -111,6 +144,7 @@ const editView = ({ p, categories, error, vatFree }) => {
         <template data-variant-tpl>${variantRow()}</template>
         <button type="button" class="btn small" data-add-row>${icon('plus')}Ajouter une variante</button>
       </section>
+      ${dimsCard(p, categories)}
     </div>
 
     <div>
@@ -274,6 +308,9 @@ function readForm(f) {
     active: f.active ? 1 : 0,
     featured: f.featured ? 1 : 0,
     slug: slugify(f.slug || f.name),
+    dimensions: JSON.stringify(cleanDims(arr(f.d_name), arr(f.d_value))),
+    compare_on: f.compare_on ? 1 : 0,
+    compare_kind: COMPARE_KINDS.some(([k]) => k === f.compare_kind) ? f.compare_kind : 'other',
     publish_at: f.publish_on ? parisInputToUtc(f.publish_at) : null,
     sales_at: f.sales_on ? parisInputToUtc(f.sales_at) : null,
     _publish_bad: Boolean(f.publish_on) && !parisInputToUtc(f.publish_at),
@@ -397,16 +434,16 @@ export function productRoutes(admin, page) {
     v.slug = await uniqueSlug(db, 'products', v.slug, old?.id || 0);
 
     let id = old?.id;
-    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.badge_on, v.badge_text, v.category_id, v.active, v.featured, v.weight_g, v.ship_pack_g, v.publish_at, v.sales_at];
+    const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.badge_on, v.badge_text, v.category_id, v.active, v.featured, v.weight_g, v.ship_pack_g, v.publish_at, v.sales_at, v.dimensions, v.compare_on, v.compare_kind];
     if (isNew) {
-      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at, dimensions, compare_on, compare_kind)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
       id = r.meta.last_row_id;
     }
     const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
     await db.batch([
       ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, compare_at_cents = ?, badge_on = ?, badge_text = ?, category_id = ?,
-                                    active = ?, featured = ?, weight_g = ?, ship_pack_g = ?, publish_at = ?, sales_at = ? WHERE id = ?`).bind(...fields, id)]),
+                                    active = ?, featured = ?, weight_g = ?, ship_pack_g = ?, publish_at = ?, sales_at = ?, dimensions = ?, compare_on = ?, compare_kind = ? WHERE id = ?`).bind(...fields, id)]),
       db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
       ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
       ...(old?.variants || []).filter((o) => !keepIds.has(o.id)).map((o) => db.prepare('DELETE FROM variants WHERE id = ?').bind(o.id)),
@@ -435,9 +472,10 @@ export function productRoutes(admin, page) {
     if (!p) return c.redirect('/admin/products', 303);
     const name = `${p.name} (copie)`.slice(0, 120);
     const slug = await uniqueSlug(db, 'products', slugify(name));
-    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, NULL, NULL)`)
-      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.badge_on ?? 1, p.badge_text || '', p.category_id, p.weight_g, p.ship_pack_g || 0).run();
+    const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at, dimensions, compare_on, compare_kind)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, NULL, NULL, ?, ?, ?)`)
+      .bind(slug, name, p.description_html, p.seo_description, p.price_cents, p.compare_at_cents ?? null, p.badge_on ?? 1, p.badge_text || '', p.category_id, p.weight_g, p.ship_pack_g || 0,
+        p.dimensions || '[]', p.compare_on || 0, p.compare_kind || '').run();
     const id = r.meta.last_row_id;
     await db.batch([
       ...p.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),

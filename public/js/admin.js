@@ -163,6 +163,37 @@ if (pform) {
     dirty = true;
   });
 
+  // Dimensions (bloc « Size & details ») : ajouter, supprimer, glisser pour l'ordre
+  const dims = pform.querySelector('[data-dims]');
+  if (dims) {
+    const dtpl = pform.querySelector('[data-dim-tpl]');
+    pform.querySelector('[data-add-dim]').addEventListener('click', () => {
+      if (dims.rows.length >= 12) { alert('12 lignes au maximum.'); return; }
+      dims.append(dtpl.content.cloneNode(true));
+      dims.lastElementChild.querySelector('input').focus();
+      dirty = true;
+    });
+    dims.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-del-dim]')) return;
+      const tr = e.target.closest('tr');
+      if (dims.rows.length === 1) tr.querySelectorAll('input').forEach((i) => { i.value = ''; });
+      else tr.remove();
+      dirty = true;
+    });
+    let dragged = null;
+    dims.addEventListener('pointerdown', (e) => { const g = e.target.closest('.dgrip'); if (g) g.parentElement.draggable = true; });
+    dims.addEventListener('dragstart', (e) => { dragged = e.target.closest('tr'); dragged.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    dims.addEventListener('dragover', (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      const over = e.target.closest('tr');
+      if (!over || over === dragged) return;
+      const r = over.getBoundingClientRect();
+      over[e.clientY > r.top + r.height / 2 ? 'after' : 'before'](dragged);
+    });
+    dims.addEventListener('dragend', () => { if (!dragged) return; dragged.classList.remove('dragging'); dragged.draggable = false; dragged = null; dirty = true; });
+  }
+
   // Photos
   const box = pform.querySelector('[data-photos]');
   const drop = box.querySelector('.drop');

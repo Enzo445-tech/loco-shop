@@ -777,3 +777,33 @@ html.relay-open { overflow: hidden; }
 .welcome-page .wp-code { display: inline-flex; align-items: center; gap: 14px; border: 1px dashed currentColor; padding: 14px 12px 14px 20px; margin: 6px 0 14px; }
 .welcome-page .wp-code span { font-size: 24px; font-weight: 700; letter-spacing: .12em; -webkit-user-select: all; user-select: all; }
 .welcome-page .wp-copy { font: 12px var(--mono); background: none; border: 1px solid currentColor; color: inherit; padding: 6px 10px; cursor: pointer; }
+
+/* ---------- Fiche produit : Size & details + Compare with yours ---------- */
+.sz { margin: 4px 0 26px; }
+.sz-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.sz-h h2 { margin: 0; font: 12px var(--sans); text-transform: uppercase; letter-spacing: .02em; }
+.sz-unit { display: flex; border: 1px solid var(--field); }
+.sz-unit button { font: 11px var(--mono); background: none; color: var(--muted); border: 0; padding: 4px 10px; cursor: pointer; }
+.sz-unit button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.sz dl { margin: 0; border-top: 1px solid color-mix(in srgb, var(--fg) 16%, var(--bg)); }
+.sz dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid color-mix(in srgb, var(--fg) 16%, var(--bg)); font-size: 14px; }
+.sz dt { color: var(--muted); }
+.sz dd { margin: 0; text-align: right; }
+.cmp { border: 1px dashed var(--muted); padding: 16px 18px; margin-top: 16px; }
+.cmp-t { font: 12px var(--sans); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 12px; }
+.cmp-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.cmp-f { display: inline-flex; align-items: center; border: 1px solid var(--muted); height: 38px; }
+.cmp-f input { width: 72px; height: 100%; border: 0; background: none; color: var(--fg); font: 16px var(--mono); padding: 0 12px; -moz-appearance: textfield; appearance: textfield; }
+.cmp-f input::-webkit-outer-spin-button, .cmp-f input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.cmp-f input:focus { outline: none; }
+.cmp-f:focus-within { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.cmp-f i { font-style: normal; padding: 0 10px; border-left: 1px solid var(--field); color: var(--muted); font-size: 12px; line-height: 36px; }
+.cmp-bars { margin: 16px 0 10px; display: grid; gap: 8px; font-size: 12px; }
+.cmp-bar { display: grid; grid-template-columns: 72px 1fr 64px; align-items: center; gap: 10px; color: var(--muted); }
+.cmp-bar > div { height: 6px; background: color-mix(in srgb, var(--fg) 12%, var(--bg)); }
+.cmp-bar i { display: block; height: 100%; width: 0; background: color-mix(in srgb, var(--fg) 40%, var(--bg)); transition: width .35s ease; }
+.cmp-bar.is-this i { background: var(--fg); }
+.cmp-bar span:last-child { text-align: right; color: var(--fg); }
+.cmp-msg { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: color-mix(in srgb, var(--fg) 82%, var(--bg)); }
+.cmp-msg b { color: var(--fg); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .cmp-bar i { transition: none; } }

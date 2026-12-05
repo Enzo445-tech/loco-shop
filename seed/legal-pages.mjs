@@ -127,6 +127,7 @@ export const COOKIES = `
 <li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout, your discount code and the pickup point you chose if you go back a step. Deleted when you close the tab.</li>
 <li><strong>Waiting list</strong> (loco_wl_…, stored in your browser): remembers that you already joined a waiting list, so the form shows a confirmation instead of asking again.</li>
 <li><strong>Welcome pop-up</strong> (loco_welcome, stored in your browser): remembers that you closed the welcome pop-up or already received your code, so it does not appear on every page.</li>
+<li><strong>Units</strong> (loco_unit, stored in your browser): remembers whether you prefer centimetres or inches in the size details of a product.</li>
 <li><strong>Your cookie choice</strong> (loco_consent, a small cookie also stored in your browser, kept 12 months): remembers your answer to the cookie banner so we do not ask again.</li>
 <li><strong>Secure payment</strong>: SumUp's payment form may use its own strictly necessary cookies to process your payment safely and prevent fraud.</li>
 <li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks. On the contact form, the return form and the welcome pop-up, Cloudflare Turnstile checks that you are not a robot; it does not track you across websites and is not used for advertising.</li>

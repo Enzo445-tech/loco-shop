@@ -1094,3 +1094,71 @@
   // Tant que la page reste ouverte et visible : signal discret toutes les 60 s (visiteurs « en ce moment »)
   setInterval(() => { if (document.visibilityState === 'visible') send('ping'); }, 60000);
 })();
+
+// ---------- Fiche produit : Size & details (cm / in) + Compare with yours ----------
+(() => {
+  const box = document.querySelector('[data-sz]');
+  if (!box) return;
+  let unit = 'cm';
+  try { if (localStorage.getItem('loco_unit') === 'in') unit = 'in'; } catch { /* stockage bloqué */ }
+  const round = (n, rough) => { const r = n < 1 && !rough ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10; return String(r).replace(/\.0$/, ''); };
+  const show = (cm, rough) => (unit === 'in' ? `${round(cm / 2.54, rough)} in` : `${round(cm, rough)} cm`);
+  const isIn = (t) => /(in|inch|inches|")\s*$/i.test(t);
+
+  const cmp = box.querySelector('[data-cmp]');
+  const input = cmp?.querySelector('[data-cmp-in]');
+  function compare() {
+    if (!cmp) return;
+    const it = parseFloat(cmp.dataset.cmp);
+    const v = parseFloat(String(input.value).replace(',', '.'));
+    const mine = unit === 'in' ? v * 2.54 : v;
+    const bars = cmp.querySelector('[data-cmp-bars]');
+    const msg = cmp.querySelector('[data-cmp-msg]');
+    if (!(mine > 0) || mine > 300) { bars.hidden = true; msg.textContent = 'Measure yours from end to end, clasp included.'; return; }
+    const max = Math.max(it, mine);
+    bars.hidden = false;
+    cmp.querySelector('[data-cmp-me]').style.width = `${(mine / max) * 100}%`;
+    cmp.querySelector('[data-cmp-it]').style.width = `${(it / max) * 100}%`;
+    cmp.querySelector('[data-cmp-me-v]').textContent = show(mine);
+    cmp.querySelector('[data-cmp-it-v]').textContent = show(it);
+    const d = it - mine; const a = Math.abs(d); const kind = cmp.dataset.kind;
+    const b = document.createElement('b');
+    let rest = '';
+    if (a < 0.5) {
+      b.textContent = 'Same length as yours.';
+      rest = kind === 'necklace' ? ' It will sit right where yours does.' : kind === 'bracelet' ? ' Same fit on your wrist.' : '';
+    } else {
+      b.textContent = `${show(a, true)} ${d > 0 ? 'longer' : 'shorter'} than yours.`;
+      if (kind === 'necklace') rest = d > 0 ? ` It will hang about ${show(a / 2, true)} lower on your chest.` : ` It will sit about ${show(a / 2, true)} higher on your chest.`;
+      else if (kind === 'bracelet') rest = d > 0 ? ' It will feel looser on your wrist.' : ' It will fit tighter on your wrist.';
+    }
+    msg.replaceChildren(b, rest);
+  }
+
+  function apply() {
+    box.querySelectorAll('[data-unit]').forEach((bt) => bt.setAttribute('aria-pressed', String(bt.dataset.unit === unit)));
+    box.querySelectorAll('dd[data-cm]').forEach((dd) => {
+      const orig = dd.dataset.orig;
+      const keep = unit === 'in' ? isIn(orig) : !isIn(orig);
+      dd.textContent = keep ? orig : show(parseFloat(dd.dataset.cm));
+    });
+    if (cmp) {
+      cmp.querySelector('[data-cmp-u]').textContent = unit;
+      input.step = unit === 'in' ? '0.25' : '0.5';
+      input.placeholder = unit === 'in' ? (cmp.dataset.kind === 'bracelet' ? '7' : '18') : (cmp.dataset.kind === 'bracelet' ? '18' : '45');
+      compare();
+    }
+  }
+  box.addEventListener('click', (e) => {
+    const bt = e.target.closest('[data-unit]');
+    if (!bt || bt.dataset.unit === unit) return;
+    // Convertit aussi la valeur déjà tapée dans le comparateur
+    const v = parseFloat(String(input?.value || '').replace(',', '.'));
+    if (input && v > 0) input.value = round(bt.dataset.unit === 'in' ? v / 2.54 : v * 2.54);
+    unit = bt.dataset.unit;
+    try { localStorage.setItem('loco_unit', unit); } catch { /* stockage bloqué */ }
+    apply();
+  });
+  input?.addEventListener('input', compare);
+  apply();
+})();
