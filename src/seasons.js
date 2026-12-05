@@ -1,4 +1,4 @@
-// Effets saisonniers du site (neige, Halloween, nouvel an, 14 juillet, anniversaire LOCO).
+// Effets saisonniers du site (neige, Halloween, nouvel an, 14 juillet, anniversaire LOCO Clothings).
 // Réglés dans l'éditeur visuel, dates répétées chaque année (MM-JJ, heure de Paris).
 // Le dessin se fait dans le navigateur : public/js/seasons.js
 
@@ -9,7 +9,7 @@ export const FX_DEFAULTS = {
   halloween: { on: false, from: '10-25', until: '10-31', level: 2 },
   newyear: { on: false, from: '12-31', until: '01-01' },
   bastille: { on: false, from: '07-13', until: '07-14', evening: true },
-  birthday: { on: false, from: '01-01', year: 0, text: 'It\'s our birthday today. Thank you for being part of LOCO.' },
+  birthday: { on: false, from: '01-01', year: 0, text: 'It\'s our birthday today. Thank you for being part of LOCO Clothings.' },
 };
 
 // Pas d'effet sur le panier, le paiement et les pages de commande

@@ -533,13 +533,13 @@
 
   // ---------- Effets saisonniers (neige, Halloween, nouvel an, 14 juillet, anniversaire) ----------
   let fxType = 'snow';
-  const FX_NAMES = { snow: 'Neige (Noël)', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire LOCO' };
+  const FX_NAMES = { snow: 'Neige (Noël)', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire LOCO Clothings' };
   const FX_SHORT = { snow: 'Neige', halloween: 'Halloween', newyear: 'Nouvel an', bastille: '14 juillet', birthday: 'Anniversaire' };
   const FX_HELP = {
     snow: 'Des flocons tombent sur tout le site et la neige s\'accumule petit à petit sur le haut des boutons, des photos produit et du logo. Un clic sur un élément enneigé fait tomber sa neige ; la souris (ou le doigt) écarte les flocons. Sur certains téléphones, secouer le téléphone fait tout tomber.',
     halloween: 'De la brume en bas de l\'écran, des chauves-souris qui traversent de temps en temps, des toiles d\'araignée dans les coins des photos produit, et une araignée qui descend de l\'en-tête une fois par visite (elle remonte si on la touche).',
     newyear: 'Le 31 décembre : un petit compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, puis un feu d\'artifice pour tous ceux qui sont sur le site à minuit pile. Le 1er janvier : un court feu d\'artifice à la première visite. Toute la période : des paillettes à chaque clic.',
-    bastille: 'Des feux d\'artifice blancs et argentés qui éclatent de temps en temps au-dessus du site.',
+    bastille: 'Des feux d\'artifice bleus, blancs et rouges au-dessus du site, avec régulièrement un bouquet de plusieurs fusées à la fois.',
     birthday: 'Ce jour-là, une pluie de confettis à la première visite de la journée, avec ta petite phrase en bas de l\'écran.',
   };
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -571,9 +571,9 @@
       el('p', { class: 'ef-h' }, 'Tu vois l\'effet dans l\'aperçu tant que ce panneau est ouvert, quelle que soit la date.'),
       fxType === 'birthday'
         ? [mdPick('Date de l\'anniversaire', () => e.from, (v) => { e.from = v; }),
-          field('Année de création de LOCO', el('input', { type: 'number', min: 1950, max: 2100, value: e.year || '', placeholder: 'ex. 2023', inputmode: 'numeric',
+          field('Année de création de LOCO Clothings', el('input', { type: 'number', min: 1950, max: 2100, value: e.year || '', placeholder: 'ex. 2023', inputmode: 'numeric',
             oninput: (ev) => { e.year = +ev.target.value || 0; typed(); } }), 'Sert à calculer l\'âge, pour {{age}} dans la phrase.'),
-          text('Phrase affichée (anglais)', () => e.text, (v) => { e.text = v; }, { multi: true, rows: 2, max: 140, hint: '{{age}} = l\'âge de LOCO (ex. « LOCO turns 3 today »). Vide = seulement les confettis.' })]
+          text('Phrase affichée (anglais)', () => e.text, (v) => { e.text = v; }, { multi: true, rows: 2, max: 140, hint: '{{age}} = l\'âge de LOCO Clothings (ex. « LOCO Clothings turns 3 today »). Vide = seulement les confettis.' })]
         : [mdPick('Du', () => e.from, (v) => { e.from = v; }), mdPick('Au (compris)', () => e.until, (v) => { e.until = v; }),
           el('p', { class: 'ef-h' }, 'Une période à cheval sur deux années marche aussi (ex. du 1er décembre au 2 janvier).')],
       fxType === 'snow' ? [level('Quantité de neige'), toggle('La neige s\'accumule sur les boutons et les photos', () => e.pile, (v) => { e.pile = v; })] : null,
