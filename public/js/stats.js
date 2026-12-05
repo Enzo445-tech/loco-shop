@@ -22,14 +22,20 @@
 
   // ---------- Globe (clair dans la page, sombre et lumineux dans l'écran de veille) ----------
   // fit : 'width' (carré sur la largeur du parent) ou 'contain' (le plus grand carré qui tient dans le parent)
-  function createGlobe(canvas, { dark = false, fit = 'width', scale = 0.46, arcs = false } = {}) {
+  function createGlobe(canvas, { dark = false, fit = 'width', scale = 0.46, arcs = false, fixed = false } = {}) {
     const ctx = canvas.getContext('2d');
     let live = []; let today = [];
     let lon0 = 4 * RAD; let lat0 = (dark ? 28 : 36) * RAD; // centré sur l'Europe, un peu incliné
     let size = 0; let dpr = 1; let mouse = null; let hover = null;
     let dragging = null; let lastMove = 0; let running = false; let raf = 0;
 
+    // fixed : globe hors de la page (vidéo de l'écran de veille), taille donnée par setSize()
+    const setSize = (px, ratio) => {
+      if (px === size && ratio === dpr) return;
+      size = px; dpr = ratio; canvas.width = Math.round(size * dpr); canvas.height = Math.round(size * dpr);
+    };
     const resize = () => {
+      if (fixed) return;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       const p = canvas.parentNode;
       size = Math.floor(fit === 'contain' ? Math.min(p.clientWidth, p.clientHeight) : p.clientWidth);
@@ -158,8 +164,7 @@
     const LAT = 80 * RAD;
     let vLon = 0; let vLat = 0; let spin = reduce ? 0 : SPIN; let prev = 0; let trail = [];
     const clampLat = (v) => Math.max(-LAT, Math.min(LAT, v));
-    const loop = (t) => {
-      if (!running) return;
+    const step = (t) => {
       const dt = prev ? Math.min(48, t - prev) : 16; prev = t;
       if (!dragging) {
         if (Math.abs(vLon) > 1e-6 || Math.abs(vLat) > 1e-6) {
@@ -177,6 +182,10 @@
         lon0 += spin * dt;
       }
       if (size) draw(t);
+    };
+    const loop = (t) => {
+      if (!running) return;
+      step(t);
       raf = requestAnimationFrame(loop);
     };
     canvas.style.touchAction = 'none';
@@ -228,7 +237,7 @@
     canvas.addEventListener('pointerleave', () => { mouse = null; });
 
     return {
-      resize,
+      canvas, setSize, step, resize,
       setData(l, t) { live = l || []; today = t || []; },
       start() { if (running) return; running = true; prev = 0; resize(); raf = requestAnimationFrame(loop); },
       stop() { running = false; cancelAnimationFrame(raf); },
@@ -316,7 +325,10 @@
       </aside>
     </div>
     <div class="ss-toast" data-ss-toast hidden></div>
-    <button type="button" class="ss-close" data-ss-close aria-label="Quitter l'écran de veille">${icon('x')}<span>Quitter</span></button>`;
+    <div class="ss-btns">
+      <button type="button" class="ss-close" data-ss-full hidden>${icon('expand')}<span>Plein écran</span></button>
+      <button type="button" class="ss-close" data-ss-close aria-label="Quitter l'écran de veille">${icon('x')}<span>Quitter</span></button>
+    </div>`;
 
   const $ = (s) => ss.querySelector(s);
   const bigGlobe = createGlobe($('.ss-globe-box canvas'), { dark: true, fit: 'contain', scale: 0.4, arcs: true });
@@ -346,8 +358,10 @@
   // Phrases qui tournent sous le globe : ce que regardent les visiteurs
   let tickerLines = []; let tickerI = 0;
   const tickerEl = $('[data-ss-ticker]');
+  let tickerCur = ''; let tickerAt = 0; // pour la vidéo
   const nextLine = () => {
     const line = tickerLines.length ? tickerLines[tickerI++ % tickerLines.length] : 'Le globe montre les visiteurs des dernières 24 heures.';
+    tickerCur = line; tickerAt = performance.now();
     tickerEl.classList.remove('in');
     setTimeout(() => { tickerEl.textContent = line; tickerEl.classList.add('in'); }, 400);
   };
@@ -355,7 +369,9 @@
   // Nouvelle commande pendant que l'écran est allumé : grande carte au centre
   let lastOrder = null;
   const toast = $('[data-ss-toast]');
+  let toastOrder = null; let toastAt = 0; // pour la vidéo
   function celebrate(o) {
+    toastOrder = o; toastAt = performance.now();
     toast.innerHTML = `<span class="ss-toast-ic">${icon('bag')}</span><div><small>Nouvelle commande</small><b>${eur(o.total)}</b><span>${esc(o.number)}${o.place ? ` · ${esc(o.place)}` : ''}</span></div>`;
     toast.hidden = false;
     requestAnimationFrame(() => toast.classList.add('show'));
@@ -363,8 +379,11 @@
     celebrate.t = setTimeout(() => { toast.classList.remove('show'); setTimeout(() => { toast.hidden = true; }, 600); }, 9000);
   }
 
+  let ssData = null;
   function render(d) {
+    ssData = d;
     bigGlobe.setData(d.live, d.past);
+    vGlobe?.setData(d.live, d.past);
     $('[data-ss-online]').textContent = num(d.count);
     $('[data-ss-online-l]').textContent = d.count > 1 ? 'visiteurs en ligne' : 'visiteur en ligne';
     tickerLines = d.live.filter((v) => v.on).slice(0, 12).map((v) => `Quelqu'un${v.place ? ` à ${v.place.split(',')[0]}` : ''} regarde ${v.on}`);
@@ -431,15 +450,18 @@
   let wentFull = false;
   const onFs = () => { if (fsEl()) wentFull = true; else if (wentFull && ssOpen) close(); };
 
-  function open() {
+  function open(e, forceVideo = false) {
     if (ssOpen) return;
     ssOpen = true;
     ss.hidden = false;
     document.documentElement.classList.add('ss-on');
     pageGlobe?.stop();
-    const req = ss.requestFullscreen || ss.webkitRequestFullscreen;
     wentFull = false;
-    if (req) { try { const p = req.call(ss); if (p?.catch) p.catch(() => {}); } catch { /* pas de plein écran : la page couvre tout quand même */ } }
+    if ((isIOS || forceVideo) && canVideo) startVideo(); // iPad : vidéo en plein écran natif (cache la barre de l'iPad)
+    else {
+      const req = ss.requestFullscreen || ss.webkitRequestFullscreen;
+      if (req) { try { const p = req.call(ss); if (p?.catch) p.catch(() => {}); } catch { /* pas de plein écran : la page couvre tout quand même */ } }
+    }
     requestAnimationFrame(() => {
       ss.classList.add('ss-in');
       sizeSky(); skyRaf = requestAnimationFrame(drawSky);
@@ -459,6 +481,7 @@
   function close() {
     if (!ssOpen) return;
     ssOpen = false;
+    stopVideo();
     timers.forEach(clearInterval); timers = [];
     clearTimeout(idle);
     cancelAnimationFrame(skyRaf);
@@ -477,8 +500,353 @@
     document.documentElement.classList.remove('ss-on');
     if (pageGlobe) { pageGlobe.start(); refresh(); }
   }
+
+  // ---------- Écran de veille en vidéo (iPad) ----------
+  // Sur iPad, une page web ne peut pas cacher la barre du haut (heure, batterie), surtout depuis l'icône de l'écran
+  // d'accueil. Seule une vidéo le peut : toute la scène est donc dessinée image par image dans un canvas, filmée en direct
+  // (captureStream) et ouverte dans le lecteur vidéo natif de l'iPad. « OK » dans le lecteur = quitter l'écran de veille.
+  const isIOS = /iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const canVideo = typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
+  const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
+  let vGlobe = null; let vCanvas = null; let vCtx = null; let video = null; let vStream = null; let vTimer = 0;
+  let vW = 0; let vH = 0; let vR = 1; let vStars = []; let vT0 = 0;
+  const shown = { sales: 0, orders: 0, visits: 0 }; // chiffres qui défilent jusqu'à leur valeur
+  const imgs = new Map();
+  const getImg = (url) => {
+    if (!url) return null;
+    let im = imgs.get(url);
+    if (!im) { im = new Image(); im.src = url; imgs.set(url, im); }
+    return im.complete && im.naturalWidth ? im : null;
+  };
+
+  // Taille de la vidéo : l'écran entier de l'iPad, dans le sens où il est tenu
+  function videoSize() {
+    const land = innerWidth >= innerHeight;
+    const a = Math.max(screen.width, screen.height); const b = Math.min(screen.width, screen.height);
+    const W = land ? a : b; const H = land ? b : a;
+    const R = Math.max(1, Math.min(2, devicePixelRatio || 1, 2400 / W));
+    if (W === vW && H === vH && R === vR) return;
+    vW = W; vH = H; vR = R;
+    vCanvas.width = Math.round(W * R); vCanvas.height = Math.round(H * R);
+    const n = Math.round((W * H) / 4200);
+    vStars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.1 + 0.25, a: Math.random() * 0.6 + 0.15, s: Math.random() * 0.002 + 0.0004, p: Math.random() * 6 }));
+  }
+
+  // Petits outils de dessin
+  const font = (w, px) => `${w} ${px}px ${FONT}`;
+  const rrect = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+  const spaced = (c, text, x, y, sp, align = 'left') => { // lettres espacées (titres en capitales)
+    let w = 0; for (const ch of text) w += c.measureText(ch).width + sp;
+    w -= sp;
+    let cx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+    const a = c.textAlign; c.textAlign = 'left';
+    for (const ch of text) { c.fillText(ch, cx, y); cx += c.measureText(ch).width + sp; }
+    c.textAlign = a;
+    return w;
+  };
+  const fit = (c, text, max) => { // coupe avec « … » si trop long
+    text = String(text ?? '');
+    if (c.measureText(text).width <= max) return text;
+    while (text.length > 1 && c.measureText(`${text}…`).width > max) text = text.slice(0, -1);
+    return `${text}…`;
+  };
+  const cover = (c, im, x, y, w, h, r) => {
+    c.save(); rrect(c, x, y, w, h, r); c.clip();
+    c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x, y, w, h);
+    if (im) {
+      const k = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+      const iw = im.naturalWidth * k; const ih = im.naturalHeight * k;
+      c.drawImage(im, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+    }
+    c.restore();
+  };
+  const MUTED = 'rgba(234, 242, 255, .55)';
+  const WHITE = '#eaf2ff';
+
+  // Cartes de droite : chaque fonction dessine sa carte (si draw) et renvoie sa hauteur
+  function cardBox(c, x, y, w, h, draw) {
+    if (!draw) return;
+    const g = c.createLinearGradient(x, y, x + w * 0.5, y + h);
+    g.addColorStop(0, 'rgba(255,255,255,.085)'); g.addColorStop(1, 'rgba(255,255,255,.025)');
+    c.fillStyle = 'rgba(8, 18, 40, .35)'; rrect(c, x, y, w, h, 20); c.fill();
+    c.fillStyle = g; rrect(c, x, y, w, h, 20); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1; rrect(c, x + 0.5, y + 0.5, w - 1, h - 1, 20); c.stroke();
+  }
+  function cardTitle(c, text, x, y) {
+    c.font = font(600, 11.5); c.fillStyle = MUTED; c.textBaseline = 'top';
+    spaced(c, text.toUpperCase(), x, y, 1.8);
+  }
+  function todayCard(c, d, x, y, w, cp, draw) {
+    const p = cp ? 14 : 18; const px = 22;
+    const big = cp ? 46 : Math.min(60, Math.max(40, vW * 0.044));
+    const h = p + 14 + (cp ? 8 : 10) + big * 1.08 + (cp ? 8 : 14) + 26 + 18 + (cp ? 10 : 14) + 1 + (cp ? 9 : 12) + 18 + 4 + 18 + p;
+    if (!draw) return h;
+    cardBox(c, x, y, w, h, true);
+    let cy = y + p;
+    cardTitle(c, "Aujourd'hui", x + px, cy); cy += 14 + (cp ? 8 : 10);
+    c.font = font(250, big); c.textBaseline = 'top';
+    const g = c.createLinearGradient(x + px, 0, x + px + w * 0.6, 0); g.addColorStop(0.3, '#fff'); g.addColorStop(1, '#a9eeff');
+    c.fillStyle = g; c.fillText(eur(shown.sales), x + px, cy); cy += big * 1.08 + (cp ? 8 : 14);
+    const t = d.today; const colW = (w - px * 2) / 3;
+    const conv = t.visits ? `${(Math.round((t.orders / t.visits) * 1000) / 10).toLocaleString('fr-FR')} %` : '—';
+    [[num(shown.orders), 'commandes'], [num(shown.visits), 'visites'], [conv, 'conversion']].forEach(([v, l], i) => {
+      c.font = font(300, cp ? 21 : 24); c.fillStyle = WHITE; c.fillText(v, x + px + i * colW, cy);
+      c.font = font(400, 12); c.fillStyle = MUTED; c.fillText(l, x + px + i * colW, cy + 28);
+    });
+    cy += 26 + 18 + (cp ? 10 : 14);
+    c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x + px, cy, w - px * 2, 1); cy += 1 + (cp ? 9 : 12);
+    const y2 = d.yesterday;
+    const line = (parts, yy) => { // segments [texte, gras]
+      let xx = x + px;
+      for (const [txt, bold] of parts) { c.font = font(bold ? 500 : 400, 13); c.fillStyle = bold ? WHITE : MUTED; c.fillText(txt, xx, yy); xx += c.measureText(txt).width; }
+    };
+    line([[`En ${d.month.label} : `], [eur(d.month.sales), 1], [` · ${num(d.month.orders)} commande${d.month.orders > 1 ? 's' : ''}`]], cy); cy += 22;
+    line([['Hier : '], [eur(y2.sales), 1], [` · ${num(y2.orders)} commande${y2.orders > 1 ? 's' : ''} · ${num(y2.visits)} visite${y2.visits > 1 ? 's' : ''}`]], cy);
+    return h;
+  }
+  function recentCard(c, d, x, y, w, cp, draw) {
+    const p = cp ? 14 : 18; const px = 22; const im = cp ? 34 : 40; const gap = cp ? 8 : 10;
+    const list = d.recent.slice(0, 3);
+    const rows = list.length || 1;
+    const h = p + 14 + (cp ? 8 : 10) + rows * im + (rows - 1) * gap + p;
+    if (!draw) return h;
+    cardBox(c, x, y, w, h, true);
+    let cy = y + p;
+    cardTitle(c, 'Dernières commandes', x + px, cy); cy += 14 + (cp ? 8 : 10);
+    if (!list.length) { c.font = font(400, 13); c.fillStyle = MUTED; c.fillText('Pas encore de commande.', x + px, cy + 10); return h; }
+    for (const o of list) {
+      cover(c, getImg(o.image), x + px, cy, im, im, 10);
+      const tx = x + px + im + 12; const right = x + w - px;
+      c.textBaseline = 'top'; c.textAlign = 'right';
+      c.font = font(600, 14); c.fillStyle = WHITE; c.fillText(eur(o.total), right, cy + im / 2 - 17);
+      c.font = font(400, 12); c.fillStyle = MUTED; c.fillText(ago(o.at), right, cy + im / 2 + 2);
+      const rw = Math.max(c.measureText(ago(o.at)).width, 70) + 16;
+      c.textAlign = 'left';
+      c.font = font(600, 14); c.fillStyle = WHITE; c.fillText(fit(c, o.number, right - rw - tx), tx, cy + im / 2 - 17);
+      c.font = font(400, 12); c.fillStyle = MUTED; c.fillText(fit(c, `${o.place || '—'} · ${o.qty} article${o.qty > 1 ? 's' : ''}`, right - rw - tx), tx, cy + im / 2 + 2);
+      cy += im + gap;
+    }
+    return h;
+  }
+  function topCard(c, d, x, y, w, cp, draw) {
+    const p = cp ? 14 : 18; const px = 22; const im = cp ? 30 : 34; const gap = cp ? 8 : 10;
+    const list = d.top.slice(0, 3); const rows = list.length || 1;
+    const h = p + 14 + (cp ? 8 : 10) + rows * im + (rows - 1) * gap + p;
+    if (!draw) return h;
+    cardBox(c, x, y, w, h, true);
+    let cy = y + p;
+    cardTitle(c, 'Les plus vendus · 7 jours', x + px, cy); cy += 14 + (cp ? 8 : 10);
+    if (!list.length) { c.font = font(400, 13); c.fillStyle = MUTED; c.fillText('Rien cette semaine pour le moment.', x + px, cy + 8); return h; }
+    list.forEach((pr, i) => {
+      c.textBaseline = 'middle';
+      c.font = font(600, 14); c.fillStyle = 'rgba(124, 226, 255, .85)'; c.fillText(String(i + 1), x + px, cy + im / 2);
+      cover(c, getImg(pr.image), x + px + 26, cy, im, im, 9);
+      const right = x + w - px; const sold = `${num(pr.qty)} vendu${pr.qty > 1 ? 's' : ''}`;
+      c.font = font(400, 12); c.fillStyle = MUTED; c.textAlign = 'right'; c.fillText(sold, right, cy + im / 2);
+      const sw = c.measureText(sold).width + 14; c.textAlign = 'left';
+      const tx = x + px + 26 + im + 12;
+      c.font = font(600, 14); c.fillStyle = WHITE; c.fillText(fit(c, pr.name, right - sw - tx), tx, cy + im / 2);
+      cy += im + gap;
+    });
+    c.textBaseline = 'top';
+    return h;
+  }
+
+  // Une image de la vidéo
+  function paint(t) {
+    const c = vCtx; const W = vW; const H = vH; const d = ssData;
+    c.setTransform(vR, 0, 0, vR, 0, 0);
+    c.textBaseline = 'top'; c.textAlign = 'left';
+    // Fond : nuit bleue, halos qui dérivent lentement, étoiles qui scintillent
+    const bg = c.createRadialGradient(W * 0.32, H * 0.55, 0, W * 0.32, H * 0.55, Math.max(W, H) * 0.85);
+    bg.addColorStop(0, '#0d2148'); bg.addColorStop(0.45, '#071027'); bg.addColorStop(1, '#02050d');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    const drift = reduce ? 0 : Math.sin((t - vT0) / 19000);
+    for (const [x, y, r, col] of [[-0.18 * W + 0.04 * W * drift, -0.32 * W, 0.35 * W, '64, 120, 255, .24'], [W * 1.05 - 0.03 * W * drift, H + 0.05 * W, 0.3 * W, '150, 90, 255, .20'], [W * 0.48, H * 0.45 + 0.03 * H * drift, 0.2 * W, '0, 200, 255, .08']]) {
+      const g = c.createRadialGradient(x + r, y + r, 0, x + r, y + r, r);
+      g.addColorStop(0, `rgba(${col})`); g.addColorStop(0.62, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(x, y, r * 2, r * 2);
+    }
+    c.fillStyle = '#dfeaff';
+    for (const s of vStars) {
+      c.globalAlpha = reduce ? s.a : s.a * (0.6 + 0.4 * Math.sin(t * s.s + s.p));
+      c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+
+    const land = W >= H;
+    const padX = 40; const top = land ? 128 : 130; const bottom = 30;
+    // En-tête : logo, « En direct », horloge
+    const logo = getImg(ss.dataset.logo);
+    let bx = padX;
+    if (logo) { const lh = 34; const lw = (logo.naturalWidth / logo.naturalHeight) * lh; c.drawImage(logo, bx, 26 + 15 - lh / 2, lw, lh); bx += lw + 18; }
+    else if (!ss.dataset.logo) { c.font = font(700, 20); c.fillStyle = WHITE; c.textBaseline = 'middle'; bx += spaced(c, shop.toUpperCase(), bx, 41, 6) + 18; c.textBaseline = 'top'; }
+    c.font = font(600, 11.5);
+    const pw = 13 + 7 + 8 + c.measureText('EN DIRECT').width + 9 * 1.6 + 13;
+    rrect(c, bx, 26, pw, 30, 15); c.fillStyle = 'rgba(124, 226, 255, .08)'; c.fill(); c.strokeStyle = 'rgba(124, 226, 255, .25)'; c.stroke();
+    const blink = reduce ? 1 : 0.35 + 0.65 * (0.5 + 0.5 * Math.cos(((t % 2000) / 2000) * Math.PI * 2));
+    c.globalAlpha = blink; c.fillStyle = '#7ce2ff'; c.beginPath(); c.arc(bx + 13 + 3.5, 41, 3.5, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+    c.fillStyle = '#a9eeff'; c.textBaseline = 'middle'; spaced(c, 'EN DIRECT', bx + 13 + 7 + 8, 41.5, 1.6); c.textBaseline = 'top';
+    const now = new Date();
+    const hh = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+    let date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+    date = date.charAt(0).toUpperCase() + date.slice(1);
+    const cs = Math.min(66, Math.max(40, W * 0.046));
+    c.textAlign = 'right'; c.font = font(200, cs); c.fillStyle = WHITE; c.fillText(hh, W - padX, 26);
+    c.font = font(400, 15); c.fillStyle = 'rgba(234, 242, 255, .6)'; c.fillText(date, W - padX, 26 + cs + 6); c.textAlign = 'left';
+
+    // Zones : globe et cartes
+    const cp = H <= 880;
+    let ga; let cards;
+    if (land) {
+      const sideW = Math.max(340, W * 0.34);
+      ga = { x: padX, y: top, w: W - padX * 2 - 32 - sideW, h: H - top - bottom };
+      cards = { x: W - padX - sideW, w: sideW };
+    } else {
+      const w2 = (W - padX * 2 - 14) / 2;
+      const hT = d ? todayCard(c, d, 0, 0, W - padX * 2, cp, false) : 0;
+      const hB = d ? Math.max(recentCard(c, d, 0, 0, w2, cp, false), topCard(c, d, 0, 0, w2, cp, false)) : 0;
+      ga = { x: padX, y: top, w: W - padX * 2, h: H - top - bottom - hT - hB - 28 };
+      cards = { portrait: true, y: H - bottom - hB - 14 - hT, hT, w2 };
+    }
+    // Globe
+    const gs = Math.floor(Math.min(ga.w, ga.h));
+    if (gs > 50) {
+      vGlobe.setSize(gs, vR); vGlobe.step(t);
+      c.drawImage(vGlobe.canvas, ga.x + (ga.w - gs) / 2, ga.y + (ga.h - gs) / 2, gs, gs);
+    }
+    // En ligne + phrase
+    if (d) {
+      const os = Math.min(72, Math.max(48, W * 0.055));
+      const oy = ga.y + ga.h - 44 - 6 - 14 - os;
+      c.save(); c.shadowColor = 'rgba(124, 226, 255, .45)'; c.shadowBlur = 30;
+      c.font = font(200, os); c.fillStyle = '#c8f6ff'; c.fillText(num(d.count), ga.x, oy); c.restore();
+      c.font = font(600, 12); c.fillStyle = MUTED; spaced(c, (d.count > 1 ? 'visiteurs en ligne' : 'visiteur en ligne').toUpperCase(), ga.x, oy + os + 6, 1.7);
+    }
+    if (tickerCur) {
+      const k = Math.min(1, (t - tickerAt) / 400);
+      c.globalAlpha = reduce ? 1 : k; c.font = font(400, 16); c.fillStyle = 'rgba(234, 242, 255, .78)'; c.textAlign = 'center';
+      c.fillText(fit(c, tickerCur, ga.w), ga.x + ga.w / 2, ga.y + ga.h - 20 + (1 - k) * 6); c.textAlign = 'left'; c.globalAlpha = 1;
+    }
+    // Cartes
+    if (d) {
+      if (cards.portrait) {
+        todayCard(c, d, padX, cards.y, W - padX * 2, cp, true);
+        const y2 = cards.y + cards.hT + 14;
+        recentCard(c, d, padX, y2, cards.w2, cp, true);
+        topCard(c, d, padX + cards.w2 + 14, y2, cards.w2, cp, true);
+      } else {
+        const g = cp ? 10 : 14;
+        const avail = H - top - bottom;
+        const hs = [todayCard(c, d, 0, 0, cards.w, cp, false), recentCard(c, d, 0, 0, cards.w, cp, false), topCard(c, d, 0, 0, cards.w, cp, false)];
+        if (hs[0] + hs[1] + hs[2] + 2 * g > avail) hs.pop(); // pas la place : sans les plus vendus
+        const total = hs.reduce((a, b) => a + b, 0) + g * (hs.length - 1);
+        let y = top + Math.max(0, (avail - total) / 2);
+        [todayCard, recentCard, topCard].slice(0, hs.length).forEach((fn, i) => { fn(c, d, cards.x, y, cards.w, cp, true); y += hs[i] + g; });
+      }
+    }
+    // Nouvelle commande : grande carte au centre pendant 9 secondes
+    if (toastOrder) {
+      const e = t - toastAt;
+      if (e > 9600) toastOrder = null;
+      else {
+        const a = e < 600 ? e / 600 : e > 9000 ? 1 - (e - 9000) / 600 : 1;
+        const o = toastOrder; const sub = `${o.number}${o.place ? ` · ${o.place}` : ''}`;
+        c.font = font(300, 46); const tw = Math.max(c.measureText(eur(o.total)).width, (c.font = font(400, 15), c.measureText(sub).width), 200);
+        const bw = 38 + 66 + 22 + tw + 38; const bh = 132;
+        const x = (W - bw) / 2; const y = (H - bh) / 2 + (1 - a) * 12;
+        c.globalAlpha = Math.max(0, a);
+        c.save(); c.shadowColor = 'rgba(124, 226, 255, .3)'; c.shadowBlur = 80;
+        rrect(c, x, y, bw, bh, 28); c.fillStyle = 'rgba(10, 26, 52, .92)'; c.fill(); c.restore();
+        c.strokeStyle = 'rgba(124, 226, 255, .35)'; rrect(c, x + 0.5, y + 0.5, bw - 1, bh - 1, 28); c.stroke();
+        c.fillStyle = 'rgba(124, 226, 255, .14)'; c.beginPath(); c.arc(x + 38 + 33, y + bh / 2, 33, 0, Math.PI * 2); c.fill();
+        // sac (icône au trait)
+        c.strokeStyle = '#a9eeff'; c.lineWidth = 2; const ix = x + 38 + 33; const iy = y + bh / 2;
+        rrect(c, ix - 11, iy - 6, 22, 18, 3); c.stroke();
+        c.beginPath(); c.arc(ix, iy - 6, 6, Math.PI, 0); c.stroke(); c.lineWidth = 1;
+        const tx = x + 38 + 66 + 22;
+        c.font = font(600, 12); c.fillStyle = '#a9eeff'; spaced(c, 'NOUVELLE COMMANDE', tx, y + 24, 1.9);
+        c.font = font(300, 46); c.fillStyle = WHITE; c.fillText(eur(o.total), tx, y + 42);
+        c.font = font(400, 15); c.fillStyle = 'rgba(234, 242, 255, .7)'; c.fillText(sub, tx, y + 96);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  // Boucle de la vidéo : environ 30 images par seconde (minuterie plutôt que requestAnimationFrame,
+  // qui peut s'arrêter quand le lecteur vidéo de l'iPad recouvre la page)
+  let vLast = 0;
+  function vLoop() {
+    if (!video) return;
+    const t = performance.now();
+    const dt = vLast ? Math.min(100, t - vLast) : 33; vLast = t;
+    if (ssData) {
+      const ease = 1 - Math.pow(0.996, dt);
+      for (const k of ['sales', 'orders', 'visits']) {
+        const target = ssData.today[k];
+        shown[k] = reduce || Math.abs(target - shown[k]) < 0.5 ? target : shown[k] + (target - shown[k]) * ease;
+      }
+    }
+    videoSize();
+    try { paint(t); } catch (e) { console.error('écran de veille', e); }
+    vTimer = setTimeout(vLoop, 33);
+  }
+
+  function enterVideo() {
+    if (!video) return;
+    const go = () => {
+      try {
+        if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+        else if (video.requestFullscreen) video.requestFullscreen().catch(() => { fullBtn.hidden = false; });
+      } catch { fullBtn.hidden = false; } // refusé (pas de geste) : bouton « Plein écran »
+    };
+    if (video.readyState >= 1) go();
+    else video.addEventListener('loadedmetadata', go, { once: true });
+  }
+  const fullBtn = $('[data-ss-full]');
+  function startVideo() {
+    vCanvas = document.createElement('canvas'); vCtx = vCanvas.getContext('2d');
+    vGlobe = createGlobe(document.createElement('canvas'), { dark: true, scale: 0.4, arcs: true, fixed: true });
+    if (ssData) vGlobe.setData(ssData.live, ssData.past);
+    vW = 0; vLast = 0; vT0 = performance.now();
+    videoSize(); paint(performance.now());
+    vStream = vCanvas.captureStream(30);
+    video = document.createElement('video');
+    video.className = 'ss-video';
+    video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
+    video.srcObject = vStream;
+    ss.appendChild(video);
+    // Sortie du lecteur (bouton « OK » / croix de l'iPad) : on quitte l'écran de veille
+    video.addEventListener('webkitendfullscreen', () => close());
+    // Pendant la vidéo, la version de la page (cachée dessous) s'arrête pour ne pas fatiguer l'iPad
+    const pauseDom = () => { bigGlobe.stop(); cancelAnimationFrame(skyRaf); };
+    video.addEventListener('webkitbeginfullscreen', pauseDom);
+    video.addEventListener('fullscreenchange', () => { if (document.fullscreenElement === video) pauseDom(); });
+    video.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) close(); });
+    document.addEventListener('fullscreenchange', onVideoFs);
+    fullBtn.hidden = true;
+    vLoop();
+    const p = video.play();
+    if (p?.catch) p.catch(() => { fullBtn.hidden = false; });
+    enterVideo();
+  }
+  const onVideoFs = () => { if (video && document.fullscreenElement === video) fullBtn.hidden = true; };
+  function stopVideo() {
+    if (!video) return;
+    clearTimeout(vTimer);
+    document.removeEventListener('fullscreenchange', onVideoFs);
+    const v = video; video = null;
+    vStream?.getTracks().forEach((tr) => tr.stop()); vStream = null;
+    try { if (document.fullscreenElement === v) document.exitFullscreen().catch(() => {}); else v.webkitExitFullscreen?.(); } catch { /* déjà sorti */ }
+    v.pause(); v.srcObject = null; v.remove();
+    vGlobe = null; vCanvas = null; vCtx = null;
+    fullBtn.hidden = true;
+  }
+
   ssBtn.addEventListener('click', open);
   $('[data-ss-close]').addEventListener('click', (e) => { e.stopPropagation(); close(); });
-  // Raccourci : stats?ecran=1 ouvre directement l'écran de veille (pratique en favori sur l'iPad)
-  if (new URLSearchParams(location.search).get('ecran') === '1') open();
+  $('[data-ss-full]').addEventListener('click', (e) => { e.stopPropagation(); enterVideo(); });
+  // Raccourcis : stats?ecran=1 ouvre directement l'écran de veille (pratique en favori sur l'iPad), ecran=video force la vidéo
+  const q = new URLSearchParams(location.search).get('ecran');
+  if (q === '1' || q === 'video') open(null, q === 'video');
 })();
