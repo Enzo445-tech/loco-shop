@@ -540,7 +540,7 @@
     halloween: 'De la brume en bas de l\'écran, des chauves-souris qui traversent de temps en temps, des toiles d\'araignée dans les coins des photos produit, et une araignée qui descend de l\'en-tête une fois par visite (elle remonte si on la touche).',
     newyear: 'Toute la période : des feux d\'artifice dorés, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), et des paillettes dorées à chaque clic. Le 31 décembre : compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, les 10 dernières secondes en grand au milieu, puis à minuit « HAPPY 2027 », confettis et grand final pendant une minute. Le 1er janvier : un court grand final à la première visite.',
     bastille: 'Des feux d\'artifice bleus, blancs et rouges, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), avec régulièrement un bouquet de plusieurs fusées. Tout en bas de la page, on voit seulement les fusées monter.',
-    birthday: 'Ce jour-là, à la première visite de la journée : un grand titre au milieu de l\'écran qui apparaît puis s\'efface, une pluie de confettis noirs et blancs, puis ta petite phrase en bas de l\'écran. Rien ne bloque la visite.',
+    birthday: 'Toute la journée, des confettis noirs et blancs tombent doucement sur le site, comme la neige (sans s\'accumuler). À la première visite de la journée, en plus : un grand titre au milieu de l\'écran qui apparaît puis s\'efface, une salve de confettis, puis ta petite phrase en bas de l\'écran. Rien ne bloque la visite.',
   };
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const parisMd = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { md: `${p.month}-${p.day}`, y: +p.year }; };
@@ -573,6 +573,7 @@
         ? [mdPick('Date de l\'anniversaire', () => e.from, (v) => { e.from = v; }),
           field('Année de création de LOCO Clothings', el('input', { type: 'number', min: 1950, max: 2100, value: e.year || '', placeholder: 'ex. 2023', inputmode: 'numeric',
             oninput: (ev) => { e.year = +ev.target.value || 0; typed(); } }), 'Sert à calculer l\'âge, pour {{age}} dans la phrase.'),
+          level('Quantité de confettis'),
           text('Grand titre (anglais)', () => e.title, (v) => { e.title = v; }, { max: 30, hint: 'Au milieu de l\'écran, environ 4 secondes. {{age}} = l\'âge (ex. « 3 YEARS »). Vide = pas de titre.' }),
           text('Phrase affichée (anglais)', () => e.text, (v) => { e.text = v; }, { multi: true, rows: 2, max: 140, hint: '{{age}} = l\'âge de LOCO Clothings (ex. « LOCO Clothings turns 3 today »). Vide = seulement les confettis.' })]
         : [mdPick('Du', () => e.from, (v) => { e.from = v; }), mdPick('Au (compris)', () => e.until, (v) => { e.until = v; }),

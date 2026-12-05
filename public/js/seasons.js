@@ -587,17 +587,51 @@
     return { off() { clearInterval(iv); if (fw) fw.stop = true; } };
   }
 
-  // ---------- Anniversaire LOCO Clothings : grand titre + confettis noir et blanc, à la première visite du jour ----------
+  // ---------- Anniversaire LOCO Clothings : pluie de confettis toute la journée + grand titre à la première visite du jour ----------
+  // Pluie de confettis noir et blanc toute la journée, comme la neige (ne suit pas le défilement, ne s'accumule pas)
+  function confettiRain(e) {
+    const n = Math.round([0, 30, 65, 120][e.level || 2] * (MOBILE ? 0.55 : 1));
+    const pal = LIGHT ? ['#000', '#555', '#999'] : ['#fff', '#cfcfcf', '#8a8a8a'];
+    const bit = (y) => ({ x: rnd(0, W || innerWidth), y, w: rnd(4, 7), h: rnd(7, 11), vy: rnd(0.7, 1.4), ph: rnd(0, 6.28), sw: rnd(0.4, 1.1),
+      rot: rnd(0, 6.283), vr: rnd(-0.06, 0.06), flip: rnd(0.03, 0.08), c: pal[(Math.random() * pal.length) | 0], a: rnd(0.65, 1) });
+    const bits = Array.from({ length: n }, () => bit(rnd(0, innerHeight)));
+    return add({
+      stop: false,
+      step(k) {
+        for (const b of bits) {
+          b.ph += 0.03 * k; b.rot += b.vr * k;
+          b.y += b.vy * k; b.x += Math.sin(b.ph) * b.sw * 0.5 * k;
+          if (b.y > H + 14) { if (this.stop) { b.dead = true; continue; } Object.assign(b, bit(-14)); }
+          if (b.x < -14) b.x = W + 10; else if (b.x > W + 14) b.x = -10;
+        }
+        return !this.stop || bits.some((b) => !b.dead);
+      },
+      draw() {
+        for (const b of bits) {
+          if (b.dead) continue;
+          ctx.globalAlpha = b.a; ctx.fillStyle = b.c;
+          ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.scale(1, Math.cos(b.ph * b.flip * 40));
+          ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      },
+      off() { this.stop = true; },
+    });
+  }
+
   function birthday(e, preview = false) {
-    if (!preview) { if (store(localStorage, 'loco_fx_bday') === e.day) return null; store(localStorage, 'loco_fx_bday', e.day); }
+    const rain = confettiRain(e);
     const timers = [];
+    const off = () => { rain.off(); timers.forEach(clearTimeout); hidePill(); hideBig(); };
+    // Grand titre, salve de confettis et phrase : une seule fois par jour et par visiteur
+    if (!preview) { if (store(localStorage, 'loco_fx_bday') === e.day) return { off }; store(localStorage, 'loco_fx_bday', e.day); }
     timers.push(setTimeout(() => {
       if (e.title) bigText(e.title, 3800, { glow: 'white' });
       confetti(MOBILE ? 110 : 220);
       timers.push(setTimeout(() => confetti(MOBILE ? 60 : 120), 1400));
       if (e.text) timers.push(setTimeout(() => pill(e.text, 7000), e.title ? 2600 : 0));
     }, preview ? 150 : 900));
-    return { off() { timers.forEach(clearTimeout); hidePill(); hideBig(); parts.length = 0; } };
+    return { off() { off(); parts.length = 0; } };
   }
 
   // ---------- Démarrage ----------
