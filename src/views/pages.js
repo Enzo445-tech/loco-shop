@@ -1,6 +1,7 @@
 import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
 import { breadcrumb, media, money, productGrid, wasPrice } from './layout.js';
+import { giftTile } from './gift.js';
 import { SORTS } from '../db.js';
 import { SECTION_TYPES } from '../theme.js';
 import { parisToDate, reopenAt } from '../special.js';
@@ -60,7 +61,7 @@ const SECTIONS = {
   products: (sec, d) => html`
   <section class="section container">
     ${sec.title ? html`<h2 class="h2 sec-title">${sec.title}</h2>` : ''}
-    ${productGrid(d.products[sec.id] || [])}
+    ${productGrid(d.products[sec.id] || [], sec.gift && d.gift ? giftTile() : '')}
     ${sec.show_button !== false && sec.button_text && sec.button_link ? html`<a class="explore" href="${sec.button_link}"${linkAttrs(sec.button_link)}>${sec.button_text} ${icons.arrowRight()}</a>` : ''}
   </section>`,
   quote: (sec) => (sec.text ? html`<section class="section container quote"><p>${sec.text}</p></section>` : ''),
@@ -181,7 +182,7 @@ export const productsView = ({ products, categories, sort, extra = '' }) => html
   </div>`;
 
 // ---------- Catégorie ----------
-export const categoryView = ({ category, products, sort }) => html`
+export const categoryView = ({ category, products, sort, extra = '' }) => html`
   <div class="container page">
     ${breadcrumb([{ href: '/', label: 'Home' }, { href: '/products', label: 'Products' }, { label: category.name }])}
     <div class="list-head">
@@ -190,7 +191,7 @@ export const categoryView = ({ category, products, sort }) => html`
         ${select('sort', 'Sort by', sortOptions, sort)}
       </form>
     </div>
-    ${productGrid(products)}
+    ${productGrid(products, extra)}
   </div>`;
 
 // ---------- Recherche ----------

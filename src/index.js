@@ -185,7 +185,7 @@ app.get('/', async (c) => {
     ...(s.logo_key ? { logo: origin + media(s.logo_key) } : {}) },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
     potentialAction: { '@type': 'SearchAction', target: `${origin}/search?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }];
-  return c.html(layout(c, { active: 'home', ld, body: homeView({ sections, data: { products, featured } }) }));
+  return c.html(layout(c, { active: 'home', ld, body: homeView({ sections, data: { products, featured, gift: await giftOn(c) } }) }));
 });
 
 app.get('/products', async (c) => {
@@ -196,7 +196,7 @@ app.get('/products', async (c) => {
   }
   const sort = sortParam(c);
   const products = await listProducts(c.env.DB, { sort });
-  return c.html(layout(c, { title: 'Products', active: 'shop', body: productsView({ products, categories: c.get('categories'), sort, extra: await giftOn(c) ? giftTile() : '' }) }));
+  return c.html(layout(c, { title: 'Products', active: 'shop', body: productsView({ products, categories: c.get('categories'), sort, extra: giftSettings(c.get('settings')).in_all && await giftOn(c) ? giftTile() : '' }) }));
 });
 
 app.get('/category/:slug', async (c) => {
@@ -204,7 +204,7 @@ app.get('/category/:slug', async (c) => {
   if (!category) return c.notFound();
   const sort = sortParam(c);
   const products = await listProducts(c.env.DB, { categoryId: category.id, sort });
-  return c.html(layout(c, { title: category.name, active: 'shop', body: categoryView({ category, products, sort }) }));
+  return c.html(layout(c, { title: category.name, active: 'shop', body: categoryView({ category, products, sort, extra: giftSettings(c.get('settings')).cats.includes(category.slug) && await giftOn(c) ? giftTile() : '' }) }));
 });
 
 app.get('/product/:slug', async (c) => {

@@ -99,7 +99,8 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
   // Prolongation des retours des fêtes désactivée ou terminée : la page Holiday Returns et ses liens disparaissent
   const holidayOff = !holidayActive(s);
-  const keepLink = (l) => !(holidayOff && isHolidayLink(l.href, s));
+  const giftHidden = s.gift_cards_on !== '1' && !c.get('preview');
+  const keepLink = (l) => !(holidayOff && isHolidayLink(l.href, s)) && !(giftHidden && /^\/gift-card(?:[?#]|$)/.test(l.href || ''));
   const banner = s.banner_enabled === '1'
     ? bannerMessages(s).filter((m) => m.text && keepLink({ href: m.link })).map((m) => ({ ...m, text: fillHolidayDates(m.text, s) }))
     : [];

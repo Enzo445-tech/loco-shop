@@ -428,6 +428,7 @@
       body.push(select('Produits affichés', [['featured', 'Produits « mis en avant »'], ['newest', 'Les plus récents'], ['category', "Ceux d'une catégorie"], ['all', 'Tous les produits']], () => s.source, (v) => { s.source = v; }, { rerender: true, hint: s.source === 'featured' ? 'Coche « Mis en avant sur l\'accueil » dans la fiche d\'un produit pour l\'afficher ici.' : null }));
       if (s.source === 'category') body.push(select('Catégorie', [['', '— Choisir —'], ...data.categories.map((c) => [c.slug, c.name])], () => s.category, (v) => { s.category = v; }));
       body.push(select('Nombre maximum', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12'], [16, '16'], [24, '24']], () => s.limit, (v) => { s.limit = +v; }));
+      body.push(toggle('Ajouter la carte cadeau à la fin (si elle est en vente)', () => s.gift === true, (v) => { s.gift = v; }));
       body.push(toggle('Afficher le lien en dessous (avec la flèche)', () => s.show_button !== false, (v) => { s.show_button = v; }, { rerender: true }));
       if (s.show_button !== false) {
         body.push(text('Texte du lien', () => s.button_text, (v) => { s.button_text = v; }, { max: 40, field: 'button', ph: 'ex. Explore Products' }));

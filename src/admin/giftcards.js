@@ -31,7 +31,7 @@ const sendInfo = (k) => (k.send_status === 'none' ? 'Pas d\'envoi (remise à la 
   : k.send_status && !['sent', 'disabled'].includes(k.send_status) ? `Pas encore partie (${k.send_status === 'not_configured' ? 'Brevo non relié' : 'erreur d\'envoi'}, ${k.send_tries} essai${k.send_tries > 1 ? 's' : ''})`
   : k.send_at ? `Prévue le ${dt(k.send_at)}` : '—');
 
-const listView = ({ cards, k, g, q, f, test }) => html`
+const listView = ({ cards, k, g, q, f, test, cats = [] }) => html`
   <header class="ph"><div><h1>Cartes cadeaux</h1><p class="muted">Vendues sur le site ou créées par toi.</p></div>
     <div class="ph-actions"><a class="btn" href="/gift-card" target="_blank" rel="noopener">${icon('external')}Voir la page</a><a class="btn primary" href="/admin/gift-cards/new">${icon('plus')}Créer une carte</a></div></header>
   <section class="kpis pm-k4">
@@ -43,8 +43,16 @@ const listView = ({ cards, k, g, q, f, test }) => html`
   <section class="card">
     <h2>Vente sur le site</h2>
     <form method="post" action="/admin/gift-cards/settings" class="gcs-form">
-      <label class="switch-row"><input type="checkbox" name="on" value="1" ${g.on ? raw('checked') : ''}><span><b>Proposer les cartes cadeaux sur le site</b><small>Page <a href="/gift-card" target="_blank" rel="noopener">/gift-card</a> : 25 €, 50 € ou 100 €. Ajoute-la à ton menu dans l'éditeur (« Carte cadeau » dans la liste des liens). Tant que c'est décoché, la page n'est visible que par toi.</small></span></label>
+      <label class="switch-row"><input type="checkbox" name="on" value="1" ${g.on ? raw('checked') : ''}><span><b>Proposer les cartes cadeaux sur le site</b><small>Son lien : <a href="/gift-card" target="_blank" rel="noopener">/gift-card</a> (25 €, 50 € ou 100 €). Tant que c'est décoché, elle n'est visible que par toi.</small></span></label>
       <label class="fld gcs-months"><span>Durée de validité</span><select name="months">${[6, 12, 24, 36].map((m) => html`<option value="${m}" ${m === g.months ? raw('selected') : ''}>${m} mois</option>`)}</select></label>
+      <div class="gcs-where">
+        <p class="gcs-wt">Où elle apparaît, comme un article</p>
+        <label class="check"><input type="checkbox" name="in_all" value="1" ${g.in_all ? raw('checked') : ''}><span>Dans la boutique (« Explore Products », en dernier)</span></label>
+        <label class="check"><input type="checkbox" name="in_menu" value="1" ${g.in_menu ? raw('checked') : ''}><span>Dans le menu déroulant « Shop » (« GIFT CARD », sous les catégories)</span></label>
+        ${cats.length ? html`<p class="gcs-wt sub">Aussi dans ces catégories</p>
+        <div class="gcs-cats">${cats.map((ct) => html`<label class="check"><input type="checkbox" name="cat" value="${ct.slug}" ${g.cats.includes(ct.slug) ? raw('checked') : ''}><span>${ct.name}</span></label>`)}</div>` : ''}
+        <p class="hint">Sur l'accueil : dans l'éditeur, ouvre une section « Produits » et coche « Ajouter la carte cadeau à la fin ». Tu peux aussi ajouter le lien « Carte cadeau » n'importe où dans tes menus.</p>
+      </div>
       <button class="btn primary" type="submit">Enregistrer</button>
     </form>
   </section>
@@ -187,15 +195,19 @@ export function giftCardRoutes(admin, page) {
       FROM gift_cards WHERE status != 'pending'${t}`).first();
     k.used = (await db.prepare(`SELECT coalesce(-sum(e.amount_cents), 0) n FROM gift_card_events e JOIN gift_cards g ON g.id = e.card_id
       WHERE (e.kind IN ('use', 'release') OR (e.kind = 'refund' AND e.order_id IS NOT NULL))${t.replace('test', 'g.test')}`).first()).n;
-    return page(c, { title: 'Cartes cadeaux', active: 'gift', body: listView({ cards, k, g: giftSettings(s), q, f, test }) });
+    return page(c, { title: 'Cartes cadeaux', active: 'gift', body: listView({ cards, k, g: giftSettings(s), q, f, test, cats: (await c.env.DB.prepare('SELECT slug, name FROM categories ORDER BY position, name').all()).results }) });
   });
 
   admin.post('/gift-cards/settings', async (c) => {
-    const f = await c.req.parseBody();
+    const f = await c.req.parseBody({ all: true });
+    const known = (await c.env.DB.prepare('SELECT slug FROM categories').all()).results.map((r) => r.slug);
+    const cats = [].concat(f.cat || []).filter((x) => known.includes(x)).slice(0, 50);
+    const set = (k, v) => c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v);
     const months = [6, 12, 24, 36].includes(Number(f.months)) ? String(Number(f.months)) : '12';
     await c.env.DB.batch([
       c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('gift_cards_on', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(f.on ? '1' : '0'),
       c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('gift_validity_months', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(months),
+      set('gift_in_all', f.in_all ? '1' : '0'), set('gift_in_menu', f.in_menu ? '1' : '0'), set('gift_in_categories', JSON.stringify(cats)),
     ]);
     return c.redirect(`/admin/gift-cards?okt=${encodeURIComponent(f.on ? 'Enregistré : les cartes cadeaux sont en vente sur le site.' : 'Enregistré : la page des cartes cadeaux est masquée.')}`, 303);
   });

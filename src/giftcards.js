@@ -21,6 +21,10 @@ export const tierOf = (cents) => (cents >= 10000 ? 'black' : cents >= 5000 ? 'so
 export const giftSettings = (s = {}) => ({
   on: s.gift_cards_on === '1',
   months: [6, 12, 24, 36].includes(Number(s.gift_validity_months)) ? Number(s.gift_validity_months) : 12,
+  // Où la carte apparaît comme un article : boutique (tous les produits), menu Shop, catégories choisies
+  in_all: s.gift_in_all !== '0',
+  in_menu: s.gift_in_menu !== '0',
+  cats: (() => { try { const a = JSON.parse(s.gift_in_categories || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 50) : []; } catch { return []; } })(),
 });
 
 const nowSql = () => new Date().toISOString().slice(0, 19).replace('T', ' ');

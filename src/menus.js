@@ -57,6 +57,10 @@ export function headerMenu(settings, categories) {
   return parse(settings.menu_header, cleanHeader, DEFAULT_HEADER).map((i) => {
     const children = [...(i.children || [])];
     if (i.auto_categories) for (const c of categories) children.push({ label: c.name, href: `/category/${c.slug}` });
+    // Carte cadeau en fin de menu Shop (si elle est en vente et que l'option est cochée)
+    if (i.auto_categories && settings.gift_cards_on === '1' && settings.gift_in_menu !== '0' && !children.some((ch) => ch.href === '/gift-card')) {
+      children.push({ label: 'GIFT CARD', href: '/gift-card' });
+    }
     return { ...i, children };
   });
 }
