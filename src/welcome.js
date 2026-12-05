@@ -86,7 +86,7 @@ export function termsLine(w) {
   return [w.first_order ? 'First order only' : 'One code per email', w.valid_days ? `${w.valid_days} days` : '', w.min_cents ? `min. ${eur(w.min_cents)}` : ''].filter(Boolean).join(' · ');
 }
 // Pages où la pop-up ne s'ouvre jamais (paiement, commande, retours, pages légales…)
-export const WELCOME_SKIP = /^\/(cart|checkout|order\/|returns|messages\/|welcome\/|contact|cookie-policy|page\/(terms|privacy|cookie|legal|cgv)|__closed|404)/;
+export const WELCOME_SKIP = /^\/(cart|checkout|order\/|gift\/|gift-card|returns|messages\/|welcome\/|contact|cookie-policy|page\/(terms|privacy|cookie|legal|cgv)|__closed|404)/;
 
 // ---------- Adresses ----------
 // Une seule inscription par boîte : « emma+1@… » et « e.m.m.a@gmail.com » comptent comme « emma@gmail.com »

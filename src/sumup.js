@@ -15,7 +15,8 @@ export const isTestMode = (settings) => settings?.payment_test_mode === '1';
 
 async function call(env, method, path, body) {
   if (!env.SUMUP_API_KEY) throw new SumUpError('SumUp API key is missing', 0);
-  const res = await fetch(API + path, {
+  // SUMUP_API_BASE (facultatif) : faux SumUp local pour les tests
+  const res = await fetch((env.SUMUP_API_BASE || API) + path, {
     method,
     headers: {
       authorization: `Bearer ${env.SUMUP_API_KEY}`,

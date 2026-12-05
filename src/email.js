@@ -46,6 +46,12 @@ export const VARS = {
   welcome_code: 'Code de bienvenue',
   welcome_offer: 'Réduction (ex. 10% off)',
   welcome_expires: 'Date de fin du code',
+  gift_amount: 'Montant de la carte cadeau',
+  gift_from: 'De (acheteur de la carte)',
+  gift_to: 'Pour (destinataire de la carte)',
+  gift_to_email: 'E-mail du destinataire',
+  gift_send_date: 'Date d\'envoi de la carte',
+  gift_expires: 'Fin de validité de la carte',
 };
 
 const P = (...lines) => lines.map((l) => `<p>${l}</p>`).join('');
@@ -269,6 +275,30 @@ export const TEMPLATES = {
       button_label: 'Unlock my code',
       },
     },
+  gift_received: {
+    group: 'client', label: 'Carte cadeau reçue (destinataire)', icon: 'gift',
+    when: 'Le jour d\'envoi choisi par l\'acheteur (le matin, heure de Paris), à la personne qui reçoit la carte. Rien n\'est dévoilé : le bouton ouvre la page du cadeau.',
+    vars: ['gift_to', 'gift_from', 'gift_amount', 'shop_name'],
+    button: 'gift',
+    d: {
+      subject: 'Someone sent you something.',
+      heading: 'Someone sent you something.',
+      body: P('Hi {{gift_to}},', '{{gift_from}} sent you a gift from LOCO Clothings.', 'Open it when you\'re ready.'),
+      button_label: 'Open my gift',
+    },
+  },
+  gift_purchased: {
+    group: 'client', label: 'Carte cadeau achetée (acheteur)', icon: 'gift',
+    when: 'Dès que le paiement d\'une carte cadeau est validé, à la personne qui l\'a achetée.',
+    vars: ['gift_from', 'gift_to', 'gift_to_email', 'gift_amount', 'gift_send_date', 'gift_expires', 'shop_name'],
+    button: 'gift_order',
+    d: {
+      subject: 'Your gift card for {{gift_to}} is ready',
+      heading: 'Thank you, {{gift_from}}.',
+      body: P('Your <strong>{{gift_amount}}</strong> LOCO Clothings gift card for <strong>{{gift_to}}</strong> is paid.', 'It will be sent to {{gift_to_email}} on {{gift_send_date}}, in the morning (Paris time). The code is only revealed to {{gift_to}}: it stays a surprise.', 'It can be used on everything, in several orders, until {{gift_expires}}.'),
+      button_label: 'View my gift card',
+    },
+  },
   shop_reopened: {
     group: 'client', label: 'Réouverture de la boutique (liste d\'attente)', icon: 'home',
     when: 'Quand la boutique rouvre (à la date programmée, ou quand tu la rouvres toi-même), à chaque personne inscrite sur la page « boutique fermée » (une seule fois).',
@@ -291,6 +321,18 @@ export const TEMPLATES = {
       heading: 'Ta semaine en bref',
       body: P('Voici ta semaine {{week_range}}.', '{{items}}', 'Bonne semaine !'),
       button_label: 'Ouvrir l\'admin',
+    },
+  },
+  admin_gift_sold: {
+    group: 'admin', label: 'Carte cadeau vendue', icon: 'gift',
+    when: 'Quand quelqu\'un achète une carte cadeau sur le site.',
+    vars: ['gift_amount', 'gift_from', 'gift_to', 'gift_send_date'],
+    button: 'admin_gift',
+    d: {
+      subject: 'Carte cadeau vendue : {{gift_amount}}',
+      heading: 'Carte cadeau vendue',
+      body: P('<strong>{{gift_from}}</strong> vient d\'acheter une carte cadeau de <strong>{{gift_amount}}</strong> pour {{gift_to}}.', 'Envoi prévu le {{gift_send_date}}.'),
+      button_label: 'Voir la carte',
     },
   },
   admin_new_message: {
@@ -420,6 +462,7 @@ export function orderVars(settings, order, fr = false) {
       ...(order.discount_cents ? [[fr ? 'Remise' : 'Discount', `−${money(order.discount_cents)}`]] : []),
       ...(order.address1 || order.shipping_cents ? [[fr ? 'Livraison' : 'Shipping', order.shipping_cents ? money(order.shipping_cents) : (fr ? 'Offerte' : 'Free')]] : []),
       ['Total', money(order.total_cents), true],
+      ...(order.gift_cents ? [[fr ? 'Payé avec la carte cadeau' : 'Paid with gift card', `−${money(order.gift_cents)}`], [fr ? 'Payé par carte bancaire' : 'Paid by card', money(order.total_cents - order.gift_cents)]] : []),
     ]), items_text: items.map((i) => `${i.qty} × ${i.name}${i.label ? ` (${i.label})` : ''}`).join('\n'),
     _order_url: order.token ? `${base}/order/${order.token}` : '', _tracking_url: order.tracking_url || '', _admin_order: `${base}/admin/orders/${order.id}`,
   };
@@ -427,7 +470,7 @@ export function orderVars(settings, order, fr = false) {
 
 export const buttonUrlFor = (tpl, vars, base) => ({
   order: vars._order_url, tracking: vars._tracking_url || vars._order_url, admin_order: vars._admin_order,
-  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`, drop: vars._drop_url, shop: vars._shop_url, welcome_confirm: vars._confirm_url,
+  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`, drop: vars._drop_url, shop: vars._shop_url, welcome_confirm: vars._confirm_url, gift: vars._gift_url, gift_order: vars._gift_order_url, admin_gift: vars._admin_gift,
 }[tpl.button] || '');
 
 // Exemple pour l'aperçu et l'e-mail de test : dernière vraie commande si possible
@@ -465,6 +508,13 @@ export async function sampleVars(db, settings, key) {
     Object.assign(v, welcomeVars(settings, w, key === 'welcome_code'
       ? { code: `${w.prefix}-7K2M9Q`, ends: w.valid_days ? new Date(Date.now() + w.valid_days * 864e5).toISOString().slice(0, 19).replace('T', ' ') : null }
       : { confirmUrl: `${siteUrl(settings)}/welcome/0123456789abcdef0123456789abcdef` }));
+  }
+  if (key.startsWith('gift_') || key === 'admin_gift_sold') {
+    const { giftVars } = await import('./giftcards.js');
+    const card = await db.prepare("SELECT * FROM gift_cards WHERE status != 'pending' ORDER BY id DESC LIMIT 1").first()
+      || { id: 1, token: '0'.repeat(32), reveal_token: '0'.repeat(32), amount_cents: 5000, buyer_name: 'Thomas', buyer_email: 'thomas@example.com', to_name: 'Léa', to_email: 'lea@example.com',
+        send_on: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), expires_at: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 19).replace('T', ' '), last4: '9QXP' };
+    Object.assign(v, giftVars(settings, card, fr));
   }
   if (key === 'shop_reopened') {
     const { dropVars } = await import('./waitlist.js');

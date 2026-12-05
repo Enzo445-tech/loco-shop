@@ -29,6 +29,8 @@ import { pickupOf } from '../shipping.js';
 import { accountingRoutes, orderDocsCard } from './accounting.js';
 import { waitlistRoutes } from './waitlist.js';
 import { welcomeRoutes } from './welcome.js';
+import { giftCardRoutes } from './giftcards.js';
+import { creditOrder } from '../giftcards.js';
 import { documentsOf, syncInvoices } from '../invoices.js';
 import { addEvent, cancelLabel, hasLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
 
@@ -335,7 +337,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   const amount = Math.round(parseFloat(String(f.amount || '').replace(/\s|€/g, '').replace(',', '.')) * 100);
   const fail = (msg) => back(c, order.id, 'err=' + encodeURIComponent(msg));
   const manual = ['manual', 'demo'].includes(order.source); // démo : remboursement seulement enregistré
-  if ((!order.sumup_transaction_id && !manual) || ['pending', 'refunded', 'cancelled'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
+  if ((!order.sumup_transaction_id && !manual && !order.gift_cents) || ['pending', 'refunded', 'cancelled'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
   // Articles choisis (jamais plus que ce qui reste à rembourser)
   const picked = [];
   for (const i of order.items) {
@@ -347,15 +349,20 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   if (!picked.length && !shipping && !Number.isFinite(amount)) return fail('Choisis au moins un article.');
   if (!Number.isFinite(amount) || amount <= 0) return fail('Montant invalide.');
   if (amount > refundable) return fail(`Le montant dépasse ce qui reste remboursable (${(refundable / 100).toFixed(2).replace('.', ',')} €).`);
-  const full = amount === refundable;
+  // Carte cadeau : l'argent payé par carte bancaire est remboursé d'abord, le reste revient sur la carte cadeau
+  const paidByCard = order.total_cents - (order.gift_cents || 0);
+  const cardLeft = Math.max(0, paidByCard - ((order.refunded_cents || 0) - (order.gift_refunded_cents || 0)));
+  const toCard = Math.min(amount, cardLeft);
+  const toGift = amount - toCard;
   // Commande manuelle : payée hors site, le remboursement est seulement enregistré ici
-  if (!manual) try {
+  if (!manual && toCard > 0) try {
     // Remboursement total sans montant : SumUp rembourse tout ce qui reste
-    await refundTransaction(c.env, order.sumup_transaction_id, full && !order.refunded_cents ? undefined : amount);
+    await refundTransaction(c.env, order.sumup_transaction_id, toCard === paidByCard && !order.refunded_cents ? undefined : toCard);
   } catch (e) {
     console.error('refund', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
     return fail(`SumUp a refusé le remboursement : ${e.message.replace(/^SumUp: /, '')}`);
   }
+  if (toGift > 0) await creditOrder(db, order, toGift, `Remboursement de la commande ${order.number || ''}`.trim());
   const done = order.refunded_cents + amount >= order.total_cents;
   const restock = Boolean(f.restock);
   await db.batch([
@@ -368,6 +375,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   await addEvent(db, order.id, 'refund', `Remboursement${manual ? ' hors site' : ''} de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
   await syncInvoices(c.env, order.id).catch((e) => console.error('credit note', e)); // avoir
   later(c, notifyOrder(c.env, 'order_refunded', order.id, { refund_cents: amount }));
+  if (toGift > 0) return back(c, order.id, 'okt=' + encodeURIComponent(`Remboursement fait : ${toCard ? `${(toCard / 100).toFixed(2).replace('.', ',')} € sur la carte bancaire (SumUp) et ` : ''}${(toGift / 100).toFixed(2).replace('.', ',')} € remis sur la carte cadeau.`));
   return back(c, order.id, manual ? 'ok=refunded_manual' : 'ok=refunded');
 });
 
@@ -427,6 +435,7 @@ returnRoutes(admin, page);
 customerRoutes(admin, page);
 waitlistRoutes(admin, page);
 welcomeRoutes(admin, page);
+giftCardRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);

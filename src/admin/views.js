@@ -23,6 +23,7 @@ export const ICONS = {
   grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   marquee: '<path d="M3 7h18M3 17h18"/><path d="M6 12h8M16.5 9.5 19 12l-2.5 2.5"/>',
   spacer: '<path d="M4 4h16M4 20h16"/><path d="M12 7.5v9M9.5 10 12 7.5 14.5 10M9.5 14 12 16.5 14.5 14"/>',
+  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.5h14V12M12 8v12.5"/><path d="M12 8c-1.5-3.5-5.5-4-5.5-1.5S10 8 12 8zM12 8c1.5-3.5 5.5-4 5.5-1.5S14 8 12 8z"/>',
   ledger: '<path d="M5 3.5h11.5a2 2 0 0 1 2 2v15H7a2 2 0 0 1-2-2v-15z"/><path d="M5 18.5a2 2 0 0 1 2-2h11.5M9 8h6M9 11.5h4"/>',
   receipt: '<path d="M6 3h12v18l-2.5-1.5L13 21l-2.5-1.5L8 21l-2-1.5V3z"/><path d="M9 8h6M9 11.5h6M9 15h3"/>',
   tablet: '<rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
@@ -117,8 +118,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=59">
-<script src="/admin-assets/admin.js?v=31" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=60">
+<script src="/admin-assets/admin.js?v=32" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -150,6 +151,7 @@ ${iconScript}
       ${nav('/admin/customers', 'customers', 'Clients')}
       ${nav('/admin/stats', 'chart', 'Statistiques')}
       ${nav('/admin/offers', 'promos', 'Offres')}
+      ${nav('/admin/gift-cards', 'gift', 'Cartes cadeaux')}
       ${nav('/admin/accounting', 'ledger', 'Comptabilité')}
       ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
       ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
@@ -187,7 +189,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=59"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=60"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -351,6 +353,8 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', docsCard =
           ${offersOf(o).length ? html`<dt>Offres appliquées</dt><dd>${offersOf(o).join(', ')}</dd>` : ''}
           <dt>Livraison${o.shipping_method ? ` (${o.shipping_method})` : ''}</dt><dd>${o.shipping_cents ? eur(o.shipping_cents) : 'Gratuite'}</dd>
           <dt class="t">Total</dt><dd class="t">${eur(o.total_cents)}</dd>
+          ${o.gift_cents ? html`<dt>Payé avec la <a href="/admin/gift-cards/${o.gift_card_id}">carte cadeau</a></dt><dd>${eur(o.gift_cents)}${o.gift_refunded_cents ? html`<br><small class="muted">dont ${eur(o.gift_refunded_cents)} remis sur la carte</small>` : ''}</dd>
+            <dt>Payé par carte bancaire</dt><dd>${eur(o.total_cents - o.gift_cents)}</dd>` : ''}
           ${o.refunded_cents ? html`<dt class="neg">Remboursé</dt><dd class="neg">−${eur(o.refunded_cents)}</dd>` : ''}
         </dl>
       </section>

@@ -80,7 +80,7 @@
   const PRODUCT = '__product';
   const opt = (label, href) => el('option', { value: href }, label);
   pick.append(
-    el('optgroup', { label: 'Pages principales' }, opt('Accueil', '/'), opt('Tous les produits', '/products'), opt('Contact', '/contact'), opt('Retours', '/returns'), opt('Panier', '/cart')),
+    el('optgroup', { label: 'Pages principales' }, opt('Accueil', '/'), opt('Tous les produits', '/products'), opt('Contact', '/contact'), opt('Retours', '/returns'), opt('Carte cadeau', '/gift-card'), opt('Panier', '/cart')),
     data.categories.length ? el('optgroup', { label: 'Catégories' }, data.categories.map((c) => opt(c.name, `/category/${c.slug}`))) : null,
     data.products.length ? el('optgroup', { label: 'Produits' }, opt('Fiche produit', PRODUCT)) : null,
     el('optgroup', { label: 'Pages' }, data.pages.map((p) => opt(p.title, p.href))),
@@ -232,8 +232,8 @@
   // Choix d'une destination de lien, avec recherche
   function destName(href) {
     if (!href) return null;
-    const main = { '/': 'Accueil', '/products': 'Tous les produits', '/contact': 'Contact', '/returns': 'Retours', '/cart': 'Panier', '/search': 'Recherche' };
-    if (main[href]) return [{ '/': 'home', '/products': 'bag', '/contact': 'mail', '/returns': 'returns', '/cart': 'cart', '/search': 'search' }[href], main[href]];
+    const main = { '/': 'Accueil', '/products': 'Tous les produits', '/contact': 'Contact', '/returns': 'Retours', '/gift-card': 'Carte cadeau', '/cart': 'Panier', '/search': 'Recherche' };
+    if (main[href]) return [{ '/': 'home', '/products': 'bag', '/contact': 'mail', '/returns': 'returns', '/gift-card': 'gift', '/cart': 'cart', '/search': 'search' }[href], main[href]];
     let m = href.match(/^\/category\/(.+)$/); if (m) { const c = data.categories.find((x) => x.slug === m[1]); return ['folder', `Catégorie · ${c ? c.name : m[1]}`]; }
     m = href.match(/^\/product\/(.+)$/); if (m) { const p = data.products.find((x) => x.slug === m[1]); return ['products', `Produit · ${p ? p.name : m[1]}`]; }
     const pg = data.pages.find((x) => x.href === href); if (pg) return ['pages', `Page · ${pg.title}`];
@@ -256,7 +256,7 @@
         const fill = (q = '') => {
           const ok = (t) => t.toLowerCase().includes(q.toLowerCase());
           const groups = [
-            ['Pages principales', [['home', 'Accueil', '/'], ['bag', 'Tous les produits', '/products'], ['mail', 'Contact', '/contact'], ['returns', 'Retours', '/returns']]],
+            ['Pages principales', [['home', 'Accueil', '/'], ['bag', 'Tous les produits', '/products'], ['mail', 'Contact', '/contact'], ['returns', 'Retours', '/returns'], ['gift', 'Carte cadeau', '/gift-card']]],
             ['Catégories', data.categories.map((c) => ['folder', c.name, `/category/${c.slug}`])],
             ['Produits', data.products.map((p) => ['products', p.name, `/product/${p.slug}`, p.img])],
             ['Pages', data.pages.map((p) => ['pages', p.title, p.href])],

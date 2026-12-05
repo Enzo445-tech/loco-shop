@@ -3,8 +3,8 @@
 // Usage : node seed/legal-pages.mjs > fichier.sql  puis  wrangler d1 execute DB --remote --file fichier.sql
 import { returnConditionsHtml, RETURN_WINDOW_DAYS } from '../src/legal.js';
 
-const UPDATED = 'December 3, 2026';
-const UPDATED_PRIVACY = 'December 5, 2026'; // confidentialité + cookies (liste d'attente, pop-up de bienvenue)
+const UPDATED = 'December 5, 2026'; // CGV (cartes cadeaux)
+const UPDATED_PRIVACY = 'December 5, 2026'; // confidentialité + cookies (liste d'attente, pop-up de bienvenue, cartes cadeaux)
 
 export const TERMS = `
 <p><em>Last updated: ${UPDATED}</em></p>
@@ -31,16 +31,20 @@ export const TERMS = `
 <h2>5. Return conditions</h2>
 ${returnConditionsHtml()}
 
-<h2>6. Liability and guarantees</h2>
+<h2>6. Gift cards</h2>
+<p>LOCO Clothings gift cards are sold on our website and sent by email to the person you choose, on the day you choose. They can be used on the whole website, in one or several orders, until the date shown on the card. They can also be used to pay for shipping, and together with a discount code. If a gift card does not cover the full amount of an order, the rest is paid by card.</p>
+<ul><li>A gift card cannot be exchanged for cash, and any balance left after its expiry date is lost.</li><li>Please keep your code safe and treat it like cash: anyone who knows it can use it. We cannot replace a balance that was used with your code.</li><li>You may cancel the purchase of a gift card within ${RETURN_WINDOW_DAYS} days, as long as it has not been used, by contacting us through the <a href="/contact">Contact page</a>. You are then refunded on the card you paid with.</li><li>If an order paid with a gift card is refunded, the amount paid with the gift card goes back to the gift card.</li><li>We may cancel a gift card obtained fraudulently.</li></ul>
+
+<h2>7. Liability and guarantees</h2>
 <p>We do our best to keep the information on the website accurate, but we cannot guarantee that it is free of errors. Your statutory consumer rights remain fully protected, including the legal guarantee of conformity (Articles L.217-1 et seq. of the French Consumer Code) and the guarantee against hidden defects (Articles 1641 et seq. of the French Civil Code).</p>
 
-<h2>7. Personal data</h2>
+<h2>8. Personal data</h2>
 <p>How we use your data is explained in our <a href="/page/privacy-policy">Privacy Policy</a> and our <a href="/cookie-policy">Cookie Policy</a>.</p>
 
-<h2>8. Severability</h2>
+<h2>9. Severability</h2>
 <p>If any provision of these Terms is found void or unenforceable, the other provisions remain valid.</p>
 
-<h2>9. Governing law and disputes</h2>
+<h2>10. Governing law and disputes</h2>
 <p>These Terms are governed by French law. In case of a dispute, please contact us first so we can find an amicable solution. You may also refer to a consumer mediator, free of charge, in accordance with Articles L.611-1 et seq. of the French Consumer Code.</p>
 `.trim();
 
@@ -51,6 +55,7 @@ export const PRIVACY = `
 <h2>Data we collect</h2>
 <ul>
 <li><strong>When you order:</strong> name, email address, phone number, shipping address, the pickup point you choose (if any), the products you buy and your order history. Card details are entered on SumUp's secure payment form: we never see or store them.</li>
+<li><strong>When you buy a gift card:</strong> your name and email address, the first name and email address of the person you are offering it to, your message and the sending date. If someone offers you a gift card, we receive your first name and email address from them, only to send you the card. Card details are entered on SumUp's secure payment form.</li>
 <li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
 <li><strong>When you contact us:</strong> your name, email address and message.</li>
 <li><strong>When you join a waiting list</strong> (the email field under a countdown): your email address and the release you want to hear about. We send you a single email when it becomes available, then nothing else.</li>
@@ -63,6 +68,7 @@ export const PRIVACY = `
 <h2>Why we use it</h2>
 <ul>
 <li>To process, ship and follow up your orders, returns and refunds (performance of the contract).</li>
+<li>To send a gift card to the person it is for, on the day chosen by the buyer, and to manage its balance (performance of the contract).</li>
 <li>To answer your messages (your request).</li>
 <li>To tell you when a release you asked about becomes available (your consent, given by joining the waiting list).</li>
 <li>To send you your welcome discount code and make sure it is used once, by you (your request). If you tick the box, to send you news, drops and private sales by email (your consent, which you can withdraw at any time through our contact form).</li>
@@ -95,6 +101,7 @@ export const PRIVACY = `
 <h2>How long we keep it</h2>
 <ul>
 <li>Orders and invoices: 10 years, as required by French accounting law.</li>
+<li>Gift cards and their history (including names, email addresses and message): 10 years, as part of our accounting records. Gift card purchases that were never paid are deleted after 7 days.</li>
 <li>Return requests, videos and photos: up to 3 years after the request is closed.</li>
 <li>Contact messages: up to 3 years after our last exchange.</li>
 <li>Waiting lists: your email address is deleted 6 months after the release, or earlier if you ask us.</li>
@@ -124,7 +131,7 @@ export const COOKIES = `
 <h2>What we store</h2>
 <ul>
 <li><strong>Your cart</strong> (loco_cart, stored in your browser): remembers the items in your cart. Kept until you empty your cart or clear your browser data.</li>
-<li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout, your discount code and the pickup point you chose if you go back a step. Deleted when you close the tab.</li>
+<li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout or on the gift card page, your discount code or gift card code and the pickup point you chose if you go back a step. Deleted when you close the tab.</li>
 <li><strong>Waiting list</strong> (loco_wl_…, stored in your browser): remembers that you already joined a waiting list, so the form shows a confirmation instead of asking again.</li>
 <li><strong>Welcome pop-up</strong> (loco_welcome, stored in your browser): remembers that you closed the welcome pop-up or already received your code, so it does not appear on every page.</li>
 <li><strong>Units</strong> (loco_unit, stored in your browser): remembers whether you prefer centimetres or inches in the size details of a product.</li>

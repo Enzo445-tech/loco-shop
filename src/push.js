@@ -126,6 +126,9 @@ export function pushFromEmail(key, vars) {
   if (key === 'admin_new_order') {
     return ['order', { title: `Nouvelle commande ${vars.order_number || ''}`.trim(), body: `${vars.order_total || ''} · ${[vars.first_name, vars.last_name].filter(Boolean).join(' ')}`, url: path(vars._admin_order), tag: `order-${vars.order_number}`, sound: 'cash' }];
   }
+  if (key === 'admin_gift_sold') {
+    return ['order', { title: `Carte cadeau vendue : ${vars.gift_amount || ''}`.trim(), body: `${vars.gift_from || ''} pour ${vars.gift_to || ''}`, url: path(vars._admin_gift), tag: 'gift', sound: 'cash' }];
+  }
   if (key === 'admin_new_message') {
     return ['message', { title: `Message de ${vars.message_name || 'un client'}`, body: String(vars.message_subject || '').slice(0, 120), url: vars._admin_message ? path(vars._admin_message) : '/admin/messages', tag: 'message' }];
   }

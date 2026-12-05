@@ -1377,3 +1377,17 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration('/admi
     go.disabled = true; go.classList.add('busy'); go.lastChild.textContent = 'Suppression en cours…';
   });
 })();
+
+// ---------- Cartes cadeaux : création à la main ----------
+(() => {
+  const f = document.querySelector('[data-gc-new]');
+  if (!f) return;
+  const amount = f.querySelector('[data-gc-amount]');
+  f.addEventListener('change', (e) => { if (e.target.name === 'preset') amount.value = e.target.value; });
+  amount.addEventListener('input', () => { f.querySelectorAll('input[name=preset]').forEach((r) => { r.checked = r.value === amount.value.trim(); }); });
+  const send = f.querySelector('[data-gc-send]');
+  const box = f.querySelector('[data-gc-sendbox]');
+  const sync = () => { box.hidden = !send.checked; box.querySelectorAll('input').forEach((i) => { i.required = send.checked; }); };
+  send.addEventListener('change', sync);
+  sync();
+})();

@@ -55,9 +55,17 @@ async function invoiceData(db, o, s) {
     shipping_name: o.shipping_method || '',
     total: o.total_cents,
     vat_free: vatFree(s),
-    payment: o.source === 'manual' ? (o.payment_method || 'Autre') : CARD,
+    payment: paymentOf(o),
   };
 }
+
+// Moyen de paiement écrit sur la facture (carte cadeau : montant de chaque part)
+const paymentOf = (o) => {
+  if (o.source === 'manual') return o.payment_method || 'Autre';
+  if (!o.gift_cents) return CARD;
+  const rest = o.total_cents - o.gift_cents;
+  return rest > 0 ? `${CARD} ${eur(rest)} + carte cadeau ${eur(o.gift_cents)}` : `Carte cadeau ${eur(o.gift_cents)}`;
+};
 
 // Description du dernier remboursement (texte de l'historique : « Remboursement de 12,00 € (partiel) — 1 × Collier »)
 async function refundInfo(db, orderId) {
@@ -88,7 +96,7 @@ export async function syncInvoices(env, orderId = null) {
     const r = await refundInfo(db, o.id);
     await issue(db, { kind: 'credit', order: o, amount, cover: o.refunded_cents, at: r.at || new Date(),
       data: { order: orderNumber(o.id), invoice: o.invoice_number, customer: customerOf(o), what: r.what, total: amount, vat_free: vatFree(s),
-        payment: o.source === 'manual' ? (o.payment_method || 'Autre') : CARD } });
+        payment: paymentOf(o) } });
   }
   return toInvoice.length + toCredit.length;
 }

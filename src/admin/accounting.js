@@ -37,7 +37,7 @@ const totals = (rows) => {
 
 const docLink = (r) => html`<a href="/admin/invoices/${r.id}/pdf" target="_blank" rel="noopener">${r.number}</a>`;
 
-function accountingView({ s, year, month, rows, years }) {
+function accountingView({ s, year, month, rows, years, gift }) {
   const franchise = vatFree(s);
   const missing = sellerMissing(s);
   const period = month ? rows.filter((r) => r.m === month) : rows;
@@ -113,6 +113,11 @@ function accountingView({ s, year, month, rows, years }) {
         <p class="hint">Une facture est créée toute seule à chaque paiement (numéros <b>F-${year}-0001</b>, <b>F-${year}-0002</b>…, sans trou), et un <b>avoir</b> (AV-…) à chaque remboursement. Le client télécharge la sienne depuis la page de sa commande.</p>
         <p class="hint">Identité du vendeur, SIRET, adresse : <a href="/admin/shop/general#seller">Paramètres</a>. Régime de TVA : ${franchise ? 'franchise (TVA non applicable)' : 'TVA à 20 %'}.</p>
       </section>
+      ${gift && (gift.sold || gift.used || gift.left) ? html`<section class="card">
+        <h2>Cartes cadeaux (${label})</h2>
+        <dl class="dl"><dt>Vendues</dt><dd>${eur(gift.sold)}</dd><dt>Dépensées dans des commandes</dt><dd>${eur(gift.used)}</dd><dt>Reste à dépenser (toutes cartes)</dt><dd>${eur(gift.left)}</dd></dl>
+        <p class="hint">Une carte cadeau vendue n'est pas une vente : ce n'est pas encore une facture. La vente (et sa facture) a lieu quand la carte est utilisée, et elle est déjà comptée dans les montants ci-dessus. Pour savoir si l'argent des cartes vendues se déclare à l'URSSAF au moment de la vente ou de l'utilisation, demande à ton comptable ou à l'URSSAF.</p>
+      </section>` : ''}
     </div>
   </div>`;
 }
@@ -133,7 +138,13 @@ export function accountingRoutes(admin, page) {
     const first = await c.env.DB.prepare('SELECT min(year) y FROM invoices').first();
     const now = new Date().getFullYear();
     const years = []; for (let y = now; y >= Math.min(first?.y || now, year); y -= 1) years.push(y);
-    return page(c, { title: 'Comptabilité', active: 'ledger', body: accountingView({ s, year, month, rows, years }) });
+    const span = month ? `${year}-${String(month).padStart(2, '0')}` : String(year);
+    const test = showTest(s) ? '' : ' AND test = 0';
+    const gift = await c.env.DB.prepare(`SELECT
+        (SELECT coalesce(sum(amount_cents - refunded_cents), 0) FROM gift_cards WHERE source = 'web' AND paid_at IS NOT NULL AND substr(paid_at, 1, ?2) = ?1${test}) sold,
+        (SELECT coalesce(sum(gift_cents - gift_refunded_cents), 0) FROM orders WHERE gift_cents > 0 AND paid_at IS NOT NULL AND substr(paid_at, 1, ?2) = ?1${test.replace('test', 'test_mode')}) used,
+        (SELECT coalesce(sum(balance_cents), 0) FROM gift_cards WHERE status = 'active' AND expires_at > datetime('now')${test}) "left"`).bind(span, span.length).first().catch(() => null);
+    return page(c, { title: 'Comptabilité', active: 'ledger', body: accountingView({ s, year, month, rows, years, gift }) });
   });
 
   // Livre des recettes (Excel / CSV)

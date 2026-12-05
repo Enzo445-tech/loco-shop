@@ -3,6 +3,7 @@
 import { getCartLines } from './db.js';
 import { deliveryInfo, methodsFor } from './shipping.js';
 import { welcomeCodeError } from './welcome.js';
+import { findCard, giftAmount, GiftError } from './giftcards.js';
 
 export class PromoError extends Error {}
 
@@ -72,7 +73,7 @@ function hint(o, m) {
  * Codes promo et remises automatiques ne se cumulent pas : la plus avantageuse s'applique.
  * Les cadeaux et la livraison offerte se cumulent avec tout.
  */
-export async function quoteCart(db, settings, rawItems, { code: rawCode = '', country = '', method = '', env = null, email = null } = {}) {
+export async function quoteCart(db, settings, rawItems, { code: rawCode = '', country = '', method = '', env = null, email = null, gift = '', ip = 'local' } = {}) {
   const lines = await cartLines(db, rawItems);
   const subtotal = lines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
   const offers = await activeOffers(db);
@@ -138,12 +139,28 @@ export async function quoteCart(db, settings, rawItems, { code: rawCode = '', co
   const chosen = methods.find((m) => m.id === method) || methods[0] || null;
   const shipping = chosen ? chosen.price_cents : 0;
   const info = deliveryInfo(settings, country);
+  const total = subtotal - discount + shipping;
+
+  // Carte cadeau : prise sur le total (articles + livraison), le reste se paie par carte bancaire
+  let giftCard = null;
+  let giftError = null;
+  if (gift && lines.length) {
+    try {
+      const card = await findCard(env || { DB: db }, gift, ip);
+      const use = giftAmount(card.balance_cents, total);
+      if (use > 0) giftCard = { card, id: card.id, last4: card.last4, applied: use, balance: card.balance_cents, after: card.balance_cents - use };
+      else giftError = 'This order is too small to use a gift card.';
+    } catch (e) {
+      if (!(e instanceof GiftError)) throw e;
+      giftError = e.message;
+    }
+  }
 
   return {
     lines, gifts, subtotal, discount, discountLabel, code: promo ? promo.code : null, codeError,
     offers: applied, hints, freeShipping,
     methods, method: chosen ? chosen.id : null, methodName: chosen ? chosen.name : '',
-    shipping, total: subtotal - discount + shipping, weight,
+    shipping, total, weight, giftCard, giftError, due: total - (giftCard?.applied || 0),
     delivery: info ? { ...info, days: chosen?.days || info.days } : null,
   };
 }

@@ -142,10 +142,10 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=34">
+<link rel="stylesheet" href="/css/site.css?v=35">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=33" defer></script>
+<script src="/js/site.js?v=34" defer></script>
 ${fx ? html`<script src="/js/seasons.js?v=10" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=8" defer></script>` : ''}
 </head>

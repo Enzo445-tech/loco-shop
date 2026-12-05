@@ -1472,3 +1472,54 @@ html.ss-on, html.ss-on body { overflow: hidden; }
   .ss-today { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .ss-aurora i, .ss-pill i { animation: none; } }
+
+/* ---------- Cartes cadeaux ---------- */
+@font-face { font-family: "Roboto Mono"; src: url(/fonts/roboto-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Roboto Mono"; src: url(/fonts/roboto-mono-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+.gc { position: relative; container-type: inline-size; width: 100%; aspect-ratio: 1.586; border-radius: 16px; overflow: hidden; background: #000; color: #fff; font-family: "Roboto Mono", ui-monospace, monospace; box-shadow: 0 12px 30px rgba(0,0,0,.25); }
+.gc-t { position: absolute; left: 4.6cqw; top: 4.4cqw; z-index: 2; font-size: clamp(8px, 2.5cqw, 13px); line-height: 1.5; letter-spacing: .04em; }
+.gc-t b { display: block; font-size: 1.1em; }
+.gc-meta { position: absolute; left: 4.6cqw; bottom: 4.2cqw; z-index: 2; font-size: clamp(7px, 2.1cqw, 11px); line-height: 1.5; letter-spacing: .06em; }
+.gc-meta em { font-style: normal; opacity: .55; }
+.gc-eur { display: none; }
+.gc-n { position: absolute; right: -2.7cqw; bottom: -12cqw; font-weight: 700; font-size: 48cqw; letter-spacing: -.08em; line-height: 1; white-space: nowrap; }
+.gc[data-len="3"] .gc-n { font-size: 37cqw; bottom: -9cqw; right: -2cqw; }
+.gc[data-len="4"] .gc-n { font-size: 29cqw; bottom: -7cqw; }
+.gc[data-len="5"] .gc-n { font-size: 24cqw; bottom: -6cqw; }
+.gc-solid .gc-n { color: #fff; }
+.gc-outline .gc-n { color: transparent; -webkit-text-stroke: max(1px, .3cqw) #fff; }
+.gc-black .gc-n { color: transparent; background: linear-gradient(115deg, #050505 30%, #2c2c2c 48%, #050505 62%); -webkit-background-clip: text; background-clip: text; text-shadow: -1px -1px 0 rgba(255,255,255,.2); }
+.gc-black .gc-eur { display: inline; }
+.gc-adm-vis .gc { max-width: 360px; margin: 0 auto 14px; }
+.gc-code { margin: 0 0 12px; }
+.gc-code summary { cursor: pointer; font-weight: 550; }
+.gc-code code { display: inline-block; margin-top: 8px; font-size: 15px; letter-spacing: .06em; padding: 6px 10px; user-select: all; }
+.gc-bal { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+.gc-bal b { font-size: 24px; color: var(--strong); margin-right: 4px; }
+.gc-filter { display: flex; gap: 8px; }
+.gc-filter input { flex: 1; }
+.gc-adjust { margin-top: 12px; }
+.gc-adjust summary, .card details > summary { cursor: pointer; font-weight: 550; margin: 6px 0; }
+.gc-amounts { display: flex; gap: 8px; margin-bottom: 12px; }
+.chip-radio { position: relative; cursor: pointer; }
+.chip-radio input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.chip-radio span { display: block; padding: 6px 14px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); font-weight: 550; }
+.chip-radio input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); }
+.switch-row { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 14px; cursor: pointer; }
+.switch-row input { margin-top: 3px; }
+.switch-row span { display: flex; flex-direction: column; gap: 2px; }
+.switch-row small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.gcs-form { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: flex-end; }
+.gcs-form .switch-row { flex: 1 1 420px; margin: 0; }
+.gcs-months { min-width: 160px; margin: 0; }
+.dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 8px; }
+.dl dt { color: var(--muted); }
+.dl dd { margin: 0; }
+.dl dd.pre { white-space: pre-line; font-style: italic; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 8px 0 4px; }
+.inline-form .fld { margin: 0; flex: 1 1 160px; }
+.card ul.hist { list-style: none; margin: 0; padding: 0; }
+.card ul.hist li { padding: 8px 0; border-top: 1px solid var(--line); }
+.card ul.hist li:first-child { border-top: 0; }
+.pos { color: var(--green); font-weight: 550; }
+.card form + form { margin-top: 8px; }

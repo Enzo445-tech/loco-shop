@@ -824,27 +824,51 @@
         note.textContent = txt;
       }
       $('[data-sum-total]', root).textContent = money(t.total);
+      // Carte cadeau : déduite du total, le reste se paie par carte bancaire
+      const g = t.giftCard;
+      $('[data-sum-gift-row]', root).hidden = !g;
+      $('[data-sum-due-row]', root).hidden = !g;
+      if (g) {
+        $('[data-sum-gift-code]', root).textContent = `(•••• ${g.last4})`;
+        $('[data-sum-gift]', root).textContent = `−${money(g.applied)}`;
+        $('[data-sum-due]', root).textContent = money(t.due);
+      }
+      due = g ? t.due : t.total;
+      if (!btn.disabled) btn.textContent = due === 0 ? 'Place order' : 'Continue to payment';
     };
 
-    // Code promo
+    // Code promo et carte cadeau (même champ : la forme du code dit ce que c'est)
     let promo = '';
-    try { promo = sessionStorage.getItem('loco_promo') || ''; } catch { /* ignoré */ }
+    let gift = '';
+    let due = null;
+    try { promo = sessionStorage.getItem('loco_promo') || ''; gift = sessionStorage.getItem('loco_gift') || ''; } catch { /* ignoré */ }
+    const isGift = (c) => { const x = String(c).toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^LOCO[A-HJKMNP-Z2-9]{12}$/.test(x); };
     const promoForm = $('[data-promo]', root);
     const promoMsg = $('[data-promo-msg]', root);
     const applyPromo = async (code, quiet) => {
-      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code, method, country: $('[data-co-form]', root)?.elements.country?.value || '', email: $('[data-co-form]', root)?.elements.email?.value || '' }) });
+      const giftNow = !quiet && isGift(code);
+      const sentGift = giftNow ? code : gift;
+      const sentPromo = giftNow ? promo : code;
+      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: sentPromo, gift: sentGift, method, country: $('[data-co-form]', root)?.elements.country?.value || '', email: $('[data-co-form]', root)?.elements.email?.value || '' }) });
       const t = await r.json();
+      if (!r.ok) { promoMsg.hidden = false; promoMsg.textContent = t.error || 'Something went wrong.'; promoMsg.classList.add('err'); return; }
       showTotals(t);
       promo = t.code || '';
-      try { if (promo) sessionStorage.setItem('loco_promo', promo); else sessionStorage.removeItem('loco_promo'); } catch { /* ignoré */ }
-      if (!quiet || t.error) {
-        promoMsg.hidden = !code;
-        promoMsg.textContent = t.error || `Code ${t.code} applied.`;
-        promoMsg.classList.toggle('err', Boolean(t.error));
+      gift = t.giftCard ? sentGift : '';
+      try {
+        if (promo) sessionStorage.setItem('loco_promo', promo); else sessionStorage.removeItem('loco_promo');
+        if (gift) sessionStorage.setItem('loco_gift', gift); else sessionStorage.removeItem('loco_gift');
+      } catch { /* ignoré */ }
+      const err = giftNow ? t.giftError : t.error;
+      if (!quiet || err || (sentGift && t.giftError)) {
+        promoMsg.hidden = !(code || t.giftError);
+        promoMsg.textContent = err || (sentGift && t.giftError) || (giftNow ? `Gift card applied. Balance left after this order: ${money(t.giftCard.after)}.` : `Code ${t.code} applied.`);
+        promoMsg.classList.toggle('err', Boolean(err || (sentGift && t.giftError)));
       }
-      promoForm.elements.code.value = promo;
+      promoForm.elements.code.value = giftNow ? '' : promo;
     };
     promoForm.addEventListener('submit', (e) => { e.preventDefault(); applyPromo(promoForm.elements.code.value.trim(), false); });
+    $('[data-gift-remove]', root).addEventListener('click', () => { gift = ''; try { sessionStorage.removeItem('loco_gift'); } catch { /* ignoré */ } applyPromo(promo, true); });
 
     const form = $('[data-co-form]', root);
     const err = $('[data-co-error]', root);
@@ -890,11 +914,17 @@
         const r = await fetch('/api/checkout', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo, method, pickup: needsPoint() ? pointNow() : null }),
+          body: JSON.stringify({ items: readCart(), customer, terms: f.terms.checked, promo, gift, method, pickup: needsPoint() ? pointNow() : null }),
         });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || 'Something went wrong.');
         current = data;
+        if (data.paid) { // tout payé avec la carte cadeau
+          writeCart([]);
+          try { sessionStorage.removeItem(SAVE); sessionStorage.removeItem('loco_promo'); sessionStorage.removeItem('loco_gift'); } catch { /* ignoré */ }
+          location.href = `/order/${encodeURIComponent(data.token)}`;
+          return;
+        }
         form.hidden = true;
         pay.hidden = false;
         promoForm.setAttribute('aria-disabled', 'true');
@@ -909,7 +939,7 @@
         err.hidden = false;
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Continue to payment';
+        btn.textContent = due === 0 ? 'Place order' : 'Continue to payment';
       }
     });
 
@@ -957,7 +987,7 @@
         await new Promise((res) => setTimeout(res, 1500));
       }
       writeCart([]);
-      try { sessionStorage.removeItem(SAVE); sessionStorage.removeItem('loco_promo'); } catch { /* ignoré */ }
+      try { sessionStorage.removeItem(SAVE); sessionStorage.removeItem('loco_promo'); sessionStorage.removeItem('loco_gift'); } catch { /* ignoré */ }
       location.href = `/order/${encodeURIComponent(token)}`;
     }
   }

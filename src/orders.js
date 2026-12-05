@@ -3,6 +3,7 @@ import { createCheckout, getCheckout, isConfigured, isTestMode } from './sumup.j
 import { quoteCart } from './promos.js';
 import { onOrderPaid } from './email.js';
 import { COUNTRIES, shippingCountries } from './shipping.js';
+import { ensureHold, holdForOrder } from './giftcards.js';
 
 export { COUNTRIES, shippingCountries };
 
@@ -32,7 +33,7 @@ function cleanPickup(p, country) {
   return { code, ...(id ? { id } : {}), ...(p.locker === true ? { locker: true } : {}), name: t(p.name, 80), address: t(p.address, 120), postalCode: t(p.postalCode, 12), city: t(p.city, 60), country };
 }
 
-export async function startCheckout(env, settings, origin, body) {
+export async function startCheckout(env, settings, origin, body, { ip = 'local' } = {}) {
   if (!isConfigured(env)) throw new CheckoutError('Online payment is not available right now. Please try again later.');
   const c = body?.customer || {};
   const customer = {
@@ -57,13 +58,14 @@ export async function startCheckout(env, settings, origin, body) {
   // Articles, offres, code promo et transporteur : tout est recalculé en base
   const asked = (Array.isArray(body?.items) ? body.items : []).filter((i) => Number(i.q) > 0);
   if (!asked.length) throw new CheckoutError('Your cart is empty.');
-  const price = await quoteCart(env.DB, settings, asked, { code: body?.promo, country: customer.country, method: body?.method, env, email: customer.email });
+  const price = await quoteCart(env.DB, settings, asked, { code: body?.promo, country: customer.country, method: body?.method, env, email: customer.email, gift: body?.gift ? String(body.gift).slice(0, 40) : '', ip });
   const orderLines = price.lines;
   if (orderLines.length !== new Set(asked.map((i) => Number(i.v))).size) throw new CheckoutError('A product in your cart is no longer available. Please review your cart.');
   for (const l of orderLines) {
     if (l.stock < l.quantity) throw new CheckoutError(l.stock > 0 ? `Only ${l.stock} left of ${l.name}. Please update your cart.` : `${l.name} is sold out. Please update your cart.`);
   }
   if (price.codeError && body?.promo) throw new CheckoutError(price.codeError);
+  if (price.giftError) throw new CheckoutError(price.giftError);
   if (!price.method) throw new CheckoutError('We cannot ship this order to your country. Please contact us and we will find a solution.');
   if (body?.method && body.method !== price.method) throw new CheckoutError('The delivery option you chose is no longer available. Please choose another one.');
   const chosen = price.methods.find((m) => m.id === price.method) || {};
@@ -78,12 +80,12 @@ export async function startCheckout(env, settings, origin, body) {
   const ins = await env.DB.prepare(
     `INSERT INTO orders (token, email, first_name, last_name, phone, address1, address2, postal_code, city, country,
        subtotal_cents, shipping_cents, discount_cents, promo_code, total_cents, weight_g, test_mode, shipping_method, offers,
-       pickup_point, shipping_carrier)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       pickup_point, shipping_carrier, gift_card_id, gift_cents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(token, customer.email, customer.first_name, customer.last_name, customer.phone, customer.address1, customer.address2,
     customer.postal_code, customer.city, customer.country, subtotal, shipping, discount, price.code || '', total, weight, test,
     price.methodName, JSON.stringify(price.offers.map((o) => ({ id: o.id, text: o.text }))),
-    pickup ? JSON.stringify(pickup) : '', chosen.carrier || '').run();
+    pickup ? JSON.stringify(pickup) : '', chosen.carrier || '', price.giftCard?.id || null, price.giftCard?.applied || 0).run();
   const orderId = ins.meta.last_row_id;
   const number = orderNumber(orderId);
   await env.DB.batch([
@@ -94,10 +96,24 @@ export async function startCheckout(env, settings, origin, body) {
     ).bind(orderId, l.product_id, l.id, l.name, [l.size, l.color].filter(Boolean).join(' / '), l.sku || '', l.image_key, l.price_cents, l.quantity, l.weight_g || 0, l.is_gift ? 1 : 0)),
   ]);
 
+  // Carte cadeau : le montant est retiré du solde maintenant (rendu si la commande n'est jamais payée)
+  const gift = price.giftCard?.applied || 0;
+  if (gift && !await holdForOrder(env.DB, price.giftCard.card, orderId, gift)) {
+    throw new CheckoutError('The balance of your gift card has changed. Please apply it again.');
+  }
+  const due = total - gift;
+  if (due <= 0) {
+    // Tout est payé par la carte cadeau : pas de paiement par carte bancaire
+    const upd = await env.DB.prepare(`UPDATE orders SET status = 'paid', paid_at = datetime('now'), updated_at = datetime('now'), payment_method = 'Carte cadeau'
+      WHERE id = ? AND status = 'pending'`).bind(orderId).run();
+    if (upd.meta.changes === 1) await finalizePaid(env, { id: orderId, promo_code: price.code || '', offers: JSON.stringify(price.offers.map((o) => ({ id: o.id }))) });
+    return { token, number, paid: true, totalCents: 0, email: customer.email, test: Boolean(test) };
+  }
+
   // Un nouveau checkout SumUp par tentative (la référence doit être unique)
   const checkout = await createCheckout(env, {
     reference: `LOCO-${orderId}-${Date.now().toString(36)}`,
-    amountCents: total,
+    amountCents: due,
     currency: 'EUR',
     description: `LOCO Clothings ${number}`,
     returnUrl: `${origin}/api/sumup/webhook`,
@@ -105,7 +121,7 @@ export async function startCheckout(env, settings, origin, body) {
   });
   await env.DB.prepare("UPDATE orders SET sumup_checkout_id = ?, updated_at = datetime('now') WHERE id = ?").bind(checkout.id, orderId).run();
 
-  return { token, number, checkoutId: checkout.id, totalCents: total, email: customer.email, test: Boolean(test) };
+  return { token, number, checkoutId: checkout.id, totalCents: due, email: customer.email, test: Boolean(test) };
 }
 
 // Vérifie auprès de SumUp que le paiement est bien passé, puis valide la commande (une seule fois)
@@ -120,6 +136,15 @@ export async function verifyOrderPayment(env, order) {
      WHERE id = ? AND status = 'pending'`,
   ).bind(tx.id || null, tx.transaction_code || null, order.id).run();
   if (upd.meta.changes === 1) {
+    await ensureHold(env.DB, order); // carte cadeau (paiement très tardif)
+    await finalizePaid(env, order);
+  }
+  return 'paid';
+}
+
+// Commande qui vient d'être payée : compteurs des codes / offres, stock, e-mails
+async function finalizePaid(env, order) {
+  {
     if (order.promo_code) await env.DB.prepare('UPDATE promo_codes SET uses = uses + 1 WHERE code = ?').bind(order.promo_code).run();
     // Compteur d'utilisation des offres automatiques
     let used = [];
@@ -135,7 +160,6 @@ export async function verifyOrderPayment(env, order) {
     // E-mails : confirmation au client, alerte à la propriétaire, stock bas (jamais bloquant)
     await onOrderPaid(env, order.id);
   }
-  return 'paid';
 }
 
 export async function getOrderByToken(db, token) {

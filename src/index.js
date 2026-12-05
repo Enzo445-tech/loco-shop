@@ -14,6 +14,8 @@ import { createBackup } from './backup.js';
 import { processWaitlist, subscribe } from './waitlist.js';
 import { confirmSignup, offerText, pruneWelcome, signup } from './welcome.js';
 import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
+import { cardCode, giftSettings, GiftError, parisDate, processGiftCards, pruneGift, releaseStale, startGiftPurchase, verifyGiftPayment } from './giftcards.js';
+import { giftBuyView, giftOrderView, giftRevealView } from './views/gift.js';
 import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, SumUpError } from './sumup.js';
@@ -35,7 +37,7 @@ const app = new Hono();
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
   [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/api/welcome' || p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
-  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points' || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
+  [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/') || p.startsWith('/api/gift-cards')) || p === '/api/pickup-points' || p.startsWith('/gift/') || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search' || p === '/api/terminal/shop', 'RL_LOOSE'],
   // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
   [(m, p) => m === 'POST' && p.startsWith('/postmark/api/'), 'RL_MEDIUM'],
@@ -76,7 +78,8 @@ app.use('*', async (c, next) => {
   // Jamais dans Google : l'admin, l'aperçu de l'éditeur, panier / paiement / commandes,
   // et tout le site de test *.workers.dev (seul le vrai domaine sera référencé)
   const hidden = new URL(c.req.url).hostname.endsWith('.workers.dev') || p.startsWith('/admin') || p.startsWith('/postmark')
-    || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/messages/') || p.startsWith('/api/');
+    || c.req.query('_preview') === '1' || ['/cart', '/checkout', '/__closed'].includes(p) || p.startsWith('/order/') || p.startsWith('/messages/') || p.startsWith('/api/')
+    || p.startsWith('/gift/') || p.startsWith('/gift-card/order/');
   const file = serveStatic(p);
   if (file) {
     if (hidden && !file.headers.has('x-robots-tag')) file.headers.set('x-robots-tag', 'noindex, nofollow');
@@ -107,7 +110,7 @@ app.use('*', async (c, next) => {
   }
   // Boutique fermée : les visiteurs voient la page de fermeture (l'admin connectée voit le site normal)
   // Les pages de suivi de commande restent accessibles (paiements en cours, clients existants)
-  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && p !== '/returns' && p !== '/robots.txt' && p !== '/api/waitlist') {
+  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && !p.startsWith('/gift/') && !p.startsWith('/gift-card/order/') && !p.startsWith('/api/gift-cards/') && p !== '/returns' && p !== '/robots.txt' && p !== '/api/waitlist') {
     if (await isLoggedIn(c)) c.set('closedNotice', true);
     else {
       c.header('cache-control', 'no-store');
@@ -439,6 +442,7 @@ app.post('/api/quote', async (c) => {
   const q = await quoteCart(c.env.DB, settings, body.items, {
     code: body.promo, country: String(body.country || '').toUpperCase().slice(0, 2), method: String(body.method || '').slice(0, 40), env: c.env,
     email: typeof body.email === 'string' && body.email.includes('@') ? body.email.slice(0, 254) : null,
+    gift: typeof body.gift === 'string' ? body.gift.slice(0, 40) : '', ip: c.req.header('cf-connecting-ip') || 'local',
   });
   // Le client ne reçoit que ce qui est utile à l'affichage
   const gift = (g) => ({ name: g.name, label: g.label, image_key: g.image_key, quantity: g.quantity });
@@ -446,6 +450,7 @@ app.post('/api/quote', async (c) => {
     subtotal: q.subtotal, discount: q.discount, discountLabel: q.discountLabel, code: q.code, error: q.codeError,
     gifts: q.gifts.map(gift), offers: q.offers.map((o) => o.text), hints: q.hints,
     methods: q.methods, method: q.method, shipping: q.shipping, total: q.total, delivery: q.delivery,
+    giftCard: q.giftCard ? { last4: q.giftCard.last4, applied: q.giftCard.applied, after: q.giftCard.after } : null, giftError: q.giftError, due: q.due,
   });
 });
 
@@ -482,7 +487,7 @@ app.post('/api/checkout', async (c) => {
   try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid request.' }, 400); }
   try {
     const settings = await getSettings(c.env.DB);
-    const result = await startCheckout(c.env, settings, new URL(c.req.url).origin, body);
+    const result = await startCheckout(c.env, settings, new URL(c.req.url).origin, body, { ip: c.req.header('cf-connecting-ip') || 'local' });
     return c.json(result);
   } catch (e) {
     if (e instanceof CheckoutError) return c.json({ error: e.message }, 400);
@@ -512,8 +517,66 @@ app.post('/api/sumup/webhook', async (c) => {
       const order = await getOrderByToken(c.env.DB, row.token);
       try { await verifyOrderPayment(c.env, order); } catch (e) { console.error('webhook verify', e); return c.body(null, 500); }
     }
+    const card = row ? null : await c.env.DB.prepare('SELECT * FROM gift_cards WHERE sumup_checkout_id = ?').bind(body.id).first();
+    if (card) {
+      try { await verifyGiftPayment(c.env, card); } catch (e) { console.error('webhook gift', e); return c.body(null, 500); }
+    }
   }
   return c.body(null, 204);
+});
+
+// ---------- Cartes cadeaux ----------
+const giftOn = async (c, st = c.get('settings')) => giftSettings(st).on || c.get('preview') || await isLoggedIn(c);
+app.get('/gift-card', async (c) => {
+  if (!await giftOn(c)) return c.notFound();
+  const settings = c.get('settings');
+  const today = parisDate();
+  return c.html(layout(c, {
+    title: 'Gift Card', description: 'The LOCO Clothings gift card: sent by email on the day you choose, with your message.',
+    bodyClass: 'is-gift', scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js', '/js/giftcard.js?v=1'],
+    body: giftBuyView({ g: giftSettings(settings), today, max: parisDate(new Date(Date.now() + 365 * 864e5)), configured: isConfigured(c.env), test: isTestMode(settings) }),
+  }));
+});
+app.post('/api/gift-cards', async (c) => {
+  const st = await getSettings(c.env.DB);
+  if (isClosed(st)) return c.json({ error: 'The shop is closed at the moment.' }, 503);
+  if (!await giftOn(c, st)) return c.json({ error: 'Gift cards are not available right now.' }, 404);
+  let body;
+  try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid request.' }, 400); }
+  try {
+    return c.json(await startGiftPurchase(c.env, { ...st, gift_cards_on: '1' }, new URL(c.req.url).origin, body));
+  } catch (e) {
+    if (e instanceof GiftError) return c.json({ error: e.message }, 400);
+    console.error('gift checkout', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
+    return c.json({ error: 'Payment could not be started. Please try again in a moment.' }, 502);
+  }
+});
+const giftByToken = (db, col, token) => (/^[0-9a-f]{32}$/.test(token || '') ? db.prepare(`SELECT * FROM gift_cards WHERE ${col} = ?`).bind(token).first() : null);
+app.post('/api/gift-cards/:token/verify', async (c) => {
+  const card = await giftByToken(c.env.DB, 'token', c.req.param('token'));
+  if (!card) return c.json({ error: 'Not found' }, 404);
+  try { return c.json({ status: await verifyGiftPayment(c.env, card) }); } catch (e) { console.error('gift verify', e); return c.json({ status: 'pending' }); }
+});
+app.get('/gift-card/order/:token', async (c) => {
+  let card = await giftByToken(c.env.DB, 'token', c.req.param('token'));
+  if (!card) return c.notFound();
+  if (card.status === 'pending' && isConfigured(c.env)) {
+    try { if ((await verifyGiftPayment(c.env, card)) === 'paid') card = await giftByToken(c.env.DB, 'token', card.token); } catch (e) { console.error('gift verify page', e); }
+  }
+  c.header('cache-control', 'no-store');
+  c.header('referrer-policy', 'no-referrer');
+  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=1'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
+});
+// Page du cadeau (lien privé reçu par e-mail)
+app.get('/gift/:token', async (c) => {
+  const card = await giftByToken(c.env.DB, 'reveal_token', c.req.param('token'));
+  if (!card || card.status === 'pending') return c.notFound();
+  if (!card.revealed_at) await c.env.DB.prepare("UPDATE gift_cards SET revealed_at = datetime('now') WHERE id = ? AND revealed_at IS NULL").bind(card.id).run();
+  c.header('cache-control', 'no-store');
+  c.header('referrer-policy', 'no-referrer');
+  const s = c.get('settings');
+  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=1'],
+    body: giftRevealView({ card, code: await cardCode(c.env.DB, card), logo: media(s.logo_key), balance: card.balance_cents }) }));
 });
 
 // ---------- Admin ----------
@@ -533,7 +596,7 @@ app.get('/sitemap.xml', async (c) => {
     listProducts(db),
     db.prepare('SELECT slug FROM pages').all().then((r) => r.results),
   ]);
-  const urls = ['/', '/products', '/contact', '/returns',
+  const urls = ['/', '/products', ...(giftSettings(c.get('settings')).on ? ['/gift-card'] : []), '/contact', '/returns',
     ...c.get('categories').map((x) => `/category/${x.slug}`),
     ...products.map((p) => `/product/${p.slug}`),
     ...pages.filter((p) => holidayActive(c.get('settings')) || p.slug !== returnExtension(c.get('settings')).page)
@@ -579,12 +642,19 @@ export default {
   // Tâche de nuit : sauvegarde automatique
   async scheduled(event, env, ctx) {
     // Chaque minute : e-mails des listes d'attente dont le drop vient de sortir
-    if (event.cron === '* * * * *') { ctx.waitUntil(processWaitlist(env).catch((e) => console.error('waitlist', e))); return; }
+    if (event.cron === '* * * * *') {
+      ctx.waitUntil(processWaitlist(env).catch((e) => console.error('waitlist', e)));
+      // Cartes cadeaux : envoi le jour choisi, paiements abandonnés rendus à la carte
+      ctx.waitUntil(processGiftCards(env).catch((e) => console.error('gift send', e)));
+      ctx.waitUntil(releaseStale(env).catch((e) => console.error('gift release', e)));
+      return;
+    }
     ctx.waitUntil(createBackup(env, 'auto').catch((e) => console.error('backup', e)));
     ctx.waitUntil(pruneStats(env).catch((e) => console.error('stats', e)));
     ctx.waitUntil(syncInvoices(env).catch((e) => console.error('invoices', e))); // factures / avoirs manquants
     // Listes d'attente : adresses effacées 6 mois après l'envoi (politique de confidentialité)
     ctx.waitUntil(env.DB.prepare("DELETE FROM waitlist WHERE notified_at < datetime('now', '-180 days')").run().catch((e) => console.error('waitlist purge', e)));
+    ctx.waitUntil(pruneGift(env).catch((e) => console.error('gift purge', e)));
     ctx.waitUntil(pruneWelcome(env.DB).catch((e) => console.error('welcome purge', e))); // liens de la pop-up jamais cliqués
     // Lundi : rapport de la semaine par e-mail à la propriétaire
     if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));

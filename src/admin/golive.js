@@ -17,13 +17,14 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 export const testRemoved = (s) => Boolean(s?.test_mode_removed);
 
 export async function testInfo(db) {
-  const [o, r, v, demo] = await Promise.all([
+  const [o, r, v, demo, g] = await Promise.all([
     db.prepare(`SELECT count(*) n FROM orders WHERE id IN (${TEST})`).first(),
     db.prepare(`SELECT count(*) n FROM return_requests WHERE order_id IN (${TEST})`).first(),
     db.prepare('SELECT count(*) n FROM stats_hits').first().catch(() => ({ n: 0 })),
     demoCounts(db),
+    db.prepare('SELECT count(*) n FROM gift_cards WHERE test = 1').first().catch(() => ({ n: 0 })),
   ]);
-  return { orders: o?.n || 0, returns: r?.n || 0, visits: v?.n || 0, products: demo.products };
+  return { orders: o?.n || 0, returns: r?.n || 0, visits: v?.n || 0, products: demo.products, gifts: g?.n || 0 };
 }
 
 export async function removeTestMode(c, { stats }) {
@@ -47,6 +48,9 @@ export async function removeTestMode(c, { stats }) {
     db.prepare(`DELETE FROM order_events WHERE order_id IN (${TEST})`),
     db.prepare(`DELETE FROM order_items WHERE order_id IN (${TEST})`),
     db.prepare("DELETE FROM orders WHERE test_mode = 1 OR source = 'demo'"),
+    // Cartes cadeaux d'essai (achetées en mode test)
+    db.prepare('DELETE FROM gift_card_events WHERE card_id IN (SELECT id FROM gift_cards WHERE test = 1)'),
+    db.prepare('DELETE FROM gift_cards WHERE test = 1'),
   ]);
   await deleteDemo(db); // produits « TEST · … » (plus aucune commande ne les utilise)
   const settings = [['payment_test_mode', '0'], ['test_mode_removed', new Date().toISOString()]];
@@ -90,6 +94,7 @@ export const dangerCard = (s, info) => testRemoved(s)
           <ul class="danger-list">
             <li>${plural(info.orders, 'commande de test', 'commandes de test')} (essais SumUp, commandes manuelles d'essai et commandes de démonstration Postmark), avec leur historique, leurs e-mails et leurs factures d'essai (TEST-…)${info.returns ? `, et ${plural(info.returns, 'demande de retour', 'demandes de retour')}` : ''}</li>
             <li>${plural(info.products, 'produit TEST', 'produits TEST')} de démonstration</li>
+            ${info.gifts ? html`<li>${plural(info.gifts, 'carte cadeau d\'essai', 'cartes cadeaux d\'essai')}</li>` : ''}
             <li>Le mode test lui-même : la boutique passe aux <b>vrais paiements</b></li>
           </ul>
           <p><b>Ce qui se passe ensuite :</b></p>
