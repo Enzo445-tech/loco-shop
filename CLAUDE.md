@@ -354,12 +354,12 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Anniversaire LOCO Clothings** : date + année de création (`{{age}}` dans la phrase) ; confettis + phrase à la première visite du jour (`localStorage loco_fx_bday`).
    - Aperçu de l'éditeur : l'effet de l'onglet choisi joue tant que le panneau est ouvert, quelle que soit la date (`window.locoFxPreview(type)`, appelé par `editor-frame.js`). Cookie Policy : ligne « Seasonal effects (loco_fx_…) » (en ligne + `seed/legal-pages.mjs`).
    - Éditeur : un nouveau panneau repart maintenant du haut (avant il gardait la position de la liste).
-   - Versions : seasons.js v=6, editor.js v=20, editor-frame.js v=8, admin.css v=58.
+   - Versions : seasons.js v=7, editor.js v=20, editor-frame.js v=8, admin.css v=58.
 
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0026 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=34, site.js v=32, terminal.js v=3, terminal.css v=3, admin.css v=58, admin.js v=30, editor.js v=20, editor-frame.js v=8, seasons.js v=6, returns.js v=5.
+- Versions des fichiers : site.css v=34, site.js v=32, terminal.js v=3, terminal.css v=3, admin.css v=58, admin.js v=30, editor.js v=20, editor-frame.js v=8, seasons.js v=7, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

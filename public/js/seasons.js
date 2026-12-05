@@ -102,12 +102,14 @@
   const dot = (x, y, vx, vy, o = {}) => ({ x, y, vx, vy, g: 0.04, drag: 0.985, life: 80, fade: 40, r: 1.5, c: SILVER[0], ...o });
 
   function sparkle(x, y, n = 16, pal = SILVER) {
+    canvas();
     particles(Array.from({ length: n }, () => {
       const a = rnd(0, 6.283); const s = rnd(0.8, 3.2);
       return dot(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.6, { g: 0.05, drag: 0.95, life: rnd(30, 55), fade: 25, r: rnd(0.8, 1.9), c: pal[(Math.random() * pal.length) | 0], tw: true, glow: true });
     }));
   }
   function confetti(n, pal = LIGHT ? ['#000', '#555', '#999'] : ['#fff', '#cfcfcf', '#8a8a8a']) {
+    canvas(); // sans ça, W et H valent 0 au premier appel : tout partait du coin gauche
     particles(Array.from({ length: n }, () => ({
       kind: 'rect', x: rnd(0, W), y: rnd(-H * 0.5, -10), vx: rnd(-1.2, 1.2), vy: rnd(1, 3.2), g: 0.045, drag: 0.992,
       life: rnd(220, 340), fade: 60, w: rnd(5, 8), h: rnd(8, 13), rot: rnd(0, 6.283), vr: rnd(-0.12, 0.12), c: pal[(Math.random() * pal.length) | 0],
