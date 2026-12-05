@@ -828,7 +828,7 @@ html.relay-open { overflow: hidden; }
 .gc-black .gc-eur { display: inline; }
 
 /* Fiche « produit » de la carte cadeau (même présentation qu'une fiche produit) */
-.gb-vis { display: grid; place-items: center; aspect-ratio: 1; padding: 11%; background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
+.gb-vis { aspect-ratio: 1; }
 .gb-l { margin: 26px 0 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .gb-form textarea { width: 100%; resize: vertical; }
 .gb-count { display: block; text-align: right; color: var(--muted); font-size: 12px; margin-top: 4px; }
@@ -836,11 +836,23 @@ html.relay-open { overflow: hidden; }
 .gb-form .btn { width: 100%; margin-top: 18px; }
 .gift-buy .rich { margin-top: 28px; }
 @media (min-width: 768px) { .gift-buy .gallery { position: sticky; top: 110px; } }
-/* Vignette dans la grille de la boutique */
-.gb-tile { display: grid; place-items: center; padding: 0 13%; background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
-.gb-tile .gc { box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 14px 30px rgba(0,0,0,.4); transition: transform .5s cubic-bezier(.2,.6,.3,1); }
-@media (hover: hover) { .card:hover .gb-tile .gc { transform: scale(1.06); } }
-@media (prefers-reduced-motion: reduce) { .gb-tile .gc { transition: none; } .card:hover .gb-tile .gc { transform: none; } }
+/* Les trois cartes en escalier sur fond noir pur (vignette de la boutique et image de la fiche) */
+.gstack { position: relative; width: 100%; height: 100%; aspect-ratio: 1; overflow: hidden; background: #000; box-shadow: inset 0 0 0 1px #222; }
+.gs-in { position: absolute; inset: 0; transition: transform .5s cubic-bezier(.2,.6,.3,1); }
+.gs-c { position: absolute; width: 47%; transform: rotate(-6deg); transition: filter .35s; }
+.gs-c .gc { box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), 0 18px 34px rgba(0,0,0,.55); }
+.gs-c1 { left: 6%; top: 15%; z-index: 3; }
+.gs-c2 { left: 26.5%; top: 35%; z-index: 2; }
+.gs-c3 { left: 47%; top: 55%; z-index: 1; }
+.gstack[data-sel] .gs-c:not(.is-on) { filter: brightness(.5); }
+.gstack[data-sel] .gs-c.is-on .gc { box-shadow: inset 0 0 0 1px rgba(255,255,255,.75), 0 18px 34px rgba(0,0,0,.6); }
+/* Petits textes proportionnels à la carte (pas de taille minimum), masqués quand la carte est minuscule */
+.gs-c .gc-t { font-size: 2.6cqw; }
+.gs-c .gc-meta { font-size: 2.1cqw; }
+@container (max-width: 170px) { .gs-c .gc-t, .gs-c .gc-meta { display: none; } }
+.gb-tile { background: #000; }
+@media (hover: hover) { .card:hover .gb-tile .gs-in { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .gs-in, .gs-c { transition: none; } .card:hover .gb-tile .gs-in { transform: none; } }
 
 /* Page de l'acheteur */
 .gift-order .gb-done { max-width: 560px; margin: 0 auto; text-align: center; padding-top: 48px; }

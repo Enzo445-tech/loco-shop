@@ -19,10 +19,16 @@ export const giftCard = ({ cents, last4 = '', until = '', months = 12, cls = '' 
 const field = (name, label, attrs = '', value = '') => html`
   <label class="field"><span class="label">${label}</span><input name="${name}" value="${value}" ${raw(attrs)}></label>`;
 
+// Les trois cartes (25, 50, 100 €) en escalier sur fond noir : image « produit » de la carte cadeau.
+// sel = montant mis en avant (fiche) : les deux autres s'atténuent.
+export const giftStack = ({ months = 12, sel = 0 } = {}) => html`<div class="gstack" ${sel ? raw(`data-sel="${sel}"`) : ''} role="img" aria-label="LOCO Clothings gift cards: €25, €50 and €100">
+    <div class="gs-in">${AMOUNTS.map((a, i) => html`<div class="gs-c gs-c${i + 1} ${a === sel ? 'is-on' : ''}" data-gs="${a}">${giftCard({ cents: a, months })}</div>`)}</div>
+  </div>`;
+
 // Vignette dans les grilles de la boutique (comme un produit)
 export const giftTile = () => html`
   <a class="card card-gift" href="/gift-card">
-    <div class="card-img gb-tile">${giftCard({ cents: AMOUNTS[1] })}</div>
+    <div class="card-img gb-tile">${giftStack()}</div>
     <h3 class="card-name">Gift Card</h3>
     <p class="card-price">From ${money(AMOUNTS[0])}</p>
   </a>`;
@@ -33,7 +39,7 @@ export const giftBuyView = ({ g, today, max, configured, test, others = [] }) =>
     ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use a SumUp test card.</p>` : ''}
     ${breadcrumb([{ href: '/', label: 'Home' }, { href: '/products', label: 'Products' }, { label: 'Gift Card' }])}
     <div class="pdp">
-      <div class="gallery"><div class="gb-vis">${giftCard({ cents: AMOUNTS[1], months: g.months })}</div></div>
+      <div class="gallery"><div class="gb-vis">${giftStack({ months: g.months, sel: AMOUNTS[1] })}</div></div>
       <div class="pdp-info">
         <h1 class="pdp-name">Gift Card</h1>
         <p class="pdp-price" data-gb-price>${money(AMOUNTS[1])}</p>

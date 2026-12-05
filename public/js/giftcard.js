@@ -2,13 +2,12 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const money = (c) => `€${(c / 100).toFixed(2)}`;
-  const tier = (c) => (c >= 10000 ? 'black' : c >= 5000 ? 'solid' : 'outline');
 
   // ---------- Achat ----------
   const buy = $('[data-gift-buy]');
   if (buy) {
     const form = $('[data-gb-form]', buy);
-    const card = $('[data-gc]', buy);
+    const stack = $('.gstack', buy);
     const err = $('[data-gb-error]', buy);
     const btn = $('[data-gb-submit]', buy);
     const pay = $('[data-gb-pay]', buy);
@@ -18,13 +17,10 @@
 
     const show = () => {
       const a = Number(form.elements.amount.value);
-      const n = String(a / 100);
-      card.className = `gc gc-${tier(a)}`;
-      card.dataset.len = String(n.length);
-      $('[data-gc-n]', card).textContent = n;
-      $('[data-gc-eur]', card).textContent = n;
+      // Le montant choisi reste net, les deux autres cartes s'atténuent
+      stack.dataset.sel = String(a);
+      for (const c of stack.querySelectorAll('[data-gs]')) c.classList.toggle('is-on', c.dataset.gs === String(a));
       $('[data-gb-price]', buy).textContent = money(a);
-      card.animate?.([{ transform: 'scale(.97)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
     };
     form.addEventListener('change', (e) => { if (e.target.name === 'amount') show(); });
     const msg = $('[data-gb-msg]', buy);
