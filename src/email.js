@@ -267,6 +267,18 @@ export const TEMPLATES = {
       heading: 'One click left.',
       body: P('Confirm your email address and your code for <strong>{{welcome_offer}}</strong> appears right away.', 'If you did not ask for this, simply ignore this email.'),
       button_label: 'Unlock my code',
+      },
+    },
+  shop_reopened: {
+    group: 'client', label: 'Réouverture de la boutique (liste d\'attente)', icon: 'home',
+    when: 'Quand la boutique rouvre (à la date programmée, ou quand tu la rouvres toi-même), à chaque personne inscrite sur la page « boutique fermée » (une seule fois).',
+    vars: ['shop_name'],
+    button: 'drop',
+    d: {
+      subject: '{{shop_name}} is open again',
+      heading: 'We\'re back.',
+      body: P('The wait is over: <strong>{{shop_name}}</strong> is open again.', 'You asked us to let you know, so here it is. New pieces are waiting for you, and quantities are limited.', 'This is the only email you will receive about the reopening.'),
+      button_label: 'Visit the shop',
     },
   },
   admin_weekly: {
@@ -453,6 +465,10 @@ export async function sampleVars(db, settings, key) {
     Object.assign(v, welcomeVars(settings, w, key === 'welcome_code'
       ? { code: `${w.prefix}-7K2M9Q`, ends: w.valid_days ? new Date(Date.now() + w.valid_days * 864e5).toISOString().slice(0, 19).replace('T', ' ') : null }
       : { confirmUrl: `${siteUrl(settings)}/welcome/0123456789abcdef0123456789abcdef` }));
+  }
+  if (key === 'shop_reopened') {
+    const { dropVars } = await import('./waitlist.js');
+    Object.assign(v, dropVars(settings, { name: settings.site_title || 'LOCO Clothings', path: '/' }));
   }
   if (key === 'admin_low_stock') {
     v.items_html = itemsTable([{ name: 'SILVER BASIC NECKLACE', label: '', right: 'reste 2' }, { name: 'LOCO TEE', label: 'M / Black', right: 'reste 0' }], siteUrl(settings), true);

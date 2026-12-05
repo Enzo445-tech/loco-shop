@@ -126,7 +126,7 @@ async function loadStats(db, settings, period) {
     mobile: (dev.mobile || 0) + (dev.desktop || 0) ? ((dev.mobile || 0) / ((dev.mobile || 0) + (dev.desktop || 0))) * 100 : 0,
     low: lowRes.results[0]?.n || 0,
   };
-  return { n, start, today, unit, k, series, funnel, products, countries, sources, testOk };
+  return { n, start, today, unit, k, series, funnel, products, countries, sources, testOk, shopName: settings.site_title || 'LOCO Clothings', logo: settings.logo_key ? media(settings.logo_key) : '' };
 }
 
 // ---------- Morceaux d'affichage ----------
@@ -195,7 +195,8 @@ const statsView = (st, period, live) => {
   const maxSrc = Math.max(1, ...st.sources.map((s) => s.n));
   return html`
   <header class="ph"><div><h1>Statistiques</h1><p class="muted">Visites comptées sans cookie, ventes payées${st.testOk ? ' (commandes de test comprises tant que la boutique est en mode test)' : ''}.</p></div>
-    <nav class="tabs seg">${PERIODS.map(([v, l]) => html`<a href="/admin/stats?p=${v}" class="${v === period ? 'on' : ''}">${l}</a>`)}</nav></header>
+    <div class="ph-actions"><nav class="tabs seg">${PERIODS.map(([v, l]) => html`<a href="/admin/stats?p=${v}" class="${v === period ? 'on' : ''}">${l}</a>`)}</nav>
+    <button type="button" class="btn" data-screensaver>${icon('expand')}Écran de veille</button></div></header>
 
   <section class="card summary">${icon('info')}<p>${summary(st, PERIOD_TEXT[period], live.count)}</p></section>
 
@@ -251,7 +252,8 @@ const statsView = (st, period, live) => {
   </div>
   <div class="chart-tip" data-chart-tip hidden></div>
   <script src="/admin-assets/globe-data.js?v=1" defer></script>
-  <script src="/admin-assets/stats.js?v=4" defer></script>`;
+  <div class="ss" data-ss hidden data-shop="${st.shopName}" data-logo="${st.logo}"></div>
+  <script src="/admin-assets/stats.js?v=11" defer></script>`;
 };
 
 // Visiteurs pour le globe : en ligne (5 min) et dernières 24 h
@@ -277,6 +279,43 @@ async function liveData(db, products) {
   };
 }
 
+// Écran de veille (iPad) : aujourd'hui, ce mois-ci, dernières commandes, plus vendus de la semaine
+async function screenData(db, settings) {
+  const today = parisDay();
+  const yesterday = addDays(today, -1);
+  const month = today.slice(0, 7);
+  const testOk = settings.payment_test_mode === '1';
+  const [ordersRes, visitsRes, recentRes] = await db.batch([
+    db.prepare(`SELECT id, total_cents, refunded_cents, coalesce(paid_at, created_at) at FROM orders
+      WHERE status IN ${PAID} ${testOk ? '' : 'AND test_mode = 0'} AND coalesce(paid_at, created_at) >= datetime('now', '-40 days')`),
+    db.prepare('SELECT day, count(DISTINCT visitor) n FROM stats_hits WHERE day IN (?, ?) GROUP BY day').bind(today, yesterday),
+    db.prepare(`SELECT o.id, o.number, o.city, o.country, o.total_cents, o.first_name, coalesce(o.paid_at, o.created_at) at,
+        (SELECT sum(quantity) FROM order_items i WHERE i.order_id = o.id AND i.is_gift = 0) qty,
+        (SELECT image_key FROM order_items i WHERE i.order_id = o.id AND i.is_gift = 0 ORDER BY i.id LIMIT 1) image_key
+      FROM orders o WHERE o.status IN ${PAID} ${testOk ? '' : 'AND o.test_mode = 0'} ORDER BY coalesce(o.paid_at, o.created_at) DESC, o.id DESC LIMIT 5`),
+  ]);
+  const orders = ordersRes.results.map((o) => ({ day: tsDay(o.at), net: o.total_cents - (o.refunded_cents || 0) }));
+  const tot = (f) => orders.filter(f).reduce((a, o) => [a[0] + o.net, a[1] + 1], [0, 0]);
+  const [salesToday, ordersToday] = tot((o) => o.day === today);
+  const [salesYesterday, ordersYesterday] = tot((o) => o.day === yesterday);
+  const [salesMonth, ordersMonth] = tot((o) => o.day.startsWith(month));
+  const visits = Object.fromEntries(visitsRes.results.map((r) => [r.day, r.n]));
+  const since = addDays(today, -6);
+  const { results: top } = await db.prepare(`SELECT max(i.name) name, max(i.image_key) image_key, sum(i.quantity - i.refunded_qty) qty
+    FROM order_items i JOIN orders o ON o.id = i.order_id
+    WHERE i.is_gift = 0 AND o.status IN ${PAID} ${testOk ? '' : 'AND o.test_mode = 0'} AND coalesce(o.paid_at, o.created_at) >= datetime(?, '-1 day')
+    GROUP BY i.product_id HAVING qty > 0 ORDER BY qty DESC LIMIT 3`).bind(since).all();
+  return {
+    today: { sales: salesToday, orders: ordersToday, visits: visits[today] || 0 },
+    yesterday: { sales: salesYesterday, orders: ordersYesterday, visits: visits[yesterday] || 0 },
+    month: { sales: salesMonth, orders: ordersMonth, label: MONTHS_LONG[Number(month.slice(5)) - 1] },
+    recent: recentRes.results.map((o) => ({ id: o.id, number: o.number, place: [o.city, o.country ? countryName(o.country) : ''].filter(Boolean).join(', '),
+      country: o.country || '', total: o.total_cents, qty: o.qty || 0, at: o.at, name: o.first_name || '', image: o.image_key ? media(o.image_key) : '' })),
+    top: top.map((p) => ({ name: p.name, qty: p.qty, image: p.image_key ? media(p.image_key) : '' })),
+  };
+}
+const MONTHS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
 export function statsRoutes(admin, page) {
   const productNames = async (db) => new Map((await db.prepare('SELECT slug, name FROM products').all()).results.map((p) => [p.slug, p.name]));
   admin.get('/stats', async (c) => {
@@ -286,4 +325,9 @@ export function statsRoutes(admin, page) {
     return page(c, { title: 'Statistiques', active: 'stats', body: statsView(st, period, live) });
   });
   admin.get('/stats/live', async (c) => c.json(await liveData(c.env.DB, await productNames(c.env.DB))));
+  admin.get('/stats/screen', async (c) => {
+    const db = c.env.DB;
+    const [live, data] = await Promise.all([liveData(db, await productNames(db)), screenData(db, c.get('settings') || {})]);
+    return c.json({ count: live.count, live: live.live, past: live.today, ...data }); // past : points des dernières 24 h
+  });
 }
