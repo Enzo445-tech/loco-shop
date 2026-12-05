@@ -536,7 +536,8 @@
 
   // ---------- Nouvel an : champagne, compte à rebours, grand final à minuit ----------
   const GOLD = LIGHT ? ['#b8860b', '#555', '#c9a227'] : ['#ffd76a', '#ffffff', '#ffb347', '#f5e6c4'];
-  function newyear(preview = false) {
+  function newyear(e = {}, preview = false) {
+    const pick = (auto) => e.year || auto; // année choisie dans l'éditeur, sinon automatique
     const stops = [];
     const onDown = (ev) => sparkle(ev.clientX, ev.clientY, 22, GOLD);
     addEventListener('pointerdown', onDown, { passive: true, capture: true });
@@ -566,11 +567,11 @@
       tick(); const iv = setInterval(tick, 100); stops.push(() => clearInterval(iv));
     };
     const p = paris();
-    if (preview) countdown(15, p.y + 1);
-    else if (p.md === '12-31') countdown(86400 - p.sec, p.y + 1); // p.sec = secondes écoulées depuis minuit (Paris)
+    if (preview) countdown(15, pick(p.y + 1));
+    else if (p.md === '12-31') countdown(86400 - p.sec, pick(p.y + 1)); // p.sec = secondes écoulées depuis minuit (Paris)
     else if (p.md === '01-01' && !store(sessionStorage, 'loco_fx_ny')) {
       store(sessionStorage, 'loco_fx_ny', '1');
-      setTimeout(() => finale(p.y, 8000), 700);
+      setTimeout(() => finale(pick(p.y), 8000), 700);
     }
     return { off() { removeEventListener('pointerdown', onDown, { capture: true }); stops.forEach((f) => f()); hidePill(); hideBig(); } };
   }
@@ -638,7 +639,7 @@
   const START = {
     snow: (e, pv) => snow(e, pv),
     halloween: (e, pv) => halloween(e, pv),
-    newyear: (e, pv) => newyear(pv),
+    newyear: (e, pv) => newyear(e, pv),
     bastille: (e, pv) => bastille(e, pv),
     birthday: (e, pv) => birthday(e, pv),
   };

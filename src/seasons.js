@@ -7,7 +7,7 @@ export const FX_TYPES = ['snow', 'halloween', 'newyear', 'bastille', 'birthday']
 export const FX_DEFAULTS = {
   snow: { on: false, from: '12-01', until: '01-02', level: 2, pile: true },
   halloween: { on: false, from: '10-25', until: '10-31', level: 2 },
-  newyear: { on: false, from: '12-31', until: '01-01' },
+  newyear: { on: false, from: '12-31', until: '01-01', year: 0 }, // year 0 = automatique (année qui commence)
   bastille: { on: false, from: '07-13', until: '07-14', evening: true },
   birthday: { on: false, from: '01-01', level: 2, year: 0, title: 'HAPPY BIRTHDAY', text: 'It\'s our birthday today. Thank you for being part of LOCO Clothings.' },
 };
@@ -35,6 +35,7 @@ export function cleanSeasons(v) {
     if ('level' in d) o.level = [1, 2, 3].includes(+i.level) ? +i.level : d.level;
     if ('pile' in d) o.pile = i.pile === undefined ? d.pile : Boolean(i.pile);
     if ('evening' in d) o.evening = i.evening === undefined ? d.evening : Boolean(i.evening);
+    if (t === 'newyear') { const y = parseInt(i.year, 10); o.year = y >= 2000 && y <= 2200 ? y : 0; }
     if (t === 'birthday') {
       const y = parseInt(i.year, 10);
       o.year = y >= 1950 && y <= 2100 ? y : 0;

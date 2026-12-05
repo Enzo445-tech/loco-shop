@@ -538,7 +538,7 @@
   const FX_HELP = {
     snow: 'Des flocons tombent sur tout le site et la neige s\'accumule petit à petit sur le haut des boutons et des icônes recherche et panier (jamais sur le logo ni les photos). Un clic sur un élément enneigé fait tomber sa neige ; la souris (ou le doigt) écarte les flocons. Sur certains téléphones, secouer le téléphone fait tout tomber.',
     halloween: 'De la brume en bas de l\'écran, des chauves-souris qui traversent de temps en temps, des toiles d\'araignée dans les coins des photos produit, et une araignée qui descend de l\'en-tête une fois par visite (elle remonte si on la touche).',
-    newyear: 'Toute la période : des feux d\'artifice dorés, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), et des paillettes dorées à chaque clic. Le 31 décembre : compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, les 10 dernières secondes en grand au milieu, puis à minuit « HAPPY 2027 », confettis et grand final pendant une minute. Le 1er janvier : un court grand final à la première visite.',
+    newyear: 'Toute la période : des feux d\'artifice dorés, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), et des paillettes dorées à chaque clic. Le 31 décembre : compte à rebours jusqu\'à minuit (heure de Paris) en bas de l\'écran, les 10 dernières secondes en grand au milieu, puis à minuit « HAPPY » suivi de l\'année, confettis et grand final pendant une minute. Le 1er janvier : un court grand final à la première visite.',
     bastille: 'Des feux d\'artifice bleus, blancs et rouges, tirés depuis le bas de la page, qui éclatent en haut (bandeau, diaporama), avec régulièrement un bouquet de plusieurs fusées. Tout en bas de la page, on voit seulement les fusées monter.',
     birthday: 'Toute la journée, des confettis noirs et blancs tombent doucement sur le site, comme la neige (sans s\'accumuler). À la première visite de la journée, en plus : un grand titre au milieu de l\'écran qui apparaît puis s\'efface, une salve de confettis, puis ta petite phrase en bas de l\'écran. Rien ne bloque la visite.',
   };
@@ -580,6 +580,14 @@
           el('p', { class: 'ef-h' }, 'Une période à cheval sur deux années marche aussi (ex. du 1er décembre au 2 janvier).')],
       fxType === 'snow' ? [level('Quantité de neige'), toggle('La neige s\'accumule sur les boutons', () => e.pile, (v) => { e.pile = v; })] : null,
       fxType === 'halloween' ? level('Intensité (brume et chauves-souris)') : null,
+      fxType === 'newyear' ? (() => {
+        const auto = parisMd().md >= '06-01' ? parisMd().y + 1 : parisMd().y;
+        const opts = [[0, `Automatique (${auto})`]];
+        for (let y = auto; y <= auto + 5; y++) opts.push([y, String(y)]);
+        if (e.year && !opts.some((o) => o[0] === e.year)) opts.push([e.year, String(e.year)]);
+        return select('Année à célébrer', opts, () => e.year || 0, (v) => { e.year = +v; },
+          { hint: 'Utilisée dans le compte à rebours et dans « HAPPY … ». En automatique, rien à changer chaque année. Si tu choisis une année précise, pense à la changer l\'année suivante.' });
+      })() : null,
       fxType === 'bastille' ? select('Quand', [['1', 'Le soir, à partir de 22 h (heure de Paris)'], ['0', 'Toute la journée']], () => (e.evening ? '1' : '0'), (v) => { e.evening = v === '1'; }) : null,
       el('p', { class: 'ef-h' }, 'Jamais sur le panier, le paiement et les pages de commande. Coupé pour les visiteurs qui ont réglé leur téléphone sur « réduire les animations ». Les effets ne bloquent jamais les clics.'))];
   }
