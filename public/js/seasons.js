@@ -317,15 +317,15 @@
         }
         const wind = Math.sin(now / 4000) * 0.4 + Math.sin(now / 1700) * 0.18;
         for (const f of flakes) {
-          const oy = f.y - DY;
+          // Les flocons tombent devant l'écran, comme derrière une fenêtre : ils ne suivent pas le défilement
+          const oy = f.y;
           f.ph += 0.02 * k;
-          f.y += f.vy * k - DY; f.x += (wind * f.r * 0.5 + Math.sin(f.ph) * 0.3) * k;
+          f.y += f.vy * k; f.x += (wind * f.r * 0.5 + Math.sin(f.ph) * 0.3) * k;
           const dx = f.x - px; const dy = f.y - py; const d2 = dx * dx + dy * dy;
           if (d2 < 5000) { const d = Math.sqrt(d2) || 1; f.x += (dx / d) * 2.2 * k; f.y += (dy / d) * 0.6 * k; }
           if (f.x < -10) f.x = W + 8; else if (f.x > W + 10) f.x = -8;
-          // La neige suit la page : ce qui sort par le haut en défilant revient en bas, et inversement
-          if (f.y < -30) { Object.assign(f, flake(f.y + H + 50)); continue; }
-          if (f.y > H + 30) { Object.assign(f, flake(DY < 0 ? f.y - H - 50 : rnd(-20, -4))); continue; }
+          if (f.y < -30) { Object.assign(f, flake(rnd(-20, -4))); continue; }
+          if (f.y > H + 30) { Object.assign(f, flake(rnd(-20, -4))); continue; }
           for (const { p, r } of vis) {
             if (f.x < r.left || f.x >= r.right) continue;
             const i = Math.floor((f.x - r.left) / 3); const { base } = p.sf;
