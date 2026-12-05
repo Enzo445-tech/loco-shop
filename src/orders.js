@@ -57,7 +57,7 @@ export async function startCheckout(env, settings, origin, body) {
   // Articles, offres, code promo et transporteur : tout est recalculé en base
   const asked = (Array.isArray(body?.items) ? body.items : []).filter((i) => Number(i.q) > 0);
   if (!asked.length) throw new CheckoutError('Your cart is empty.');
-  const price = await quoteCart(env.DB, settings, asked, { code: body?.promo, country: customer.country, method: body?.method, env });
+  const price = await quoteCart(env.DB, settings, asked, { code: body?.promo, country: customer.country, method: body?.method, env, email: customer.email });
   const orderLines = price.lines;
   if (orderLines.length !== new Set(asked.map((i) => Number(i.v))).size) throw new CheckoutError('A product in your cart is no longer available. Please review your cart.');
   for (const l of orderLines) {

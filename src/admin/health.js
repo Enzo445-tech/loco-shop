@@ -7,7 +7,8 @@ import { securityInfo } from './auth.js';
 import { listBackups } from '../backup.js';
 import { isConfigured } from '../sumup.js';
 import { sendcloudConfigured } from '../sendcloud.js';
-import { emailSettings, isEmailConfigured } from '../email.js';
+import { emailSettings, getTemplate, isEmailConfigured } from '../email.js';
+import { getWelcome } from '../welcome.js';
 import { shippingProfile } from '../shipping.js';
 import { turnstileKey } from '../turnstile.js';
 import { demoCounts } from '../demo.js';
@@ -59,6 +60,14 @@ export async function healthData(c) {
     { title: 'E-mails', items: [
       isEmailConfigured(env) ? item('ok', 'Brevo est relié') : item('bad', 'Les e-mails ne partent pas', 'La clé Brevo manque dans Cloudflare.', '/admin/notifications/settings'),
       es.sender_email && es.admin_email ? item('ok', 'Adresses d\'envoi et de réception saisies') : item('warn', 'Adresse manquante', 'Saisis l\'adresse d\'expédition et ton adresse de réception des alertes.', '/admin/notifications/settings'),
+      ...(() => { // pop-up de bienvenue : son code part par e-mail
+        const w = getWelcome(s);
+        if (!w.on) return [];
+        const keys = w.mode === 'confirm' ? ['welcome_confirm', 'welcome_code'] : ['welcome_code'];
+        const off = keys.filter((k) => !getTemplate(s, k).enabled);
+        if (w.mode !== 'screen' && (off.length || !isEmailConfigured(env))) return [item('bad', 'La pop-up de bienvenue ne peut pas envoyer les codes', off.length ? 'Un e-mail de la pop-up est désactivé dans Notifications : les visiteurs voient une erreur.' : 'Brevo n\'est pas relié : les visiteurs voient une erreur.', '/admin/notifications')];
+        return [item('ok', 'Pop-up de bienvenue : les codes partent par e-mail')];
+      })(),
       mailFail?.n ? item('warn', `${plural(mailFail.n, 'e-mail raté', 'e-mails ratés')} ces 7 derniers jours`, 'Regarde l\'historique d\'envoi pour voir pourquoi.', '/admin/notifications/log') : item('ok', 'Aucun e-mail raté cette semaine'),
     ] },
     { title: 'Livraison', items: [

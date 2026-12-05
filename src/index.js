@@ -12,6 +12,7 @@ import { isLoggedIn } from './admin/auth.js';
 import { getHomeSections } from './theme.js';
 import { createBackup } from './backup.js';
 import { processWaitlist, subscribe } from './waitlist.js';
+import { confirmSignup, offerText, pruneWelcome, signup } from './welcome.js';
 import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
 import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
@@ -24,7 +25,7 @@ import { notifyMessage } from './email.js';
 import { ROBOT_MESSAGE, TURNSTILE_SCRIPT, turnstileKey, verifyTurnstile } from './turnstile.js';
 import {
   cartView, categoryView, checkoutView, closedView, contactView, conversationView, orderView, returnsView, homeView, notFoundView,
-  productsView, productView, searchView, textPageView,
+  productsView, productView, searchView, textPageView, welcomeView,
 } from './views/pages.js';
 
 const app = new Hono();
@@ -33,7 +34,7 @@ const app = new Hono();
 // Limites (par adresse IP et par minute, via les « rate limiters » gratuits de Cloudflare) :
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
-  [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
+  [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/api/welcome' || p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/')) || p === '/api/pickup-points' || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
   [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search' || p === '/api/terminal/shop', 'RL_LOOSE'],
   // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
@@ -302,6 +303,32 @@ app.post('/api/waitlist', async (c) => {
   return c.json(r, r.ok ? 200 : 400);
 });
 
+// Pop-up de bienvenue : inscription (code promo unique)
+app.post('/api/welcome', async (c) => {
+  let b = {};
+  try { b = await c.req.json(); } catch { return c.json({ ok: false, error: 'Invalid request.' }, 400); }
+  if (b.website) return c.json({ ok: true, mode: 'email' }); // champ piège rempli : robot (on fait semblant)
+  const origin = c.req.header('origin');
+  if (!origin || origin !== new URL(c.req.url).origin) return c.json({ ok: false, error: 'Invalid request.' }, 403);
+  if (!(await verifyTurnstile(c, b.captcha))) return c.json({ ok: false, error: ROBOT_MESSAGE, robot: true }, 400);
+  try {
+    const r = await signup(c.env, { email: b.email, consent: b.consent === true });
+    return c.json(r, r.ok ? 200 : 400);
+  } catch (e) {
+    console.error('welcome', e);
+    return c.json({ ok: false, error: 'Something went wrong. Please try again.' }, 500);
+  }
+});
+// Lien de confirmation reçu par e-mail : le code apparaît
+app.get('/welcome/:token{[a-f0-9]{32}}', async (c) => {
+  const r = await confirmSignup(c.env, c.req.param('token'));
+  if (!r) return c.notFound();
+  c.header('cache-control', 'no-store');
+  c.header('x-robots-tag', 'noindex, nofollow');
+  c.header('referrer-policy', 'no-referrer');
+  return c.html(layout(c, { title: 'Your code', body: welcomeView({ ...r, offer: offerText(r.w) }) }), r.ok ? 200 : 410);
+});
+
 // Facture / avoir du client (lien privé de sa commande)
 app.get('/order/:token/invoice/:number{[A-Z0-9-]{6,24}}', async (c) => {
   const order = await getOrderByToken(c.env.DB, c.req.param('token'));
@@ -411,6 +438,7 @@ app.post('/api/quote', async (c) => {
   const settings = await getSettings(c.env.DB);
   const q = await quoteCart(c.env.DB, settings, body.items, {
     code: body.promo, country: String(body.country || '').toUpperCase().slice(0, 2), method: String(body.method || '').slice(0, 40), env: c.env,
+    email: typeof body.email === 'string' && body.email.includes('@') ? body.email.slice(0, 254) : null,
   });
   // Le client ne reçoit que ce qui est utile à l'affichage
   const gift = (g) => ({ name: g.name, label: g.label, image_key: g.image_key, quantity: g.quantity });
@@ -557,6 +585,7 @@ export default {
     ctx.waitUntil(syncInvoices(env).catch((e) => console.error('invoices', e))); // factures / avoirs manquants
     // Listes d'attente : adresses effacées 6 mois après l'envoi (politique de confidentialité)
     ctx.waitUntil(env.DB.prepare("DELETE FROM waitlist WHERE notified_at < datetime('now', '-180 days')").run().catch((e) => console.error('waitlist purge', e)));
+    ctx.waitUntil(pruneWelcome(env.DB).catch((e) => console.error('welcome purge', e))); // liens de la pop-up jamais cliqués
     // Lundi : rapport de la semaine par e-mail à la propriétaire
     if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));
   },

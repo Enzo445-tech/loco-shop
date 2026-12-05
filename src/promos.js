@@ -2,6 +2,7 @@
 // Le même calcul sert au panier, au résumé de paiement et à l'enregistrement de la commande.
 import { getCartLines } from './db.js';
 import { deliveryInfo, methodsFor } from './shipping.js';
+import { welcomeCodeError } from './welcome.js';
 
 export class PromoError extends Error {}
 
@@ -71,7 +72,7 @@ function hint(o, m) {
  * Codes promo et remises automatiques ne se cumulent pas : la plus avantageuse s'applique.
  * Les cadeaux et la livraison offerte se cumulent avec tout.
  */
-export async function quoteCart(db, settings, rawItems, { code: rawCode = '', country = '', method = '', env = null } = {}) {
+export async function quoteCart(db, settings, rawItems, { code: rawCode = '', country = '', method = '', env = null, email = null } = {}) {
   const lines = await cartLines(db, rawItems);
   const subtotal = lines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
   const offers = await activeOffers(db);
@@ -112,6 +113,7 @@ export async function quoteCart(db, settings, rawItems, { code: rawCode = '', co
     else if (promo.ends_at && promo.ends_at <= now) codeError = 'This discount code has expired.';
     else if (promo.max_uses != null && promo.uses >= promo.max_uses) codeError = 'This discount code has reached its usage limit.';
     else if (subtotal < promo.min_subtotal_cents) codeError = `This code requires a minimum order of ${fmt(promo.min_subtotal_cents)}.`;
+    else codeError = await welcomeCodeError(db, promo, email); // code de la pop-up : adresse d'inscription, première commande
     if (codeError) promo = null;
     else if (promo.type === 'percent') codeDiscount = Math.round((subtotal * promo.value) / 100);
     else if (promo.type === 'amount') codeDiscount = promo.value;

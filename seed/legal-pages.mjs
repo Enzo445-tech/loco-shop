@@ -4,7 +4,7 @@
 import { returnConditionsHtml, RETURN_WINDOW_DAYS } from '../src/legal.js';
 
 const UPDATED = 'December 3, 2026';
-const UPDATED_PRIVACY = 'December 4, 2026'; // confidentialité + cookies (liste d'attente)
+const UPDATED_PRIVACY = 'December 5, 2026'; // confidentialité + cookies (liste d'attente, pop-up de bienvenue)
 
 export const TERMS = `
 <p><em>Last updated: ${UPDATED}</em></p>
@@ -54,9 +54,10 @@ export const PRIVACY = `
 <li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
 <li><strong>When you contact us:</strong> your name, email address and message.</li>
 <li><strong>When you join a waiting list</strong> (the email field under a countdown): your email address and the release you want to hear about. We send you a single email when it becomes available, then nothing else.</li>
+<li><strong>When you sign up for a welcome code</strong> (the pop-up on our website): your email address, whether you agreed to receive our emails, the date, and the discount code created for you. To prevent abuse, we check that this address has not already received a code, that it is not a disposable address and, if the offer is for a first order, whether it has already been used for an order with us.</li>
 <li><strong>When you browse:</strong> our hosting provider processes technical data (IP address, browser type) to deliver the website and protect it from abuse. We do not use advertising or tracking tools.</li>
 <li><strong>Visit statistics:</strong> to understand how our website is used, we count visits without any cookie and without storing your IP address. We record the page viewed, the website you came from, your country, the type of device (phone or computer) and an anonymous code that changes every day, so we cannot recognise you from one day to the next. Your approximate city (provided by our host from your connection) is kept for 24 hours only, to show how many people are browsing right now. These statistics are only seen by us.</li>
-<li><strong>When you send a form</strong> (contact or return request): Cloudflare Turnstile runs a quick security check in your browser to make sure the form is sent by a person and not a robot. It uses technical data about your browser and connection, only for this purpose.</li>
+<li><strong>When you send a form</strong> (contact, return request or welcome code): Cloudflare Turnstile runs a quick security check in your browser to make sure the form is sent by a person and not a robot. It uses technical data about your browser and connection, only for this purpose.</li>
 </ul>
 
 <h2>Why we use it</h2>
@@ -64,6 +65,7 @@ export const PRIVACY = `
 <li>To process, ship and follow up your orders, returns and refunds (performance of the contract).</li>
 <li>To answer your messages (your request).</li>
 <li>To tell you when a release you asked about becomes available (your consent, given by joining the waiting list).</li>
+<li>To send you your welcome discount code and make sure it is used once, by you (your request). If you tick the box, to send you news, drops and private sales by email (your consent, which you can withdraw at any time through our contact form).</li>
 <li>To keep our accounting records (legal obligation).</li>
 <li>To prevent fraud and keep the website secure (legitimate interest).</li>
 </ul>
@@ -96,6 +98,7 @@ export const PRIVACY = `
 <li>Return requests, videos and photos: up to 3 years after the request is closed.</li>
 <li>Contact messages: up to 3 years after our last exchange.</li>
 <li>Waiting lists: your email address is deleted 6 months after the release, or earlier if you ask us.</li>
+<li>Welcome code sign-ups: 3 years after you sign up, or earlier if you ask us. Sign-ups whose confirmation link was never clicked are deleted after 30 days.</li>
 <li>Visit statistics: approximate city 24 hours; anonymous visit counts 13 months.</li>
 <li>Backups of our database are kept for 30 days.</li>
 </ul>
@@ -123,9 +126,10 @@ export const COOKIES = `
 <li><strong>Your cart</strong> (loco_cart, stored in your browser): remembers the items in your cart. Kept until you empty your cart or clear your browser data.</li>
 <li><strong>Checkout details</strong> (stored in your browser for the current tab only): keeps the details you type at checkout, your discount code and the pickup point you chose if you go back a step. Deleted when you close the tab.</li>
 <li><strong>Waiting list</strong> (loco_wl_…, stored in your browser): remembers that you already joined a waiting list, so the form shows a confirmation instead of asking again.</li>
+<li><strong>Welcome pop-up</strong> (loco_welcome, stored in your browser): remembers that you closed the welcome pop-up or already received your code, so it does not appear on every page.</li>
 <li><strong>Your cookie choice</strong> (loco_consent, a small cookie also stored in your browser, kept 12 months): remembers your answer to the cookie banner so we do not ask again.</li>
 <li><strong>Secure payment</strong>: SumUp's payment form may use its own strictly necessary cookies to process your payment safely and prevent fraud.</li>
-<li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks. On the contact and return forms, Cloudflare Turnstile checks that you are not a robot; it does not track you across websites and is not used for advertising.</li>
+<li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks. On the contact form, the return form and the welcome pop-up, Cloudflare Turnstile checks that you are not a robot; it does not track you across websites and is not used for advertising.</li>
 <li><strong>Pickup point map</strong>: the map shown when you choose a pickup point at checkout loads its images from OpenStreetMap, which does not set cookies.</li>
 </ul>
 

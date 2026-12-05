@@ -1,6 +1,6 @@
 // Sauvegarde de la base (toutes les nuits + à la demande) dans le stockage R2, dossier backups/
 const TABLES = ['settings', 'slides', 'categories', 'products', 'product_images', 'variants', 'pages', 'messages',
-  'orders', 'order_items', 'order_events', 'promo_codes', 'return_requests', 'offers', 'message_replies', 'invoices', 'waitlist'];
+  'orders', 'order_items', 'order_events', 'promo_codes', 'return_requests', 'offers', 'message_replies', 'invoices', 'waitlist', 'welcome_signups'];
 const KEEP = 30;
 
 export async function createBackup(env, label = 'auto') {

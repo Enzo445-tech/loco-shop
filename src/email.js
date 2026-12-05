@@ -43,6 +43,9 @@ export const VARS = {
   week_sales: 'Ventes de la semaine',
   week_orders: 'Commandes de la semaine',
   drop_name: 'Nom du drop',
+  welcome_code: 'Code de bienvenue',
+  welcome_offer: 'Réduction (ex. 10% off)',
+  welcome_expires: 'Date de fin du code',
 };
 
 const P = (...lines) => lines.map((l) => `<p>${l}</p>`).join('');
@@ -242,6 +245,30 @@ export const TEMPLATES = {
       button_label: 'Shop now',
     },
   },
+  welcome_code: {
+    group: 'client', label: 'Code de bienvenue (pop-up)', icon: 'promos',
+    when: 'Quand quelqu\'un laisse son e-mail dans la pop-up de bienvenue (ou clique sur le lien de confirmation, selon le mode choisi dans l\'éditeur).',
+    vars: ['welcome_code', 'welcome_offer', 'welcome_expires', 'shop_name'],
+    button: 'shop',
+    d: {
+      subject: 'Your {{welcome_offer}} code is here',
+      heading: 'Welcome to LOCO.',
+      body: P('Thanks for joining us. Here is your code for <strong>{{welcome_offer}}</strong>:', '{{items}}', 'Enter it at checkout, with this email address.'),
+      button_label: 'Shop now',
+    },
+  },
+  welcome_confirm: {
+    group: 'client', label: 'Confirmer l\'e-mail (pop-up)', icon: 'mail',
+    when: 'Mode « lien à cliquer » de la pop-up de bienvenue : le code n\'est créé que lorsque la personne clique sur le bouton de cet e-mail.',
+    vars: ['welcome_offer', 'shop_name'],
+    button: 'welcome_confirm',
+    d: {
+      subject: 'Confirm your email to unlock {{welcome_offer}}',
+      heading: 'One click left.',
+      body: P('Confirm your email address and your code for <strong>{{welcome_offer}}</strong> appears right away.', 'If you did not ask for this, simply ignore this email.'),
+      button_label: 'Unlock my code',
+    },
+  },
   admin_weekly: {
     group: 'admin', label: 'Rapport du lundi', icon: 'chart',
     when: 'Chaque lundi matin : ta semaine (ventes, plus vendus, stock à surveiller, note de rapidité d\'envoi).',
@@ -388,7 +415,7 @@ export function orderVars(settings, order, fr = false) {
 
 export const buttonUrlFor = (tpl, vars, base) => ({
   order: vars._order_url, tracking: vars._tracking_url || vars._order_url, admin_order: vars._admin_order,
-  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`, drop: vars._drop_url,
+  admin_returns: `${base}/admin/returns`, return_conditions: `${base}/returns#conditions`, admin_messages: vars._admin_message || `${base}/admin/messages`, conversation: vars._conversation_url, admin_stock: `${base}/admin/stock`, admin_home: `${base}/admin`, drop: vars._drop_url, shop: vars._shop_url, welcome_confirm: vars._confirm_url,
 }[tpl.button] || '');
 
 // Exemple pour l'aperçu et l'e-mail de test : dernière vraie commande si possible
@@ -420,6 +447,13 @@ export async function sampleVars(db, settings, key) {
     const { dropVars } = await import('./waitlist.js');
     Object.assign(v, dropVars(settings, p ? { name: p.name, path: `/product/${p.slug}`, image_key: p.image_key } : { name: 'NEW DROP', path: '/products' }));
   }
+  if (key === 'welcome_code' || key === 'welcome_confirm') {
+    const { getWelcome, welcomeVars } = await import('./welcome.js');
+    const w = getWelcome(settings);
+    Object.assign(v, welcomeVars(settings, w, key === 'welcome_code'
+      ? { code: `${w.prefix}-7K2M9Q`, ends: w.valid_days ? new Date(Date.now() + w.valid_days * 864e5).toISOString().slice(0, 19).replace('T', ' ') : null }
+      : { confirmUrl: `${siteUrl(settings)}/welcome/0123456789abcdef0123456789abcdef` }));
+  }
   if (key === 'admin_low_stock') {
     v.items_html = itemsTable([{ name: 'SILVER BASIC NECKLACE', label: '', right: 'reste 2' }, { name: 'LOCO TEE', label: 'M / Black', right: 'reste 0' }], siteUrl(settings), true);
     v.items_text = 'SILVER BASIC NECKLACE : reste 2\nLOCO TEE (M / Black) : reste 0';
@@ -433,7 +467,7 @@ export async function sendEmail(env, { to, toName, subject, html, text, tag, rep
   if (!isEmailConfigured(env)) return { status: 'not_configured', error: 'Brevo pas encore connecté' };
   if (!es.sender_email) return { status: 'failed', error: "Adresse d'expédition pas encore saisie (Notifications, Réglages)" };
   try {
-    const res = await fetch(BREVO, {
+    const res = await fetch(env.BREVO_API_BASE || BREVO, {
       method: 'POST',
       headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({

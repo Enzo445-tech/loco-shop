@@ -28,6 +28,7 @@ import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
 import { pickupOf } from '../shipping.js';
 import { accountingRoutes, orderDocsCard } from './accounting.js';
 import { waitlistRoutes } from './waitlist.js';
+import { welcomeRoutes } from './welcome.js';
 import { documentsOf, syncInvoices } from '../invoices.js';
 import { addEvent, cancelLabel, hasLabel, changeStatus, createLabel, labelInfo, labelPdfResponse, LabelError, loadOrder, refreshTracking, shipOrder } from '../labels.js';
 
@@ -425,6 +426,7 @@ editorRoutes(admin);
 returnRoutes(admin, page);
 customerRoutes(admin, page);
 waitlistRoutes(admin, page);
+welcomeRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);

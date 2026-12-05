@@ -410,6 +410,129 @@
     addEventListener('hashchange', () => { if (!preview && location.hash === '#settings') openBar(); });
   }
 
+  // ---------- Pop-up de bienvenue (code promo unique contre un e-mail) ----------
+  const wc = $('[data-welcome]');
+  if (wc) {
+    const preview = location.search.includes('_preview=1');
+    const KEY = 'loco_welcome';
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* stockage indisponible */ }
+    const remember = (s) => { if (preview) return; st = { s, at: Date.now() }; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* ignoré */ } };
+    const form = $('[data-wc-form]', wc);
+    const done = $('[data-wc-done]', wc);
+    const err = $('[data-wc-err]', wc);
+    const siteKey = wc.dataset.key || '';
+    let widget = null; let lastFocus = null; let busy = false;
+    const showErr = (t) => { err.textContent = t; err.hidden = !t; };
+    // Anti-robots (Turnstile) chargé seulement à l'ouverture de la pop-up, invisible sauf en cas de doute
+    const loadCaptcha = () => {
+      if (!siteKey || preview || widget !== null) return;
+      widget = false;
+      const render = () => { try { widget = window.turnstile.render($('[data-wc-captcha]', wc), { sitekey: siteKey, appearance: 'interaction-only' }); } catch { widget = null; } };
+      if (window.turnstile) { render(); return; }
+      const sc = document.createElement('script');
+      sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      sc.async = true; sc.onload = render; sc.onerror = () => { widget = 'failed'; };
+      document.head.append(sc);
+    };
+    const captchaToken = async () => {
+      if (!siteKey) return '';
+      for (let i = 0; i < 40; i++) { // jusqu'à 8 secondes
+        if (widget === 'failed') return '';
+        const t = widget && widget !== 'failed' && window.turnstile ? window.turnstile.getResponse(widget) : '';
+        if (t) return t;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return '';
+    };
+    const open = () => {
+      lastFocus = document.activeElement;
+      wc.hidden = false;
+      loadCaptcha();
+      if (matchMedia('(pointer: fine)').matches) setTimeout(() => form.elements.email?.focus({ preventScroll: true }), 60);
+    };
+    const close = () => {
+      if (wc.hidden) return;
+      wc.hidden = true;
+      if (!st || st.s !== 'done') remember('closed');
+      lastFocus?.focus?.({ preventScroll: true });
+    };
+    $$('[data-wc-close]', wc).forEach((b) => b.addEventListener('click', close));
+    $('[data-wc-shop]', wc)?.addEventListener('click', () => { if (!st || st.s !== 'done') remember('closed'); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wc.hidden && !preview) close(); });
+    const showDone = (mode, { code = '', email = '', emailed = false } = {}) => {
+      wc.classList.add('is-done');
+      form.hidden = true; done.hidden = false;
+      $$('[data-wc-t]', done).forEach((h) => h.classList.toggle('on', h.dataset.wcT === (mode === 'screen' ? 'screen' : 'email')));
+      $$('[data-wc-p]', done).forEach((p) => p.classList.toggle('on', p.dataset.wcP === mode));
+      $$('[data-wc-email]', done).forEach((b) => { b.textContent = email; });
+      const box = $('[data-wc-code]', done);
+      box.hidden = mode !== 'screen';
+      if (code) $('[data-wc-codev]', box).textContent = code;
+      $('[data-wc-ok]', done).hidden = !(mode === 'screen' && emailed);
+    };
+    const showForm = () => { wc.classList.remove('is-done'); form.hidden = false; done.hidden = true; };
+    $('[data-wc-copy]', wc)?.addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      const code = $('[data-wc-codev]', wc).textContent.trim();
+      try { await navigator.clipboard.writeText(code); } catch {
+        const r = document.createRange(); r.selectNodeContents($('[data-wc-codev]', wc)); getSelection().removeAllRanges(); getSelection().addRange(r);
+      }
+      $('span', b).textContent = 'Copied';
+      setTimeout(() => { $('span', b).textContent = 'Copy'; }, 1800);
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy || preview) return;
+      const email = form.elements.email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showErr('Please enter a valid email address.'); form.elements.email.focus(); return; }
+      showErr('');
+      busy = true;
+      const btn = $('button[type=submit]', form); btn.disabled = true;
+      try {
+        const captcha = await captchaToken();
+        const r = await fetch('/api/welcome', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email, consent: Boolean(form.elements.consent?.checked), website: form.elements.website.value, captcha }) });
+        const d = await r.json().catch(() => ({}));
+        if (!d.ok) {
+          showErr(d.error || (r.status === 429 ? 'Too many requests. Please wait a minute and try again.' : 'Something went wrong. Please try again.'));
+          if (widget && widget !== 'failed' && window.turnstile) window.turnstile.reset(widget);
+          return;
+        }
+        remember('done');
+        showDone(d.mode, { code: d.code, email, emailed: d.emailed });
+      } catch { showErr('Connection problem. Please try again.'); } finally { busy = false; btn.disabled = false; }
+    });
+    // Aperçu de l'éditeur : affichée seulement quand son panneau est ouvert, à l'étape choisie
+    if (preview) {
+      window.locoWelcomePreview = (step) => {
+        if (!step) { wc.hidden = true; return; }
+        wc.hidden = false;
+        if (step === 'form') showForm();
+        else showDone(step, { email: 'you@email.com', emailed: true });
+      };
+    } else {
+      const again = (+wc.dataset.again || 14) * 864e5;
+      const skip = wc.dataset.on !== '1' || (st && (st.s === 'done' || (st.s === 'closed' && Date.now() - st.at < again)));
+      if (!skip) {
+        // Attend que le bandeau cookies soit fermé et que le panier coulissant ne soit pas ouvert
+        const ready = () => (!cb || cb.hidden) && !$('[data-drawer]:not([hidden])') && !$('dialog[open]');
+        const start = () => setTimeout(function tryOpen() { if (ready()) open(); else setTimeout(tryOpen, 1500); }, (+wc.dataset.delay || 0) * 1000);
+        if (cb && !cb.hidden) {
+          const mo = new MutationObserver(() => { if (cb.hidden) { mo.disconnect(); start(); } });
+          mo.observe(cb, { attributes: true, attributeFilter: ['hidden'] });
+        } else start();
+      }
+    }
+  }
+
+
+  // Page du lien de confirmation : bouton « Copy » du code ; plus de pop-up sur ce navigateur
+  $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1800); } catch { /* ignoré */ }
+  }));
+  if ($('[data-wp-code]')) { try { localStorage.setItem('loco_welcome', JSON.stringify({ s: 'done', at: Date.now() })); } catch { /* ignoré */ } }
+
   // ---------- Commande confirmée : vider le panier ----------
   if ($('[data-clear-cart]')) writeCart([]);
 
@@ -706,7 +829,7 @@
     const promoForm = $('[data-promo]', root);
     const promoMsg = $('[data-promo-msg]', root);
     const applyPromo = async (code, quiet) => {
-      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code, method, country: $('[data-co-form]', root)?.elements.country?.value || '' }) });
+      const r = await fetch('/api/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: readCart(), promo: code, method, country: $('[data-co-form]', root)?.elements.country?.value || '', email: $('[data-co-form]', root)?.elements.email?.value || '' }) });
       const t = await r.json();
       showTotals(t);
       promo = t.code || '';

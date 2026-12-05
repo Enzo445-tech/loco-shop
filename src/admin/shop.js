@@ -270,7 +270,7 @@ export function shopRoutes(admin, page) {
   });
 
   // Codes promo
-  const promosOf = (db) => db.prepare('SELECT * FROM promo_codes ORDER BY active DESC, id DESC').all().then((r) => r.results);
+  const promosOf = (db) => db.prepare("SELECT * FROM promo_codes WHERE source != 'welcome' ORDER BY active DESC, id DESC").all().then((r) => r.results);
   admin.get('/shop/promos', async (c) => page(c, { title: 'Codes promo', active: 'promos', body: promosView(await promosOf(c.env.DB)) }));
   admin.post('/shop/promos/new', async (c) => {
     const db = c.env.DB;

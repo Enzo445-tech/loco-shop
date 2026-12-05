@@ -567,3 +567,20 @@ export const returnsView = ({ reasons, maxPhotos, siteKey }) => html`
       <p><a class="explore" href="/products">Continue shopping ${icons.arrowRight()}</a></p>
     </div>
   </div>`;
+
+// Lien de confirmation de la pop-up de bienvenue : le code apparaît (ou un message si le lien a expiré)
+export const welcomeView = (r) => html`
+  <div class="container page text-page special-page welcome-page">
+    ${r.ok ? html`
+      <h1 class="h1">${r.w.done_title}</h1>
+      <p>Your code for <strong>${r.offer}</strong>:</p>
+      <div class="wp-code" data-wp-code><span>${r.code}</span><button type="button" class="wp-copy" data-copy="${r.code}">Copy</button></div>
+      <p class="muted small">${[r.ends ? `Valid until ${r.ends}` : '', r.w.min_cents ? `minimum order €${(r.w.min_cents / 100).toFixed(r.w.min_cents % 100 ? 2 : 0)}` : '', 'one use', r.w.first_order ? 'first order only' : ''].filter(Boolean).join(' · ')}${r.w.lock_email ? '. Use the email address you signed up with at checkout.' : '.'}</p>
+      ${r.used ? html`<p><strong>This code has already been used.</strong></p>` : ''}
+      <p class="muted small">We also sent it to your inbox.</p>
+      <p><a class="btn btn-light" href="${r.w.shop_link}">${r.w.btn_shop}</a></p>`
+    : html`
+      <h1 class="h1">${r.expired ? 'This link has expired.' : 'One moment…'}</h1>
+      <p>${r.expired ? 'Confirmation links are valid for 7 days. Sign up again from our home page to receive a new one.' : 'Your code is being created. Refresh this page in a few seconds.'}</p>
+      <p><a class="explore" href="/">Back to the shop ${icons.arrowRight()}</a></p>`}
+  </div>`;

@@ -8,6 +8,7 @@ import { sanitizeHtml, slugify } from './sanitize.js';
 import { CORE_PAGES } from './shop.js';
 import { icon, iconScript } from './views.js';
 import { clean404, cleanClosed, get404, getClosed } from '../special.js';
+import { cleanWelcome, getWelcome } from '../welcome.js';
 import { BANNER_INTERVALS, bannerInterval, bannerMessages, cleanBannerMessages, DEFAULT_COOKIE_TEXT } from '../banner.js';
 
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
@@ -40,6 +41,7 @@ const CLEAN = {
   page_404: (v) => JSON.stringify(clean404(v)),
   closed_page: (v) => JSON.stringify(cleanClosed(v)),
   shop_closed: (v) => (v ? '1' : '0'),
+  welcome_popup: (v) => JSON.stringify(cleanWelcome(v)),
 };
 
 async function loadDraft(db) {
@@ -66,17 +68,18 @@ function editorState(settings, draft, legacySlides) {
     instagram_url: s.instagram_url || '', tiktok_url: s.tiktok_url || '',
     site_title: s.site_title || '', seo_description: s.seo_description || '',
     page_404: get404(s), closed_page: getClosed(s), shop_closed: s.shop_closed === '1',
+    welcome_popup: getWelcome(s),
   };
 }
 
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=51">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=52">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=16" defer></script>
-<script src="/admin-assets/editor.js?v=16" defer></script>
+<script src="/admin-assets/editor.js?v=17" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">

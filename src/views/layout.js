@@ -4,6 +4,8 @@ import { html, raw } from 'hono/html';
 import { icons } from './icons.js';
 import { bannerInterval, bannerMessages, cookieBanner } from '../banner.js';
 import { fillHolidayDates, holidayActive, isHolidayLink } from '../legal.js';
+import { getWelcome, offerText, termsLine, WELCOME_SKIP } from '../welcome.js';
+import { turnstileKey } from '../turnstile.js';
 
 export const media = (key) => (key ? `/media/${key.split('/').map(encodeURIComponent).join('/')}` : '');
 export const money = (cents) => `€${(cents / 100).toFixed(2)}`;
@@ -102,6 +104,9 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
     : [];
   const decided = /(?:^|;\s*)loco_consent=(?:all|essential)(?:;|$)/.test(c.req.header('cookie') || '');
   const cookies = decided && !c.get('preview') && !['/cookie-policy', '/page/cookie-policy'].includes(url.pathname) ? null : cookieBanner(s);
+  // Pop-up de bienvenue (code promo) : jamais sur le paiement, les commandes, les pages légales…
+  const welcome = !bare && !WELCOME_SKIP.test(url.pathname) ? getWelcome(s) : null;
+  const showWelcome = welcome && (welcome.on || c.get('preview'));
   const menu = headerMenu(s, cats).filter(keepLink).map((i) => ({ ...i, children: i.children.filter(keepLink) }));
   const footer = footerMenu(s).map((col) => ({ ...col, links: col.links.filter(keepLink) }));
   const ext = (href) => (/^https?:/i.test(href) ? raw('target="_blank" rel="noopener"') : '');
@@ -125,11 +130,11 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=32">
+<link rel="stylesheet" href="/css/site.css?v=33">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
-<script src="/js/site.js?v=30" defer></script>
-${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=6" defer></script>` : ''}
+<script src="/js/site.js?v=31" defer></script>
+${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=7" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
@@ -205,6 +210,7 @@ ${cookies ? html`<div class="cookie-bar" data-cookie-bar data-section="cookies" 
   <p>${cookies.text} <a href="/cookie-policy">Cookie Policy</a></p>
   <div class="cookie-btns"><button type="button" class="btn btn-outline" data-cookie="essential">Essential only</button><button type="button" class="btn btn-light" data-cookie="all">Accept</button></div>
 </div>` : ''}
+${showWelcome ? welcomePopup(welcome, turnstileKey(c.env || {})) : ''}
 <div class="drawer-shade" data-drawer-shade hidden></div>
 <aside class="drawer" id="cart-drawer" data-drawer role="dialog" aria-modal="true" aria-label="Cart" hidden>
   <div class="drawer-head">
@@ -233,3 +239,37 @@ ${cookies ? html`<div class="cookie-bar" data-cookie-bar data-section="cookies" 
 }
 
 export { raw };
+
+// ---------- Pop-up de bienvenue ----------
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+// {{offer}} en gras, {{email}} rempli par le navigateur, retours à la ligne gardés
+const wcText = (t, w) => raw(escHtml(t).replace(/\{\{\s*offer\s*\}\}/g, `<b>${escHtml(offerText(w))}</b>`).replace(/\{\{\s*email\s*\}\}/g, '<b data-wc-email></b>').replace(/\n/g, '<br>'));
+const WC_ARROW = raw('<svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5" stroke="currentColor" stroke-width="1.6"/></svg>');
+const WC_X = raw('<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.4"/></svg>');
+const WC_COPY = raw('<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="4.5" y="4.5" width="8" height="8" stroke="currentColor"/><path d="M9.5 2.5V1.5h-8v8h1" stroke="currentColor"/></svg>');
+const WC_MAIL = raw('<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1" y="3" width="12" height="8.5" stroke="currentColor"/><path d="M1.5 3.5 7 8l5.5-4.5" stroke="currentColor"/></svg>');
+const welcomePopup = (w, siteKey) => html`<div class="wc" data-welcome data-section="welcome" hidden data-delay="${w.delay}" data-again="${w.again_days}" data-on="${w.on ? '1' : '0'}"${siteKey ? html` data-key="${siteKey}"` : ''}>
+  <div class="wc-shade" data-wc-close></div>
+  <div class="wc-box" role="dialog" aria-modal="true" aria-labelledby="wc-title">
+    <button type="button" class="wc-x" data-wc-close aria-label="Close">${WC_X}</button>
+    <form class="wc-body" data-wc-form novalidate>
+      <h2 id="wc-title">${wcText(w.title, w)}</h2>
+      <p>${wcText(w.text, w)}</p>
+      <div class="wc-f"><input type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder="${w.placeholder}" aria-label="${w.placeholder}"><button type="submit" aria-label="Get my code">${WC_ARROW}</button></div>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      ${w.show_consent ? html`<label class="wc-chk"><input type="checkbox" name="consent"><span>${w.consent_text}</span></label>` : ''}
+      <div class="wc-captcha" data-wc-captcha></div>
+      <p class="wc-err" data-wc-err role="alert" hidden></p>
+    </form>
+    <div class="wc-body wc-done" data-wc-done hidden>
+      <h2 data-wc-t="screen">${wcText(w.done_title, w)}</h2><h2 data-wc-t="email">${wcText(w.done_title_email, w)}</h2>
+      <p data-wc-p="screen">${wcText(w.done_screen, w)}</p><p data-wc-p="email">${wcText(w.done_email, w)}</p><p data-wc-p="confirm">${wcText(w.done_confirm, w)}</p>
+      <div class="wc-code" data-wc-code hidden><b data-wc-codev>${w.prefix}-7K2M9Q</b><button type="button" data-wc-copy>${WC_COPY}<span>Copy</span></button></div>
+      <p class="wc-ok" data-wc-ok hidden>${WC_MAIL}We also sent it to your inbox.</p>
+    </div>
+    <div class="wc-foot">
+      <div class="wc-terms">${termsLine(w)}<br><a href="/page/terms-and-conditions">Terms</a> · <a href="/page/privacy-policy">Privacy</a></div>
+      <div class="wc-btns"><button type="button" class="wc-o" data-wc-close data-wc-no>${w.btn_no}</button><a class="wc-w" href="${w.shop_link}" data-wc-shop>${w.btn_shop}</a></div>
+    </div>
+  </div>
+</div>`;

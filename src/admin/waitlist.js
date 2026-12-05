@@ -9,7 +9,8 @@ const BREVO_DAY = 300; // e-mails par jour de l'offre gratuite de Brevo
 
 export const customerTabs = (active) => html`<nav class="tabs">
   <a href="/admin/customers" class="${active === 'list' ? 'on' : ''}">Clients</a>
-  <a href="/admin/customers/waitlist" class="${active === 'waitlist' ? 'on' : ''}">Listes d'attente</a></nav>`;
+  <a href="/admin/customers/waitlist" class="${active === 'waitlist' ? 'on' : ''}">Listes d'attente</a>
+  <a href="/admin/customers/welcome" class="${active === 'welcome' ? 'on' : ''}">Pop-up de bienvenue</a></nav>`;
 
 const state = (r) => {
   const d = r.drop;

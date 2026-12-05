@@ -136,7 +136,8 @@
   }
   function highlight(scroll = true) {
     if (view.kind === 'list') return toFrame({ type: 'highlight', section: '__none__' });
-    toFrame({ type: 'highlight', section: view.kind, id: view.id || '', scroll, slide: view.slide });
+    toFrame({ type: 'highlight', section: view.kind, id: view.id || '', scroll, slide: view.slide,
+      step: view.kind === 'welcome' ? (welcomeStep === 'form' ? 'form' : state.welcome_popup.mode) : '' });
   }
 
   // ---------- Champs de formulaire ----------
@@ -370,6 +371,7 @@
       el('p', { class: 'ep-group' }, 'Style du site'),
       card('look', 'Couleurs et polices', 'Pour tout le site', () => open('theme')),
       card('globe', 'Référencement Google', 'Nom du site et description', () => open('seo')),
+      card('promos', 'Pop-up de bienvenue', state.welcome_popup.on ? `Affichée · ${offerFr(state.welcome_popup)} contre un e-mail` : 'Masquée', () => goTo('/', 'welcome')),
       card('info', 'Bandeau cookies', state.cookie_banner ? 'Affiché à la première visite' : 'Masqué', () => open('cookies')),
       el('p', { class: 'ep-group' }, 'Pages spéciales'),
       card('alert', 'Page introuvable (404)', 'Quand une adresse n\'existe pas', () => goTo('/404', 'notfound')),
@@ -525,6 +527,75 @@
       toggle('Afficher le bandeau cookies', () => state.cookie_banner, (v) => { state.cookie_banner = v; }),
       text('Message', () => state.cookie_text, (v) => { state.cookie_text = v; }, { multi: true, max: 400, hint: 'Un lien vers la page Cookie Policy est ajouté à la fin. Le client choisit « Accept » ou « Essential only » ; son choix est gardé et le bandeau ne revient plus.' }),
       el('p', { class: 'ef-h' }, 'Dans l\'aperçu, le bandeau n\'apparaît que lorsque ce panneau est ouvert.'))];
+  }
+
+  // ---------- Pop-up de bienvenue (code promo unique contre un e-mail) ----------
+  let welcomeStep = 'form';
+  const offerFr = (w) => (w.discount_type === 'percent' ? `${w.discount_value} %` : w.discount_type === 'amount' ? `${(w.discount_value / 100).toLocaleString('fr-FR')} €` : 'livraison offerte');
+  const euros = (label, get, set, o = {}) => field(label, el('input', { type: 'number', min: o.min ?? 0, max: o.max ?? 1000, step: o.step ?? 1, value: get(), inputmode: 'decimal',
+    oninput: (e) => { set(e.target.value); typed(); } }), o.hint);
+  const MODE_HELP = {
+    screen: 'Le code s\'affiche tout de suite dans la pop-up, et part aussi par e-mail. Le plus simple pour le client, mais une fausse adresse suffit pour voir un code (il restera réservé à cette adresse si la protection ci-dessous est activée).',
+    email: 'Le code part seulement par e-mail : il faut une vraie boîte mail pour le recevoir. Bon équilibre entre simplicité et protection (conseillé).',
+    confirm: 'Un e-mail avec un bouton « Unlock my code » : le code n\'est créé qu\'au clic, et s\'affiche sur une page du site (il part aussi par e-mail). Le plus sûr : l\'adresse est prouvée avant tout.',
+  };
+  function welcomeView() {
+    const w = state.welcome_popup;
+    const afterLabel = { screen: 'Après : code à l\'écran', email: 'Après : « Check your inbox »', confirm: 'Après : lien à cliquer' }[w.mode];
+    const step = welcomeStep === 'form' ? 'form' : 'after';
+    return [head('Pop-up de bienvenue', 'Une fenêtre à l\'arrivée sur le site : le visiteur laisse son e-mail et reçoit un code promo unique.'), el('div', { class: 'ep-body' },
+      el('div', { class: `ep-switch ${w.on ? 'on' : ''}` },
+        toggle('Afficher la pop-up sur le site', () => w.on, (v) => { w.on = v; }, { rerender: true }),
+        el('p', { class: 'ef-h' }, w.on ? 'Après « Publier », elle s\'ouvre pour tes visiteurs (une fois, puis plus pendant le temps choisi plus bas s\'ils la ferment ; plus jamais une fois inscrits).' : 'Elle n\'apparaît pas sur le site. Tu peux tout préparer ici, puis l\'activer.')),
+      el('div', { class: 'eseg', role: 'group', 'aria-label': 'Étape affichée dans l\'aperçu' },
+        el('button', { type: 'button', class: step === 'form' ? 'on' : '', onclick: () => { welcomeStep = 'form'; render(); highlight(false); } }, 'Avant'),
+        el('button', { type: 'button', class: step === 'after' ? 'on' : '', onclick: () => { welcomeStep = 'after'; render(); highlight(false); } }, afterLabel)),
+
+      el('p', { class: 'ep-group' }, 'La réduction'),
+      select('Type de réduction', [['percent', 'Pourcentage (%)'], ['amount', 'Montant fixe (€)'], ['shipping', 'Livraison offerte']], () => w.discount_type,
+        (v) => { w.discount_type = v; w.discount_value = v === 'percent' ? 10 : v === 'amount' ? 500 : 0; }, { rerender: true }),
+      w.discount_type === 'percent' ? euros('Réduction en %', () => w.discount_value, (v) => { w.discount_value = Math.round(+v || 0); }, { min: 1, max: 90 }) : null,
+      w.discount_type === 'amount' ? euros('Réduction en €', () => w.discount_value / 100, (v) => { w.discount_value = Math.round((+String(v).replace(',', '.') || 0) * 100); }, { min: 1, max: 200, step: 0.5 }) : null,
+      euros('Commande minimum (€, 0 = aucune)', () => w.min_cents / 100, (v) => { w.min_cents = Math.round((+String(v).replace(',', '.') || 0) * 100); }, { max: 1000, step: 1 }),
+      select('Le code est valable', [[7, '7 jours'], [14, '14 jours'], [30, '30 jours'], [60, '60 jours'], [90, '90 jours'], [0, 'Sans limite de temps']], () => w.valid_days, (v) => { w.valid_days = +v; }),
+      text('Début des codes', () => w.prefix, (v) => { w.prefix = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); }, { max: 10, ph: 'WELCOME', hint: `Ex. ${(w.prefix || 'WELCOME')}-7K2M9Q. La fin est tirée au hasard pour chaque personne : chaque code est unique et ne sert qu'une fois.` }),
+
+      el('p', { class: 'ep-group' }, 'Comment le client reçoit son code'),
+      select('Envoi du code', [['email', 'Par e-mail (conseillé)'], ['confirm', 'Lien à cliquer dans un e-mail (le plus sûr)'], ['screen', 'Affiché à l\'écran tout de suite']], () => w.mode,
+        (v) => { w.mode = v; }, { rerender: true, hint: MODE_HELP[w.mode] }),
+      el('p', { class: 'ef-h' }, 'Les e-mails envoyés se modifient dans ', el('a', { href: '/admin/notifications', target: '_blank', class: 'ext' }, 'Notifications', ic('external', 'ic-s')), ' (« Code de bienvenue » et « Confirmer l\'e-mail »).'),
+
+      el('p', { class: 'ep-group' }, 'Protection contre la triche'),
+      toggle('Code réservé à l\'adresse e-mail d\'inscription', () => w.lock_email, (v) => { w.lock_email = v; }),
+      toggle('Seulement pour une première commande', () => w.first_order, (v) => { w.first_order = v; }),
+      el('p', { class: 'ef-h' }, 'Toujours actif, sans rien régler : une seule inscription par boîte mail (les variantes du style « emma+1@… » ou « e.mma@gmail.com » sont reconnues), adresses jetables refusées (Yopmail…), vérification anti-robots, nombre d\'essais limité, code à usage unique. Tout est revérifié au moment du paiement.'),
+
+      el('p', { class: 'ep-group' }, 'Textes de la pop-up'),
+      text('Titre', () => w.title, (v) => { w.title = v; }, { multi: true, rows: 2, max: 80, hint: 'Un retour à la ligne dans le titre = un retour à la ligne sur le site.' }),
+      text('Texte', () => w.text, (v) => { w.text = v; }, { multi: true, rows: 3, max: 400, hint: '{{offer}} est remplacé tout seul par la réduction, en gras (ex. « 10% off »).' }),
+      text('Texte dans le champ e-mail', () => w.placeholder, (v) => { w.placeholder = v; }, { max: 60 }),
+      toggle('Case « recevoir les e-mails de la boutique »', () => w.show_consent, (v) => { w.show_consent = v; }, { rerender: true }),
+      w.show_consent ? text('Texte de la case', () => w.consent_text, (v) => { w.consent_text = v; }, { multi: true, rows: 2, max: 200, hint: 'Facultative pour le client : le code est donné même sans la cocher. Tu vois qui l\'a cochée dans Clients.' }) : null,
+      text('Bouton contour (fermer)', () => w.btn_no, (v) => { w.btn_no = v; }, { max: 30 }),
+      text('Bouton blanc', () => w.btn_shop, (v) => { w.btn_shop = v; }, { max: 30 }),
+      linkPick('Le bouton blanc mène vers', () => w.shop_link, (v) => { w.shop_link = v; }, { allowNone: false }),
+
+      el('p', { class: 'ep-group' }, 'Après l\'inscription'),
+      w.mode === 'screen' ? [
+        text('Titre', () => w.done_title, (v) => { w.done_title = v; }, { max: 60 }),
+        text('Texte', () => w.done_screen, (v) => { w.done_screen = v; }, { multi: true, rows: 2, max: 300, hint: '{{offer}} = la réduction. Le code s\'affiche en dessous avec un bouton « Copy ».' }),
+      ] : [
+        text('Titre', () => w.done_title_email, (v) => { w.done_title_email = v; }, { multi: true, rows: 2, max: 60 }),
+        w.mode === 'email'
+          ? text('Texte', () => w.done_email, (v) => { w.done_email = v; }, { multi: true, rows: 3, max: 300, hint: '{{offer}} = la réduction, {{email}} = l\'adresse saisie.' })
+          : text('Texte', () => w.done_confirm, (v) => { w.done_confirm = v; }, { multi: true, rows: 3, max: 300, hint: '{{offer}} = la réduction, {{email}} = l\'adresse saisie.' }),
+      ],
+
+      el('p', { class: 'ep-group' }, 'Quand l\'afficher'),
+      select('Apparaît après', [[0, 'Tout de suite'], [3, '3 secondes'], [5, '5 secondes'], [8, '8 secondes'], [10, '10 secondes'], [15, '15 secondes'], [30, '30 secondes'], [60, '1 minute']], () => w.delay, (v) => { w.delay = +v; },
+        { hint: 'Compté une fois le bandeau cookies fermé. Jamais sur le panier, le paiement, les commandes, les retours, le contact ni les pages légales.' }),
+      select('Si le visiteur la ferme, elle revient après', [[1, '1 jour'], [3, '3 jours'], [7, '7 jours'], [14, '14 jours'], [30, '30 jours'], [90, '90 jours']], () => w.again_days, (v) => { w.again_days = +v; }),
+      el('p', { class: 'ef-h' }, 'Les personnes inscrites et leurs codes sont dans ', el('a', { href: '/admin/customers/welcome', target: '_blank', class: 'ext' }, 'Clients → Pop-up de bienvenue', ic('external', 'ic-s')), '.'))];
   }
 
   function menuItemBody(it) {
@@ -734,6 +805,7 @@
     else if (view.kind === 'notfound') content = notFoundPanel();
     else if (view.kind === 'closed') content = closedPanel();
     else if (view.kind === 'cookies') content = cookiesView();
+    else if (view.kind === 'welcome') content = welcomeView();
     else content = listView();
     panel.replaceChildren(...[content].flat(Infinity).filter(Boolean));
     panel.scrollTop = keep;

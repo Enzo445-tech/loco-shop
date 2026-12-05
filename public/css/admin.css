@@ -1328,3 +1328,9 @@ body.has-bulkbar .main { padding-bottom: 110px; }
 /* Éditeur : champ ouvert depuis un clic sur un bouton de l'aperçu */
 .ef-flash input, .ef-flash textarea { animation: efflash 1.6s ease; }
 @keyframes efflash { 0%, 40% { box-shadow: 0 0 0 3px rgba(0, 91, 211, .35); border-color: #005bd3; } 100% { box-shadow: none; } }
+
+/* Éditeur : choix de l'étape affichée dans l'aperçu (pop-up de bienvenue) */
+.eseg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: #f1f1f1; margin: 4px 0 6px; }
+.eseg button { flex: 1; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: #616161; font: inherit; font-size: 13px; cursor: pointer; }
+.eseg button:hover { color: var(--strong); }
+.eseg button.on { background: #fff; color: var(--strong); box-shadow: var(--shadow); font-weight: 600; }
