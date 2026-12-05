@@ -503,7 +503,11 @@
   let vW = 0; let vH = 0; let vR = 1; let vStars = []; let vT0 = 0;
   const shown = { sales: 0, orders: 0, visits: 0 }; // chiffres qui défilent jusqu'à leur valeur
   // Calques mis de côté (fond, cartes) : redessinés seulement quand il faut, pour tenir 60 images par seconde
-  let bgL = null; let bgAt = 0; let cardsL = null; let cardsAt = 0; let cardsDirty = true; let lowRes = false;
+  let bgL = null; let bgAt = 0; let cardsL = null; let cardsAt = 0; let cardsDirty = true;
+  // Qualité qui s'adapte à l'appareil : finesse de l'image (R) et images par seconde. On descend d'un cran
+  // quand l'iPad ne suit pas : 30 images bien régulières valent mieux que 45 irrégulières (micro-saccades).
+  const LEVELS = [{ R: 2, fps: 60 }, { R: 1.5, fps: 60 }, { R: 1.5, fps: 30 }, { R: 1.25, fps: 30 }, { R: 1, fps: 30 }];
+  let level = 0;
   const layer = (l) => { l = l || document.createElement('canvas'); if (l.width !== vCanvas.width || l.height !== vCanvas.height) { l.width = vCanvas.width; l.height = vCanvas.height; } return l; };
   // Petit rapport technique envoyé à l'admin (lu par Claude pour corriger un souci sur l'iPad) : rien de personnel
   const diag = { ua: navigator.userAgent.slice(0, 180), standalone: navigator.standalone === true, gif: '', fps: 0, paintMs: 0, R: 0, fs: false, errors: [] };
@@ -521,7 +525,7 @@
     const land = innerWidth >= innerHeight;
     const a = Math.max(screen.width, screen.height); const b = Math.min(screen.width, screen.height);
     const W = land ? a : b; const H = land ? b : a;
-    const R = Math.max(1, Math.min(lowRes ? 1.5 : 2, devicePixelRatio || 1, 2400 / W));
+    const R = Math.max(1, Math.min(LEVELS[level].R, devicePixelRatio || 1, 2400 / W));
     if (W === vW && H === vH && R === vR) return;
     vW = W; vH = H; vR = R; diag.R = R;
     bgAt = -1e9; cardsDirty = true;
@@ -919,12 +923,12 @@
 
   // Boucle de la vidéo : 60 images par seconde. requestAnimationFrame quand l'iPad le donne,
   // une minuterie en secours (il peut s'arrêter quand le lecteur vidéo recouvre la page) ; un seul des deux dessine.
-  let vLast = 0; let vRaf = 0; let fpsN = 0; let fpsAt = 0; let slow = 0;
-  const vSchedule = () => { cancelAnimationFrame(vRaf); clearTimeout(vTimer); vRaf = requestAnimationFrame(vLoop); vTimer = setTimeout(vLoop, 16); };
+  let vLast = 0; let vRaf = 0; let fpsN = 0; let fpsAt = 0; let behind = 0; let vStart = 0; let vTrack = null;
+  const vSchedule = () => { cancelAnimationFrame(vRaf); clearTimeout(vTimer); vRaf = requestAnimationFrame(vLoop); vTimer = setTimeout(vLoop, 1000 / LEVELS[level].fps - 2); };
   function vLoop() {
     if (!video) return;
     const t = performance.now();
-    if (vLast && t - vLast < 13) { vSchedule(); return; }
+    if (vLast && t - vLast < 1000 / LEVELS[level].fps - 3) { vSchedule(); return; }
     const dt = vLast ? Math.min(100, t - vLast) : 16; vLast = t;
     if (ssData) {
       const ease = 1 - Math.pow(0.996, dt);
@@ -937,12 +941,17 @@
     }
     videoSize();
     try { paint(t); } catch (e) { if (diag.errors.length < 5) diag.errors.push(String(e.message || e).slice(0, 120)); }
+    vTrack?.requestFrame?.(); // l'image dessinée part dans la vidéo, une seule fois, au bon moment
     const ms = performance.now() - t;
     diag.paintMs = Math.round((diag.paintMs * 0.95 + ms * 0.05) * 10) / 10;
-    // trop lent pour 60 images par seconde : image un peu moins fine (une seule fois)
-    if (ms > 14) slow++; else slow = Math.max(0, slow - 1);
-    if (slow > 90 && !lowRes) { lowRes = true; diag.lowRes = true; }
-    fpsN++; if (t - fpsAt >= 1000) { diag.fps = fpsN; fpsN = 0; fpsAt = t; }
+    fpsN++;
+    if (t - fpsAt >= 1000) {
+      diag.fps = fpsN;
+      // l'iPad ne suit pas pendant 2 secondes : un cran plus léger (après 2 s de mise en route)
+      if (t - vStart > 2000 && fpsN < LEVELS[level].fps * 0.85) behind++; else behind = 0;
+      if (behind >= 2 && level < LEVELS.length - 1) { level++; behind = 0; diag.level = level; }
+      fpsN = 0; fpsAt = t;
+    }
     vSchedule();
   }
 
@@ -964,7 +973,11 @@
     if (ssData) vGlobe.setData(ssData.live, ssData.past);
     vW = 0; vLast = 0; vT0 = performance.now();
     videoSize(); paint(performance.now());
-    vStream = vCanvas.captureStream(60);
+    // captureStream(0) + requestFrame : une image de vidéo par image dessinée (sinon l'iPad en prend au hasard)
+    vStream = vCanvas.captureStream(0);
+    vTrack = vStream.getVideoTracks()[0];
+    if (!vTrack?.requestFrame) { vStream = vCanvas.captureStream(60); vTrack = null; }
+    diag.requestFrame = Boolean(vTrack); vStart = performance.now(); diag.level = level;
     diag.errors = []; diag.fs = false;
     setTimeout(sendDiag, 12000);
     video = document.createElement('video');
@@ -993,7 +1006,7 @@
     sendDiag();
     document.removeEventListener('fullscreenchange', onVideoFs);
     const v = video; video = null;
-    vStream?.getTracks().forEach((tr) => tr.stop()); vStream = null;
+    vStream?.getTracks().forEach((tr) => tr.stop()); vStream = null; vTrack = null;
     try { if (document.fullscreenElement === v) document.exitFullscreen().catch(() => {}); else v.webkitExitFullscreen?.(); } catch { /* déjà sorti */ }
     v.pause(); v.srcObject = null; v.remove();
     vGlobe = null; vCanvas = null; vCtx = null;
