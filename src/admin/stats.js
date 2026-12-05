@@ -253,7 +253,7 @@ const statsView = (st, period, live) => {
   <div class="chart-tip" data-chart-tip hidden></div>
   <script src="/admin-assets/globe-data.js?v=1" defer></script>
   <div class="ss" data-ss hidden data-shop="${st.shopName}" data-logo="${st.logo}"></div>
-  <script src="/admin-assets/stats.js?v=9" defer></script>`;
+  <script src="/admin-assets/stats.js?v=10" defer></script>`;
 };
 
 // Visiteurs pour le globe : en ligne (5 min) et dernières 24 h

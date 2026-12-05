@@ -24,6 +24,7 @@
   // fit : 'width' (carré sur la largeur du parent) ou 'contain' (le plus grand carré qui tient dans le parent)
   function createGlobe(canvas, { dark = false, fit = 'width', scale = 0.46, arcs = false, fixed = false, touch = true } = {}) {
     const ctx = canvas.getContext('2d');
+    const buckets = Array.from({ length: 10 }, () => []);
     let live = []; let today = [];
     let lon0 = 4 * RAD; let lat0 = (dark ? 28 : 36) * RAD; // centré sur l'Europe, un peu incliné
     let size = 0; let dpr = 1; let mouse = null; let hover = null;
@@ -98,12 +99,22 @@
         ctx.strokeStyle = '#d5dbe3'; ctx.lineWidth = 1; ctx.stroke();
       }
       // Continents en petits points (plus pâles vers les bords)
+      // (regroupés en 10 niveaux de transparence : un seul remplissage par niveau, beaucoup plus rapide)
       const dot = Math.max(1.2, size / (dark ? 330 : 300));
+      const NB = 10;
+      for (let k = 0; k < NB; k++) buckets[k].length = 0;
       for (let i = 0; i < land.length; i += 2) {
         const p = project(land[i], land[i + 1]);
         if (!p) continue;
-        ctx.fillStyle = dark ? `rgba(140, 195, 255, ${0.12 + p[2] * 0.78})` : `rgba(60, 70, 88, ${0.25 + p[2] * 0.6})`;
-        ctx.fillRect(cx + p[0] * R - dot / 2, cy - p[1] * R - dot / 2, dot, dot);
+        buckets[Math.min(NB - 1, Math.floor(p[2] * NB))].push(cx + p[0] * R - dot / 2, cy - p[1] * R - dot / 2);
+      }
+      for (let k = 0; k < NB; k++) {
+        const b = buckets[k]; if (!b.length) continue;
+        const z = (k + 0.5) / NB;
+        ctx.fillStyle = dark ? `rgba(140, 195, 255, ${0.12 + z * 0.78})` : `rgba(60, 70, 88, ${0.25 + z * 0.6})`;
+        ctx.beginPath();
+        for (let j = 0; j < b.length; j += 2) ctx.rect(b[j], b[j + 1], dot, dot);
+        ctx.fill();
       }
       if (dark) {
         // Bord éclairé et reflet doux
@@ -504,10 +515,11 @@
   const shown = { sales: 0, orders: 0, visits: 0 }; // chiffres qui défilent jusqu'à leur valeur
   // Calques mis de côté (fond, cartes) : redessinés seulement quand il faut, pour tenir 60 images par seconde
   let bgL = null; let bgAt = 0; let cardsL = null; let cardsAt = 0; let cardsDirty = true;
-  // Qualité qui s'adapte à l'appareil : finesse de l'image (R) et images par seconde. On descend d'un cran
-  // quand l'iPad ne suit pas : 30 images bien régulières valent mieux que 45 irrégulières (micro-saccades).
-  const LEVELS = [{ R: 2, fps: 60 }, { R: 1.5, fps: 60 }, { R: 1.5, fps: 30 }, { R: 1.25, fps: 30 }, { R: 1, fps: 30 }];
+  // Cadence qui s'adapte à l'appareil : 60 images par seconde, ou 30 bien régulières si l'iPad ne suit pas
+  // (mieux que 45 irrégulières : micro-saccades). La finesse de l'image ne baisse jamais.
+  const LEVELS = [{ R: 2, fps: 60 }, { R: 2, fps: 30 }]; // l'image reste toujours nette (finesse 2)
   let level = 0;
+  const starB = Array.from({ length: 6 }, () => []);
   const layer = (l) => { l = l || document.createElement('canvas'); if (l.width !== vCanvas.width || l.height !== vCanvas.height) { l.width = vCanvas.width; l.height = vCanvas.height; } return l; };
   // Petit rapport technique envoyé à l'admin (lu par Claude pour corriger un souci sur l'iPad) : rien de personnel
   const diag = { ua: navigator.userAgent.slice(0, 180), standalone: navigator.standalone === true, gif: '', fps: 0, paintMs: 0, R: 0, fs: false, errors: [] };
@@ -666,9 +678,16 @@
     }
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(bgL, 0, 0); c.setTransform(vR, 0, 0, vR, 0, 0);
     c.fillStyle = '#dfeaff';
+    for (let k = 0; k < 6; k++) starB[k].length = 0;
     for (const s of vStars) {
-      c.globalAlpha = reduce ? s.a : s.a * (0.6 + 0.4 * Math.sin(t * s.s + s.p));
-      c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill();
+      const a = reduce ? s.a : s.a * (0.6 + 0.4 * Math.sin(t * s.s + s.p));
+      starB[Math.min(5, Math.floor(a * 8))].push(s);
+    }
+    for (let k = 0; k < 6; k++) {
+      if (!starB[k].length) continue;
+      c.globalAlpha = (k + 0.5) / 8; c.beginPath();
+      for (const s of starB[k]) { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); }
+      c.fill();
     }
     c.globalAlpha = 1;
     paintTop(c, W, H, t, d);
@@ -805,8 +824,25 @@
     const readTable = (n) => { const t = buf.subarray(pos, pos + n * 3); pos += n * 3; return t; };
     const gct = flags & 0x80 ? readTable(2 << (flags & 7)) : null;
     const screen = new Uint8ClampedArray(W * H * 4);
-    const full = document.createElement('canvas'); full.width = W; full.height = H;
-    const fctx = full.getContext('2d');
+    // Réduction par moyenne de blocs (couleurs pondérées par l'opacité, pour des bords propres)
+    const shrink = (src, sw, sh, dw, dh) => {
+      const out = new ImageData(dw, dh); const o = out.data;
+      for (let y = 0; y < dh; y++) {
+        const y0 = Math.floor((y * sh) / dh); const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * sh) / dh));
+        for (let x = 0; x < dw; x++) {
+          const x0 = Math.floor((x * sw) / dw); const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * sw) / dw));
+          let r = 0; let g = 0; let b = 0; let a = 0; let n = 0;
+          for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+            const p = (yy * sw + xx) * 4; const al = src[p + 3];
+            r += src[p] * al; g += src[p + 1] * al; b += src[p + 2] * al; a += al; n++;
+          }
+          const q = (y * dw + x) * 4;
+          if (a) { o[q] = r / a; o[q + 1] = g / a; o[q + 2] = b / a; }
+          o[q + 3] = a / n;
+        }
+      }
+      return out;
+    };
     const scale = px / Math.max(W, H);
     const frames = []; const delays = [];
     let delay = 100; let transp = -1; let disposal = 0;
@@ -866,9 +902,9 @@
           screen[p] = table[c * 3]; screen[p + 1] = table[c * 3 + 1]; screen[p + 2] = table[c * 3 + 2]; screen[p + 3] = 255;
         }
       }
-      fctx.putImageData(new ImageData(screen.slice(), W, H), 0, 0);
-      const fr = document.createElement('canvas'); fr.width = Math.round(W * scale); fr.height = Math.round(H * scale);
-      const frc = fr.getContext('2d'); frc.imageSmoothingQuality = 'high'; frc.drawImage(full, 0, 0, fr.width, fr.height);
+      const fr = document.createElement('canvas'); const fw = Math.max(1, Math.round(W * scale)); const fh = Math.max(1, Math.round(H * scale));
+      fr.width = fw; fr.height = fh;
+      fr.getContext('2d').putImageData(shrink(screen, W, H, fw, fh), 0, 0);
       frames.push(fr); delays.push(delay);
       if (disposal === 2) { for (let r = y; r < Math.min(H, y + h); r++) screen.fill(0, (r * W + x) * 4, (r * W + Math.min(W, x + w)) * 4); }
       else if (disposal === 3 && saved) screen.set(saved);
@@ -909,6 +945,14 @@
         if (!g) {
           try { g = await decodeGif(url, 120); diag.gif += g ? `maison : ${g.frames.length} images` : 'maison : rien'; } catch (e) { diag.gif += `maison : erreur ${String(e.message || e).slice(0, 80)}`; }
         }
+        // Vérification : combien d'images du logo sont vraiment différentes une fois relues
+        try {
+          if (g) {
+            const seen = new Set();
+            for (const fr of g.frames) { const px = fr.getContext('2d').getImageData(0, 0, fr.width, fr.height).data; let h = 0; for (let i = 0; i < px.length; i += 16) h = (h * 31 + px[i] + px[i + 3]) | 0; seen.add(h); }
+            diag.gifDistinct = seen.size;
+          }
+        } catch (e) { diag.gifDistinct = `erreur ${String(e.message || e).slice(0, 60)}`; }
         gifLogo = g;
       })();
     }
@@ -924,11 +968,18 @@
   // Boucle de la vidéo : 60 images par seconde. requestAnimationFrame quand l'iPad le donne,
   // une minuterie en secours (il peut s'arrêter quand le lecteur vidéo recouvre la page) ; un seul des deux dessine.
   let vLast = 0; let vRaf = 0; let fpsN = 0; let fpsAt = 0; let behind = 0; let vStart = 0; let vTrack = null;
-  const vSchedule = () => { cancelAnimationFrame(vRaf); clearTimeout(vTimer); vRaf = requestAnimationFrame(vLoop); vTimer = setTimeout(vLoop, 1000 / LEVELS[level].fps - 2); };
+  let vDue = 0; // heure prévue de la prochaine image : cadence régulière, temps de dessin compris
+  const vSchedule = () => {
+    cancelAnimationFrame(vRaf); clearTimeout(vTimer);
+    vRaf = requestAnimationFrame(vLoop);
+    vTimer = setTimeout(vLoop, Math.max(0, vDue - performance.now()));
+  };
   function vLoop() {
     if (!video) return;
     const t = performance.now();
-    if (vLast && t - vLast < 1000 / LEVELS[level].fps - 3) { vSchedule(); return; }
+    const step = 1000 / LEVELS[level].fps;
+    if (vLast && t < vDue - 2) { vSchedule(); return; }
+    vDue = vDue && t - vDue < step ? vDue + step : t + step; // garde le rythme sans rattraper un retard
     const dt = vLast ? Math.min(100, t - vLast) : 16; vLast = t;
     if (ssData) {
       const ease = 1 - Math.pow(0.996, dt);
@@ -948,7 +999,7 @@
     if (t - fpsAt >= 1000) {
       diag.fps = fpsN;
       // l'iPad ne suit pas pendant 2 secondes : un cran plus léger (après 2 s de mise en route)
-      if (t - vStart > 2000 && fpsN < LEVELS[level].fps * 0.85) behind++; else behind = 0;
+      if (t - vStart > 3000 && fpsN < LEVELS[level].fps * 0.8) behind++; else behind = 0;
       if (behind >= 2 && level < LEVELS.length - 1) { level++; behind = 0; diag.level = level; }
       fpsN = 0; fpsAt = t;
     }
@@ -977,7 +1028,7 @@
     vStream = vCanvas.captureStream(0);
     vTrack = vStream.getVideoTracks()[0];
     if (!vTrack?.requestFrame) { vStream = vCanvas.captureStream(60); vTrack = null; }
-    diag.requestFrame = Boolean(vTrack); vStart = performance.now(); diag.level = level;
+    diag.requestFrame = Boolean(vTrack); vStart = performance.now(); diag.level = level; vDue = 0;
     diag.errors = []; diag.fs = false;
     setTimeout(sendDiag, 12000);
     video = document.createElement('video');
