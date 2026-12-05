@@ -1,12 +1,12 @@
 // Liste d'attente des drops : sous un compte à rebours, le visiteur laisse son e-mail ; à l'heure de la sortie,
-// la tâche de chaque minute lui envoie l'e-mail « drop_live » (une seule fois, puis plus rien).
+// la tâche de chaque minute lui envoie l'e-mail « drop_live » (« shop_reopened » pour la réouverture), une seule fois.
 // Trois sortes de drops :
 //   p:<id>   un produit programmé (mise en ligne / ouverture des ventes) ;
 //   s:<id>   une section « Compte à rebours » de l'accueil (sa date) ;
 //   reopen   la réouverture programmée de la boutique fermée.
 import { getSettings } from './db.js';
 import { getHomeSections } from './theme.js';
-import { getClosed, parisToDate, reopenAt } from './special.js';
+import { getClosed, isClosed, parisToDate, reopenAt } from './special.js';
 import { notify, siteUrl } from './email.js';
 
 const PER_RUN = 40; // e-mails par minute au plus (limite d'appels sortants d'un Worker gratuit)
@@ -31,8 +31,11 @@ export async function resolveDrop(db, key, s) {
     return { key, kind: 'section', name: sec.title || 'New drop', at: parisToDate(sec.at), path: sec.button_link || '/products', active: !sec.hidden };
   }
   if (key === 'reopen') {
+    // Rouverte (date passée, ou rouverte à la main avant la date) : c'est l'heure d'envoyer
     const at = reopenAt(getClosed(s));
-    return { key, kind: 'reopen', name: s.site_title || 'LOCO Clothings', at, path: '/', active: s.shop_closed === '1' };
+    const open = !isClosed(s);
+    const now = new Date();
+    return { key, kind: 'reopen', name: s.site_title || 'LOCO Clothings', at: open ? (at && at <= now ? at : now) : at, path: '/', active: true };
   }
   return null;
 }
@@ -68,7 +71,7 @@ export async function processWaitlist(env) {
     left -= rows.length;
     const vars = dropVars(s, drop, base);
     for (const r of rows) {
-      const st = await notify(env, 'drop_live', vars, { to: r.email, settings: s });
+      const st = await notify(env, drop.kind === 'reopen' ? 'shop_reopened' : 'drop_live', vars, { to: r.email, settings: s });
       await db.prepare('UPDATE waitlist SET status = ? WHERE id = ?').bind(st || 'sent', r.id).run();
     }
   }

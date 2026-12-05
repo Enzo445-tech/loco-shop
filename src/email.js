@@ -242,6 +242,18 @@ export const TEMPLATES = {
       button_label: 'Shop now',
     },
   },
+  shop_reopened: {
+    group: 'client', label: 'Réouverture de la boutique (liste d\'attente)', icon: 'home',
+    when: 'Quand la boutique rouvre (à la date programmée, ou quand tu la rouvres toi-même), à chaque personne inscrite sur la page « boutique fermée » (une seule fois).',
+    vars: ['shop_name'],
+    button: 'drop',
+    d: {
+      subject: '{{shop_name}} is open again',
+      heading: 'We\'re back.',
+      body: P('The wait is over: <strong>{{shop_name}}</strong> is open again.', 'You asked us to let you know, so here it is. New pieces are waiting for you, and quantities are limited.', 'This is the only email you will receive about the reopening.'),
+      button_label: 'Visit the shop',
+    },
+  },
   admin_weekly: {
     group: 'admin', label: 'Rapport du lundi', icon: 'chart',
     when: 'Chaque lundi matin : ta semaine (ventes, plus vendus, stock à surveiller, note de rapidité d\'envoi).',
@@ -419,6 +431,10 @@ export async function sampleVars(db, settings, key) {
       FROM products WHERE active = 1 ORDER BY (sales_at IS NOT NULL) DESC, id DESC LIMIT 1`).first();
     const { dropVars } = await import('./waitlist.js');
     Object.assign(v, dropVars(settings, p ? { name: p.name, path: `/product/${p.slug}`, image_key: p.image_key } : { name: 'NEW DROP', path: '/products' }));
+  }
+  if (key === 'shop_reopened') {
+    const { dropVars } = await import('./waitlist.js');
+    Object.assign(v, dropVars(settings, { name: settings.site_title || 'LOCO Clothings', path: '/' }));
   }
   if (key === 'admin_low_stock') {
     v.items_html = itemsTable([{ name: 'SILVER BASIC NECKLACE', label: '', right: 'reste 2' }, { name: 'LOCO TEE', label: 'M / Black', right: 'reste 0' }], siteUrl(settings), true);
