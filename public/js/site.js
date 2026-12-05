@@ -196,9 +196,12 @@
       inc.disabled = v >= max;
       return v;
     };
-    dec.addEventListener('click', () => { input.value = +input.value - 1; onChange?.(clamp()); });
-    inc.addEventListener('click', () => { input.value = +input.value + 1; onChange?.(clamp()); });
-    input.addEventListener('change', () => onChange?.(clamp()));
+    // Attention : « onChange?.(clamp()) » n'appelle PAS clamp() quand onChange est absent (fiche produit) :
+    // on calcule toujours la valeur d'abord.
+    const update = () => { const v = clamp(); if (onChange) onChange(v); };
+    dec.addEventListener('click', () => { input.value = +input.value - 1; update(); });
+    inc.addEventListener('click', () => { input.value = +input.value + 1; update(); });
+    input.addEventListener('change', update);
     clamp();
     return { clamp, input };
   }

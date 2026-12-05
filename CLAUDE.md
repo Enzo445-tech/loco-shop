@@ -356,10 +356,15 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Éditeur : un nouveau panneau repart maintenant du haut (avant il gardait la position de la liste).
    - Versions : seasons.js v=10, editor.js v=23, editor-frame.js v=8, admin.css v=58.
 
+46. **Ordre des photos + quantité** (5 décembre 2026, à sa demande) :
+   - **Ordre des photos** (fiche produit admin) : numéro sur chaque photo (« 1 · Photo principale », 2, 3…), petite barre au survol (toujours visible sur tablette / téléphone) : ← avancer d'une place, étoile = mettre en photo principale, → reculer ; et **glisser à la souris** refait en événements `pointer` (plus de glisser-déposer natif, peu fiable) : copie de la photo qui suit la souris (`.pghost`), toutes les vignettes à la même taille pendant le glissé (`.photos.sorting`), pas de sélection de texte. Les fichiers glissés depuis le Finder sont toujours envoyés. Code : fin de la partie Photos de `public/js/admin.js` (`decorate`, `sync`, `drag`), CSS `.photos …` dans `admin.css`. Il faut toujours « Enregistrer ».
+   - **Bug quantité de la fiche produit** : le « − » ne marchait pas et le « + » dépassait le stock. Cause : `onChange?.(clamp())` n'appelle pas `clamp()` quand `onChange` est absent (cas de la fiche produit). Corrigé dans `bindQty()` (`site.js`) : la valeur est toujours recalculée. Le panier coulissant n'était pas touché.
+   - Versions : site.js v=33, admin.css v=59, admin.js v=31.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0026 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=34, site.js v=32, terminal.js v=3, terminal.css v=3, admin.css v=58, admin.js v=30, editor.js v=23, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
+- Versions des fichiers : site.css v=34, site.js v=33, terminal.js v=3, terminal.css v=3, admin.css v=59, admin.js v=31, editor.js v=23, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

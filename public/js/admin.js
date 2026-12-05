@@ -198,22 +198,48 @@ if (pform) {
   const box = pform.querySelector('[data-photos]');
   const drop = box.querySelector('.drop');
   const imagesInput = pform.querySelector('[data-images]');
+  // Numéro + petite barre (← → étoile) sur chaque photo : l'ordre se change aussi sans glisser (tablette, téléphone)
+  const decorate = (f) => {
+    if (f.querySelector('.ptools')) return;
+    f.insertAdjacentHTML('beforeend', '<span class="pnum"></span><div class="ptools">'
+      + '<button type="button" data-pmove="-1" title="Avancer d\'une place" aria-label="Avancer d\'une place">' + svgIcon('left') + '</button>'
+      + '<button type="button" data-pmain title="Mettre en photo principale" aria-label="Mettre en photo principale">' + svgIcon('star') + '</button>'
+      + '<button type="button" data-pmove="1" title="Reculer d\'une place" aria-label="Reculer d\'une place">' + svgIcon('right') + '</button></div>');
+  };
+  const figs = () => [...box.querySelectorAll('figure')];
   const sync = () => {
     imagesInput.value = JSON.stringify([...box.querySelectorAll('figure[data-key]')].map((f) => f.dataset.key));
-    box.querySelectorAll('figure').forEach((f, i) => f.classList.toggle('main', i === 0));
+    const all = figs();
+    all.forEach((f, i) => {
+      decorate(f);
+      f.classList.toggle('main', i === 0);
+      f.querySelector('.pnum').textContent = i === 0 ? '1 · Photo principale' : String(i + 1);
+      f.querySelector('[data-pmove="-1"]').disabled = i === 0;
+      f.querySelector('[data-pmove="1"]').disabled = i === all.length - 1;
+      f.querySelector('[data-pmain]').hidden = i === 0;
+    });
+    box.classList.toggle('single', all.length < 2);
   };
   sync();
   const fig = (key, url) => {
     const f = document.createElement('figure');
-    f.draggable = true;
     if (key) f.dataset.key = key;
     f.innerHTML = '<img alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">' + svgIcon('x') + '</button>';
     if (url) f.querySelector('img').src = url;
     return f;
   };
+  const flash = (f) => { f.classList.remove('moved'); void f.offsetWidth; f.classList.add('moved'); };
   box.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-del-photo]')) return;
-    e.target.closest('figure').remove(); sync(); dirty = true;
+    const f = e.target.closest('figure'); if (!f) return;
+    if (e.target.closest('[data-del-photo]')) { f.remove(); sync(); dirty = true; return; }
+    const mv = e.target.closest('[data-pmove]');
+    if (mv) {
+      const all = figs(); const i = all.indexOf(f); const j = i + Number(mv.dataset.pmove);
+      if (j < 0 || j >= all.length) return;
+      if (j < i) box.insertBefore(f, all[j]); else box.insertBefore(f, all[j].nextSibling);
+      sync(); flash(f); dirty = true; return;
+    }
+    if (e.target.closest('[data-pmain]')) { box.insertBefore(f, box.firstChild); sync(); flash(f); dirty = true; }
   });
 
   async function upload(files) {
@@ -233,22 +259,52 @@ if (pform) {
     }
   }
   box.querySelector('input[type=file]').addEventListener('change', (e) => { upload(e.target.files); e.target.value = ''; });
-  // Glisser-déposer : fichiers depuis le Finder, ou réordonner les photos
-  let dragged = null;
-  box.addEventListener('dragstart', (e) => { dragged = e.target.closest('figure'); dragged?.classList.add('dragging'); });
-  box.addEventListener('dragend', () => { dragged?.classList.remove('dragging'); dragged = null; sync(); });
-  box.addEventListener('dragover', (e) => {
+  // Fichiers glissés depuis le Finder : envoi
+  box.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); drop.classList.add('over'); } });
+  box.addEventListener('dragleave', () => drop.classList.remove('over'));
+  box.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) upload(e.dataTransfer.files); });
+
+  // Réordonner à la souris (glisser une photo) : toutes les vignettes prennent la même taille pendant le glissé,
+  // une copie suit la souris, la place libre se déplace sous elle.
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    const f = e.target.closest('figure[data-key]');
+    if (!f || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button')) return;
+    e.preventDefault(); // pas de sélection de texte / d'image pendant le glissé
+    drag = { f, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    if (drag.on) {
+      drag.ghost.remove(); drag.f.classList.remove('dragging'); box.classList.remove('sorting');
+      document.body.style.cursor = ''; sync(); flash(drag.f); dirty = true;
+    }
+    drag = null;
+  };
+  addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.on = true;
+      const r = drag.f.getBoundingClientRect(); const size = Math.min(r.width, 150);
+      drag.ghost = drag.f.querySelector('img').cloneNode();
+      drag.ghost.className = 'pghost'; drag.ghost.style.width = drag.ghost.style.height = size + 'px';
+      drag.half = size / 2; document.body.append(drag.ghost);
+      drag.f.classList.add('dragging'); box.classList.add('sorting'); document.body.style.cursor = 'grabbing';
+    }
     e.preventDefault();
-    if (!dragged) { drop.classList.add('over'); return; }
-    const over = e.target.closest('figure');
-    if (over && over !== dragged) {
-      const r = over.getBoundingClientRect();
-      box.insertBefore(dragged, e.clientX < r.left + r.width / 2 ? over : over.nextSibling);
-      dirty = true;
+    drag.ghost.style.transform = `translate(${e.clientX - drag.half}px, ${e.clientY - drag.half}px) rotate(-2deg)`;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('figure[data-key]');
+    if (over && over !== drag.f && box.contains(over)) {
+      const r = over.getBoundingClientRect(); const all = figs();
+      const before = all.indexOf(drag.f) > all.indexOf(over) ? e.clientX < r.right : e.clientX < r.left;
+      box.insertBefore(drag.f, before ? over : over.nextSibling);
     }
   });
-  box.addEventListener('dragleave', () => drop.classList.remove('over'));
-  box.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (!dragged && e.dataTransfer.files.length) upload(e.dataTransfer.files); });
+  addEventListener('pointerup', endDrag);
+  addEventListener('pointercancel', endDrag);
+  addEventListener('blur', endDrag);
+  box.addEventListener('dragstart', (e) => { if (e.target.closest?.('figure')) e.preventDefault(); }); // pas de glisser natif des images
 
   pform.addEventListener('submit', (e) => {
     if (uploading) { e.preventDefault(); e.stopImmediatePropagation(); alert('Attends la fin de l\'envoi des photos.'); return; }

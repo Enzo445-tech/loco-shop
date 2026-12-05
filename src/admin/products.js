@@ -126,10 +126,10 @@ const editView = ({ p, categories, error, vatFree }) => {
 
       <section class="card">
         <h2>Photos</h2>
-        <p class="hint">La première photo est la photo principale. Glisse les photos pour changer l'ordre. Elles sont réduites automatiquement avant l'envoi.</p>
+        <p class="hint">La photo n° 1 est la photo principale (celle des listes de produits). Pour changer l'ordre : attrape une photo avec la souris et glisse-la à sa place, ou utilise les flèches sous chaque photo. L'étoile la met en premier. Pense à « Enregistrer ». Les photos sont réduites automatiquement avant l'envoi.</p>
         <input type="hidden" name="images" value="${JSON.stringify(p.images || [])}" data-images>
         <div class="photos" data-photos>
-          ${(p.images || []).map((k) => html`<figure draggable="true" data-key="${k}"><img src="${media(k)}" alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">${icon('x')}</button></figure>`)}
+          ${(p.images || []).map((k) => html`<figure data-key="${k}"><img src="${media(k)}" alt=""><button type="button" class="x" data-del-photo aria-label="Retirer la photo">${icon('x')}</button></figure>`)}
           <label class="drop"><input type="file" accept="image/*" multiple data-upload="products"><span>${icon('upload')}<br>Ajouter des photos<br><small>ou glisse-les ici</small></span></label>
         </div>
       </section>

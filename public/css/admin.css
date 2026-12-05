@@ -239,12 +239,27 @@ tr.dim td:last-child { opacity: 1; }
 .rte-body p { margin: 0 0 .7em; }
 .rte-body h3 { color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 15px; margin: .8em 0 .4em; }
 .rte-body ul, .rte-body ol { margin: 0 0 .7em; padding-left: 22px; }
-.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.photos { user-select: none; -webkit-user-select: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .photos figure { margin: 0; position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--soft); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); cursor: grab; }
 .photos figure img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .photos figure.main { grid-column: span 2; grid-row: span 2; }
-.photos figure.main::before { content: "Photo principale"; position: absolute; left: 8px; bottom: 8px; background: rgba(26,26,26,.8); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; z-index: 1; }
-.photos figure.dragging { opacity: .4; }
+.photos figure.dragging { opacity: .25; outline: 2px dashed var(--ink, #1a1a1a); outline-offset: -2px; }
+.photos.sorting figure.main { grid-column: auto; grid-row: auto; }
+.photos.sorting figure { cursor: grabbing; }
+.photos figure.dragging .pnum, .photos figure.dragging .ptools, .photos figure.dragging .x { visibility: hidden; }
+.photos .pnum { position: absolute; left: 8px; top: 8px; z-index: 1; background: rgba(26,26,26,.8); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+.photos .ptools { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: rgba(26,26,26,.78); opacity: 0; transition: opacity .12s; z-index: 2; }
+.photos figure:hover .ptools, .photos .ptools:focus-within { opacity: 1; }
+.photos .ptools button { background: transparent; border: 0; padding: 0; box-shadow: none; width: 28px; height: 28px; border-radius: 6px; color: #fff; display: grid; place-items: center; }
+.photos .ptools button:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+.photos .ptools button:disabled { opacity: .3; cursor: default; }
+.photos .ptools button[hidden] { display: none; }
+.photos .ptools .ic { width: 16px; height: 16px; }
+.photos.single .ptools { display: none; }
+.photos figure.moved { animation: pmoved .5s ease; }
+@keyframes pmoved { 0% { box-shadow: 0 0 0 3px #2c6ecb; } 100% { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); } }
+.pghost { position: fixed; left: 0; top: 0; z-index: 1000; object-fit: cover; border-radius: 10px; pointer-events: none; box-shadow: 0 12px 30px rgba(0,0,0,.3); opacity: .92; }
+@media (hover: none) { .photos .ptools, .photos .x { opacity: 1; } }
 .photos figure.loading { background: linear-gradient(90deg, var(--soft), #fff, var(--soft)); background-size: 200% 100%; animation: shimmer 1s infinite linear; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .photos .x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 8px; background: rgba(26,26,26,.75); color: #fff; opacity: 0; transition: opacity .12s; }
