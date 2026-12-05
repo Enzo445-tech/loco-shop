@@ -22,7 +22,7 @@
 
   // ---------- Globe (clair dans la page, sombre et lumineux dans l'écran de veille) ----------
   // fit : 'width' (carré sur la largeur du parent) ou 'contain' (le plus grand carré qui tient dans le parent)
-  function createGlobe(canvas, { dark = false, fit = 'width', scale = 0.46, arcs = false, fixed = false } = {}) {
+  function createGlobe(canvas, { dark = false, fit = 'width', scale = 0.46, arcs = false, fixed = false, touch = true } = {}) {
     const ctx = canvas.getContext('2d');
     let live = []; let today = [];
     let lon0 = 4 * RAD; let lat0 = (dark ? 28 : 36) * RAD; // centré sur l'Europe, un peu incliné
@@ -188,6 +188,7 @@
       step(t);
       raf = requestAnimationFrame(loop);
     };
+    if (touch) {
     canvas.style.touchAction = 'none';
     canvas.style.cursor = 'grab';
     canvas.addEventListener('pointerdown', (e) => {
@@ -235,6 +236,7 @@
     addEventListener('blur', stop);
     canvas.addEventListener('dragstart', (e) => e.preventDefault());
     canvas.addEventListener('pointerleave', () => { mouse = null; });
+    } // écran de veille : globe qu'on ne touche pas, il tourne tout seul
 
     return {
       canvas, setSize, step, resize,
@@ -307,7 +309,6 @@
       <div class="ss-globe">
         <div class="ss-globe-box"><canvas aria-label="Globe des visiteurs"></canvas></div>
         <div class="ss-online"><b data-ss-online>0</b><span data-ss-online-l>visiteur en ligne</span></div>
-        <p class="ss-ticker" data-ss-ticker></p>
       </div>
       <aside class="ss-side">
         <section class="ss-card ss-today">
@@ -331,7 +332,7 @@
     </div>`;
 
   const $ = (s) => ss.querySelector(s);
-  const bigGlobe = createGlobe($('.ss-globe-box canvas'), { dark: true, fit: 'contain', scale: 0.4, arcs: true });
+  const bigGlobe = createGlobe($('.ss-globe-box canvas'), { dark: true, fit: 'contain', scale: 0.4, arcs: true, touch: false });
 
   // Chiffres qui défilent jusqu'à leur nouvelle valeur
   function tween(el, to, fmt) {
@@ -356,15 +357,6 @@
   };
 
   // Phrases qui tournent sous le globe : ce que regardent les visiteurs
-  let tickerLines = []; let tickerI = 0;
-  const tickerEl = $('[data-ss-ticker]');
-  let tickerCur = ''; let tickerAt = 0; // pour la vidéo
-  const nextLine = () => {
-    const line = tickerLines.length ? tickerLines[tickerI++ % tickerLines.length] : 'Le globe montre les visiteurs des dernières 24 heures.';
-    tickerCur = line; tickerAt = performance.now();
-    tickerEl.classList.remove('in');
-    setTimeout(() => { tickerEl.textContent = line; tickerEl.classList.add('in'); }, 400);
-  };
 
   // Nouvelle commande pendant que l'écran est allumé : grande carte au centre
   let lastOrder = null;
@@ -386,7 +378,6 @@
     vGlobe?.setData(d.live, d.past);
     $('[data-ss-online]').textContent = num(d.count);
     $('[data-ss-online-l]').textContent = d.count > 1 ? 'visiteurs en ligne' : 'visiteur en ligne';
-    tickerLines = d.live.filter((v) => v.on).slice(0, 12).map((v) => `Quelqu'un${v.place ? ` à ${v.place.split(',')[0]}` : ''} regarde ${v.on}`);
     const t = d.today; const y = d.yesterday;
     tween($('[data-ss-sales]'), t.sales, (v) => eur(v));
     tween($('[data-ss-orders]'), t.orders, num);
@@ -467,8 +458,8 @@
       sizeSky(); skyRaf = requestAnimationFrame(drawSky);
       bigGlobe.start();
     });
-    tick(); load(); nextLine();
-    timers = [setInterval(tick, 1000), setInterval(load, 15000), setInterval(nextLine, 5000)];
+    tick(); load();
+    timers = [setInterval(tick, 1000), setInterval(load, 15000)];
     keepAwake(); awake();
     addEventListener('resize', onResize);
     addEventListener('keydown', onKey);
@@ -677,9 +668,9 @@
     const land = W >= H;
     const padX = 40; const top = land ? 128 : 130; const bottom = 30;
     // En-tête : logo, « En direct », horloge
-    const logo = getImg(ss.dataset.logo);
+    const logo = logoFrame(t);
     let bx = padX;
-    if (logo) { const lh = 34; const lw = (logo.naturalWidth / logo.naturalHeight) * lh; c.drawImage(logo, bx, 26 + 15 - lh / 2, lw, lh); bx += lw + 18; }
+    if (logo) { const lh = 34; const lw = (logo.w / logo.h) * lh; c.drawImage(logo.im, bx, 26 + 15 - lh / 2, lw, lh); bx += lw + 18; }
     else if (!ss.dataset.logo) { c.font = font(700, 20); c.fillStyle = WHITE; c.textBaseline = 'middle'; bx += spaced(c, shop.toUpperCase(), bx, 41, 6) + 18; c.textBaseline = 'top'; }
     c.font = font(600, 11.5);
     const pw = 13 + 7 + 8 + c.measureText('EN DIRECT').width + 9 * 1.6 + 13;
@@ -718,15 +709,10 @@
     // En ligne + phrase
     if (d) {
       const os = Math.min(72, Math.max(48, W * 0.055));
-      const oy = ga.y + ga.h - 44 - 6 - 14 - os;
+      const oy = ga.y + ga.h - 10 - 6 - 14 - os;
       c.save(); c.shadowColor = 'rgba(124, 226, 255, .45)'; c.shadowBlur = 30;
       c.font = font(200, os); c.fillStyle = '#c8f6ff'; c.fillText(num(d.count), ga.x, oy); c.restore();
       c.font = font(600, 12); c.fillStyle = MUTED; spaced(c, (d.count > 1 ? 'visiteurs en ligne' : 'visiteur en ligne').toUpperCase(), ga.x, oy + os + 6, 1.7);
-    }
-    if (tickerCur) {
-      const k = Math.min(1, (t - tickerAt) / 400);
-      c.globalAlpha = reduce ? 1 : k; c.font = font(400, 16); c.fillStyle = 'rgba(234, 242, 255, .78)'; c.textAlign = 'center';
-      c.fillText(fit(c, tickerCur, ga.w), ga.x + ga.w / 2, ga.y + ga.h - 20 + (1 - k) * 6); c.textAlign = 'left'; c.globalAlpha = 1;
     }
     // Cartes
     if (d) {
@@ -773,6 +759,103 @@
     }
   }
 
+  // ---------- Logo animé (GIF) dans la vidéo ----------
+  // Un canvas ne dessine que la première image d'un GIF : on le décode ici (images + durées), en petit, pour l'animer.
+  async function decodeGif(url, px) {
+    const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    if (String.fromCharCode(buf[0], buf[1], buf[2]) !== 'GIF') return null;
+    let pos = 6;
+    const u16 = () => { const v = buf[pos] | (buf[pos + 1] << 8); pos += 2; return v; };
+    const W = u16(); const H = u16(); const flags = buf[pos++]; pos += 2;
+    const readTable = (n) => { const t = buf.subarray(pos, pos + n * 3); pos += n * 3; return t; };
+    const gct = flags & 0x80 ? readTable(2 << (flags & 7)) : null;
+    const screen = new Uint8ClampedArray(W * H * 4);
+    const full = document.createElement('canvas'); full.width = W; full.height = H;
+    const fctx = full.getContext('2d');
+    const scale = px / Math.max(W, H);
+    const frames = []; const delays = [];
+    let delay = 100; let transp = -1; let disposal = 0;
+    const subBlocks = () => { const out = []; let len; while ((len = buf[pos++])) { out.push(buf.subarray(pos, pos + len)); pos += len; } return out; };
+    const lzw = (minSize, data, count) => { // décompression LZW du GIF
+      const out = new Uint8Array(count);
+      const clear = 1 << minSize; const eoi = clear + 1;
+      let size = minSize + 1; let mask = (1 << size) - 1; let next = eoi + 1;
+      const prefix = new Int16Array(4096); const suffix = new Uint8Array(4096); const stack = new Uint8Array(4097);
+      let old = -1; let first = 0; let o = 0; let bits = 0; let acc = 0;
+      for (let i = 0; i < data.length && o < count; i++) {
+        acc |= data[i] << bits; bits += 8;
+        while (bits >= size && o < count) {
+          let code = acc & mask; acc >>>= size; bits -= size;
+          if (code === clear) { size = minSize + 1; mask = (1 << size) - 1; next = eoi + 1; old = -1; continue; }
+          if (code === eoi) { i = data.length; break; }
+          if (old === -1) { out[o++] = suffix[code] = code; old = code; first = code; continue; }
+          const inCode = code; let sp = 0;
+          if (code >= next) { stack[sp++] = first; code = old; }
+          while (code > clear) { stack[sp++] = suffix[code]; code = prefix[code]; }
+          first = code < clear ? code : suffix[code]; stack[sp++] = first;
+          while (sp && o < count) out[o++] = stack[--sp];
+          if (next < 4096) { prefix[next] = old; suffix[next] = first; next++; if (next > mask && size < 12) { size++; mask = (1 << size) - 1; } }
+          old = inCode;
+        }
+      }
+      return out;
+    };
+    while (pos < buf.length) {
+      const b = buf[pos++];
+      if (b === 0x3B) break; // fin
+      if (b === 0x21) { // extension
+        const label = buf[pos++];
+        if (label === 0xF9) {
+          const blk = subBlocks()[0];
+          disposal = (blk[0] >> 2) & 7; delay = Math.max(20, ((blk[1] | (blk[2] << 8)) || 10) * 10); transp = blk[0] & 1 ? blk[3] : -1;
+        } else subBlocks();
+        continue;
+      }
+      if (b !== 0x2C) break;
+      const x = u16(); const y = u16(); const w = u16(); const h = u16(); const f = buf[pos++];
+      const lct = f & 0x80 ? readTable(2 << (f & 7)) : null;
+      const interlace = f & 0x40;
+      const minSize = buf[pos++];
+      const parts = subBlocks(); let total = 0; for (const p of parts) total += p.length;
+      const data = new Uint8Array(total); let off = 0; for (const p of parts) { data.set(p, off); off += p.length; }
+      const idx = lzw(minSize, data, w * h);
+      const table = lct || gct;
+      const saved = disposal === 3 ? screen.slice() : null;
+      const rows = []; // lignes entrelacées : ordre 0,8,… puis 4,… puis 2,… puis 1,…
+      if (interlace) { for (const [s, st] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let r = s; r < h; r += st) rows.push(r); } else for (let r = 0; r < h; r++) rows.push(r);
+      for (let i = 0; i < h; i++) {
+        const ry = y + rows[i]; if (ry >= H) continue;
+        for (let j = 0; j < w; j++) {
+          const c = idx[i * w + j]; if (c === transp || x + j >= W) continue;
+          const p = (ry * W + x + j) * 4;
+          screen[p] = table[c * 3]; screen[p + 1] = table[c * 3 + 1]; screen[p + 2] = table[c * 3 + 2]; screen[p + 3] = 255;
+        }
+      }
+      fctx.putImageData(new ImageData(screen.slice(), W, H), 0, 0);
+      const fr = document.createElement('canvas'); fr.width = Math.round(W * scale); fr.height = Math.round(H * scale);
+      const frc = fr.getContext('2d'); frc.imageSmoothingQuality = 'high'; frc.drawImage(full, 0, 0, fr.width, fr.height);
+      frames.push(fr); delays.push(delay);
+      if (disposal === 2) { for (let r = y; r < Math.min(H, y + h); r++) screen.fill(0, (r * W + x) * 4, (r * W + Math.min(W, x + w)) * 4); }
+      else if (disposal === 3 && saved) screen.set(saved);
+      transp = -1; disposal = 0; delay = 100;
+    }
+    if (!frames.length) return null;
+    return { frames, delays, total: delays.reduce((a, b) => a + b, 0), w: W, h: H };
+  }
+  let gifLogo = null; let gifTried = false;
+  const logoFrame = (t) => { // image du logo à l'instant t (GIF animé), ou le logo fixe
+    const url = ss.dataset.logo;
+    if (!url) return null;
+    if (!gifTried && /\.gif(\?|$)/i.test(url)) { gifTried = true; decodeGif(url, 120).then((g) => { gifLogo = g; }).catch(() => {}); }
+    if (gifLogo) {
+      let m = t % gifLogo.total; let i = 0;
+      while (m >= gifLogo.delays[i] && i < gifLogo.frames.length - 1) { m -= gifLogo.delays[i]; i++; }
+      return { im: gifLogo.frames[i], w: gifLogo.w, h: gifLogo.h };
+    }
+    const im = getImg(url);
+    return im ? { im, w: im.naturalWidth, h: im.naturalHeight } : null;
+  };
+
   // Boucle de la vidéo : environ 30 images par seconde (minuterie plutôt que requestAnimationFrame,
   // qui peut s'arrêter quand le lecteur vidéo de l'iPad recouvre la page)
   let vLast = 0;
@@ -806,7 +889,7 @@
   const fullBtn = $('[data-ss-full]');
   function startVideo() {
     vCanvas = document.createElement('canvas'); vCtx = vCanvas.getContext('2d');
-    vGlobe = createGlobe(document.createElement('canvas'), { dark: true, scale: 0.4, arcs: true, fixed: true });
+    vGlobe = createGlobe(document.createElement('canvas'), { dark: true, scale: 0.4, arcs: true, fixed: true, touch: false });
     if (ssData) vGlobe.setData(ssData.live, ssData.past);
     vW = 0; vLast = 0; vT0 = performance.now();
     videoSize(); paint(performance.now());

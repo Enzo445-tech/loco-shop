@@ -1363,12 +1363,9 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .ss-globe { position: relative; min-height: 0; display: flex; flex-direction: column; }
 .ss-globe-box { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
 .ss-globe-box canvas { display: block; }
-.ss-online { position: absolute; left: 0; bottom: 44px; }
+.ss-online { position: absolute; left: 0; bottom: 10px; }
 .ss-online b { display: block; font-size: clamp(48px, 5.5vw, 72px); font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; color: #c8f6ff; text-shadow: 0 0 30px rgba(124, 226, 255, .45); }
 .ss-online span { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(234, 242, 255, .55); }
-.ss-ticker { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font-size: 16px; color: rgba(234, 242, 255, .78);
-  opacity: 0; transform: translateY(6px); transition: opacity .4s, transform .4s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ss-ticker.in { opacity: 1; transform: none; }
 
 .ss-side { min-height: 0; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; gap: 14px; overflow: hidden; }
 .ss-card { padding: 18px 22px; border-radius: 22px; background: linear-gradient(160deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .025));
@@ -1439,6 +1436,5 @@ html.ss-on, html.ss-on body { overflow: hidden; }
   .ss-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding-top: 130px; }
   .ss-side { display: grid; grid-template-columns: 1fr 1fr; align-content: end; }
   .ss-today { grid-column: 1 / -1; }
-  .ss-online { bottom: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .ss-aurora i, .ss-pill i { animation: none; } }
