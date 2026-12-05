@@ -146,7 +146,67 @@
   }
 
   // ---------- Neige qui tombe et s'accumule ----------
-  const SNOW_ON = '.btn, .card-img, .gallery-main, .logo img, .hdr-icons > a, .hdr-icons > button, .chip span, .qty, .explore, .sz-unit, .cmp, .featured-img img, .ftr-social a';
+  // La neige se pose sur ce qu'on voit vraiment : le contour des boutons, le trait des icônes,
+  // le bijou dans la photo (jamais sur un cadre invisible). Pas sur le logo (animé).
+  const SNOW_ON = '.btn, .card-img, .gallery-main img, .hdr-icons svg, .chip span, .qty, .sz-unit, .cmp, .ftr-social svg';
+  const BG = (cs.backgroundColor.match(/\d+/g) || [0, 0, 0]).map(Number);
+  // Surface de chaque colonne de 3 px : distance depuis le haut de l'élément (-1 = rien à cet endroit)
+  const surfaces = new WeakMap();
+  function scanCanvas(c, w, h, full) {
+    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data;
+    const s = c.width / w; const n = Math.max(1, Math.ceil(w / 3)); const base = new Float32Array(n).fill(-1);
+    for (let i = 0; i < n; i++) {
+      const x0 = Math.floor(i * 3 * s); const x1 = Math.min(c.width, Math.ceil((i + 1) * 3 * s));
+      for (let y = 0; y < c.height && base[i] < 0; y++) {
+        for (let x = x0; x < x1; x++) {
+          const o = (y * c.width + x) * 4;
+          if (d[o + 3] > 110 && (full || Math.abs(d[o] - BG[0]) + Math.abs(d[o + 1] - BG[1]) + Math.abs(d[o + 2] - BG[2]) > 60)) { base[i] = y / s; break; }
+        }
+      }
+    }
+    return base;
+  }
+  function surfaceOf(el, w, h) {
+    const key = `${Math.round(w)}x${Math.round(h)}`;
+    const old = surfaces.get(el);
+    if (old && old.key === key) return old.base ? old : null;
+    const sf = { key, base: null }; surfaces.set(el, sf);
+    const boxed = () => { sf.base = new Float32Array(Math.max(1, Math.ceil(w / 3))).fill(0); };
+    try {
+      if (el instanceof SVGElement) {
+        const cl = el.cloneNode(true);
+        cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); cl.setAttribute('width', w); cl.setAttribute('height', h);
+        cl.setAttribute('color', '#fff'); cl.removeAttribute('class');
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          try { sf.base = scanCanvas(c, w, h, true); } catch { sf.base = new Float32Array(0); }
+        };
+        img.onerror = () => { sf.base = new Float32Array(0); };
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(cl))}`;
+        return null;
+      }
+      const img = el.tagName === 'IMG' ? el : el.querySelector('img');
+      if (!img) { boxed(); return sf; }
+      if (!img.complete || !img.naturalWidth) { surfaces.delete(el); return null; }
+      // Photo dessinée comme sur la page (object-fit), puis on cherche le premier point qui n'est pas le fond
+      const nw = img.naturalWidth; const nh = img.naturalHeight; const fit = getComputedStyle(img).objectFit;
+      const sc = fit === 'cover' ? Math.max(w / nw, h / nh) : fit === 'contain' ? Math.min(w / nw, h / nh) : 0;
+      const dw = sc ? nw * sc : w; const dh = sc ? nh * sc : h;
+      const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h);
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.fillStyle = cs.backgroundColor; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      const base = scanCanvas(c, w, h, false);
+      // Photo sur fond de la couleur du site : son bord du haut ne se voit pas, la neige n'y tient pas
+      const atTop = base.filter((b) => b >= 0 && b < 2).length;
+      if (atTop < base.length * 0.6) base.forEach((b, i) => { if (b >= 0 && b < 2) base[i] = -1; });
+      sf.base = base;
+      return sf;
+    } catch { boxed(); return sf; }
+  }
+
   function snow(e, fast = false) {
     const n = Math.round([0, 45, 100, 180][e.level || 2] * (MOBILE ? 0.55 : 1));
     const flake = (anyY) => { const r = 0.8 + Math.random() ** 2 * 2.6; return { x: rnd(0, W || innerWidth), y: anyY ? rnd(0, H || innerHeight) : rnd(-20, -4), r, vy: 0.35 + r * 0.32 + rnd(0, 0.25), ph: rnd(0, 6.28), a: rnd(0.55, 1) }; };
@@ -154,25 +214,36 @@
     const piles = new WeakMap(); let targets = []; let lastScan = 0;
     let px = -999; let py = -999;
     const onMove = (ev) => { px = ev.clientX; py = ev.clientY; };
-    const pileOf = (el, w) => {
+    // Hauteur max de neige par colonne : moins sur les bords et les pentes (rien ne tient sur un mur)
+    const pileOf = (el, sf, w) => {
       let p = piles.get(el);
-      if (!p || p.w !== Math.round(w)) { p = { w: Math.round(w), cols: new Float32Array(Math.max(2, Math.ceil(w / 3))), max: Math.min(16, 4 + w * 0.035) }; piles.set(el, p); }
+      if (p && p.sf === sf) return p;
+      const { base } = sf; const len = base.length; const max = Math.min(16, 4 + w * 0.035);
+      const cap = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        if (base[i] < 0) continue;
+        let d = 0; while (d < 4 && i - d - 1 >= 0 && i + d + 1 < len && base[i - d - 1] >= 0 && base[i + d + 1] >= 0) d++;
+        const slope = Math.max(i > 0 && base[i - 1] >= 0 ? Math.abs(base[i] - base[i - 1]) : 0, i < len - 1 && base[i + 1] >= 0 ? Math.abs(base[i + 1] - base[i]) : 0);
+        cap[i] = max * Math.min(1, (d + 0.6) / 4) * Math.max(0, Math.min(1, 1 - (slope - 1.2) / 3));
+      }
+      p = { sf, cols: new Float32Array(len), cap };
+      piles.set(el, p);
       return p;
     };
-    // Toucher un élément enneigé : la neige tombe
-    const shake = (el) => {
-      const p = piles.get(el); if (!p) return;
-      const r = el.getBoundingClientRect(); const bits = [];
-      p.cols.forEach((h, i) => { if (h > 1 && i % 2 === 0) bits.push(dot(r.left + i * 3, r.top - h / 2, rnd(-1.2, 1.2), rnd(-2.2, -0.4), { g: 0.22, drag: 0.99, life: 90, fade: 30, r: 1 + h / 6, c: '#fff' })); });
-      p.cols.fill(0);
+    // Toucher un élément enneigé : sa neige tombe
+    const shake = (v) => {
+      const bits = []; const { cols } = v.p;
+      cols.forEach((h, i) => { if (h > 1 && i % 2 === 0) bits.push(dot(v.r.left + i * 3 + 1.5, v.r.top + v.p.sf.base[i] - h / 2, rnd(-1.2, 1.2), rnd(-2.2, -0.4), { g: 0.22, drag: 0.99, life: 90, fade: 30, r: 1 + h / 6, c: '#fff' })); });
+      cols.fill(0);
       if (bits.length) particles(bits);
     };
-    const onDown = (ev) => { const el = ev.target.closest && ev.target.closest(SNOW_ON); if (el) shake(el); };
+    let vis = [];
+    const onDown = (ev) => { for (const v of vis) if (ev.clientX >= v.r.left - 8 && ev.clientX <= v.r.right + 8 && ev.clientY >= v.r.top - 20 && ev.clientY <= v.r.bottom + 8) shake(v); };
     let lastAcc = 0;
     const onMotion = (ev) => {
       const a = ev.accelerationIncludingGravity; if (!a) return;
       const m = Math.abs(a.x || 0) + Math.abs(a.y || 0) + Math.abs(a.z || 0);
-      if (lastAcc && Math.abs(m - lastAcc) > 22) targets.forEach((t) => shake(t.el));
+      if (lastAcc && Math.abs(m - lastAcc) > 22) vis.forEach(shake);
       lastAcc = m;
     };
     addEventListener('pointermove', onMove, { passive: true });
@@ -183,12 +254,19 @@
         if (this.stop) return false;
         if (e.pile && now - lastScan > 1200) {
           lastScan = now;
-          targets = [...document.querySelectorAll(SNOW_ON)].filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed').slice(0, 120).map((el) => ({ el }));
+          targets = [...document.querySelectorAll(SNOW_ON)].filter((el) => el.getClientRects().length).slice(0, 120);
         }
-        const vis = [];
-        // Pas de neige sur ce qui passe sous l'en-tête collant
+        // Rien sous l'en-tête collant (sauf ses propres icônes), rien de coupé sur les côtés (photos qui défilent)
         const hb = document.querySelector('.hdr')?.getBoundingClientRect().bottom || 0;
-        if (e.pile) for (const t of targets) { const r = t.el.getBoundingClientRect(); if (r.width > 10 && r.bottom > 0 && r.top < H && r.top > 2 && (r.top > hb + 2 || t.el.closest('.hdr'))) vis.push({ el: t.el, r, p: pileOf(t.el, r.width) }); }
+        vis = [];
+        if (e.pile) for (const el of targets) {
+          const r = el.getBoundingClientRect();
+          if (r.width < 10 || r.bottom < 0 || r.top > H || r.left < -1 || r.right > W + 1) continue;
+          const inHdr = Boolean(el.closest('.hdr'));
+          const sf = surfaceOf(el, r.width, r.height);
+          if (!sf || !sf.base.length) continue;
+          vis.push({ r, p: pileOf(el, sf, r.width), minY: inHdr ? 2 : hb + 2 });
+        }
         this.vis = vis;
         const wind = Math.sin(now / 4000) * 0.4 + Math.sin(now / 1700) * 0.18;
         for (const f of flakes) {
@@ -200,17 +278,17 @@
           if (f.x < -10) f.x = W + 8; else if (f.x > W + 10) f.x = -8;
           let landed = false;
           for (const v of vis) {
-            if (f.x <= v.r.left + 1 || f.x >= v.r.right - 1) continue;
-            const i = Math.floor((f.x - v.r.left) / 3); const top = v.r.top - v.p.cols[i];
-            if (oy <= top && f.y >= top && Math.random() < (fast ? 0.9 : 0.45)) {
-              const amt = f.r * (fast ? 1.4 : 0.32);
-              for (let j = -4; j <= 4; j++) {
-                const c = i + j; if (c < 0 || c >= v.p.cols.length) continue;
-                const edge = Math.min(1, Math.min(c, v.p.cols.length - 1 - c) / (v.p.max * 0.9));
-                v.p.cols[c] = Math.min(v.p.max * edge, v.p.cols[c] + amt * (1 - Math.abs(j) / 5));
-              }
-              landed = true; break;
+            if (f.x < v.r.left || f.x >= v.r.right) continue;
+            const i = Math.floor((f.x - v.r.left) / 3); const { base } = v.p.sf;
+            if (!(base[i] >= 0) || v.p.cap[i] < 0.5) continue;
+            const top = v.r.top + base[i] - v.p.cols[i];
+            if (top < v.minY || !(oy <= top && f.y >= top) || Math.random() > (fast ? 0.9 : 0.45)) continue;
+            const amt = f.r * (fast ? 1.4 : 0.32);
+            for (let j = -4; j <= 4; j++) {
+              const c = i + j; if (c < 0 || c >= base.length || base[c] < 0) continue;
+              v.p.cols[c] = Math.min(v.p.cap[c], v.p.cols[c] + amt * (1 - Math.abs(j) / 5));
             }
+            landed = true; break;
           }
           if (landed || f.y > H + 6) Object.assign(f, flake(false));
         }
@@ -222,12 +300,24 @@
         for (const f of flakes) { ctx.globalAlpha = f.a; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); }
         ctx.globalAlpha = 1;
         for (const v of this.vis || []) {
-          const { cols } = v.p; const { left, top } = v.r;
-          if (!cols.some((h) => h > 0.3)) continue;
-          ctx.beginPath(); ctx.moveTo(left, top + 0.5);
-          for (let i = 0; i < cols.length; i++) ctx.lineTo(Math.min(left + i * 3 + 1.5, v.r.right), top + 0.5 - cols[i]);
-          ctx.lineTo(v.r.right, top + 0.5); ctx.closePath();
-          ctx.fill();
+          const { cols } = v.p; const { base } = v.p.sf; const { left, top } = v.r;
+          // Un morceau de neige par portion continue de surface
+          let i = 0;
+          while (i < cols.length) {
+            if (!(base[i] >= 0) || cols[i] < 0.3 || top + base[i] < v.minY) { i++; continue; }
+            let j = i; while (j + 1 < cols.length && base[j + 1] >= 0 && cols[j + 1] >= 0.3 && top + base[j + 1] >= v.minY) j++;
+            const X = (c) => Math.min(left + c * 3 + 1.5, v.r.right); const S = (c) => top + base[c] + 0.5;
+            // Dessus arrondi : moyenne avec les voisines, puis courbes entre les points
+            const T = (c) => { let sum = 0; let n = 0; for (let q = Math.max(i, c - 1); q <= Math.min(j, c + 1); q++) { sum += S(q) - cols[q]; n++; } return Math.min(S(c), sum / n); };
+            ctx.beginPath(); ctx.moveTo(X(i) - 1.5, S(i));
+            ctx.lineTo(X(i), T(i));
+            for (let c = i; c < j; c++) ctx.quadraticCurveTo(X(c), T(c), (X(c) + X(c + 1)) / 2, (T(c) + T(c + 1)) / 2);
+            ctx.lineTo(X(j), T(j));
+            ctx.lineTo(X(j) + 1.5, S(j));
+            for (let c = j; c >= i; c--) ctx.lineTo(X(c), S(c));
+            ctx.closePath(); ctx.fill();
+            i = j + 1;
+          }
         }
         ctx.shadowBlur = 0;
       },
