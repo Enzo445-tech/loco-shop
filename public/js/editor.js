@@ -145,7 +145,8 @@
       openItem = null;
       const sec = e.data.section === 'home' ? state.home_sections.find((x) => x.id === e.data.id) : null;
       if (sec && sec.type === 'slideshow' && e.data.slide >= 0) openItem = sec.slides[e.data.slide] || null;
-      open(e.data.section, e.data.id);
+      fromFrame = true; // clic dans l'aperçu : la zone est déjà à l'écran, on ne fait pas défiler le site
+      try { open(e.data.section, e.data.id); } finally { fromFrame = false; }
       if (e.data.field) focusField(e.data.field);
     }
   });
@@ -153,11 +154,14 @@
   function focusField(name) {
     const f = document.querySelector(`.ep [data-field="${name}"]`) || document.querySelector(`[data-field="${name}"]`);
     if (!f) return;
-    f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const pn = f.closest('[data-panel]');
+    if (pn) { const r = f.getBoundingClientRect(); const pr = pn.getBoundingClientRect(); pn.scrollTo({ top: pn.scrollTop + r.top - pr.top - pr.height / 2 + r.height / 2, behavior: 'smooth' }); }
     f.focus({ preventScroll: true }); f.select();
     const box = f.closest('.ef'); if (box) { box.classList.remove('ef-flash'); void box.offsetWidth; box.classList.add('ef-flash'); }
   }
+  let fromFrame = false;
   function highlight(scroll = true) {
+    if (fromFrame) scroll = false;
     if (view.kind === 'list') return toFrame({ type: 'highlight', section: '__none__' });
     toFrame({ type: 'highlight', section: view.kind, id: view.id || '', scroll, slide: view.slide,
       step: view.kind === 'welcome' ? (welcomeStep === 'form' ? 'form' : state.welcome_popup.mode) : view.kind === 'fx' ? fxType : '' });
