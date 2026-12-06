@@ -500,7 +500,7 @@ export function productRoutes(admin, page) {
     const isVideo = c.req.query('dir') === 'video';
     const ext = (isVideo ? { 'video/mp4': 'mp4', 'video/quicktime': 'mp4', 'video/webm': 'webm' } : { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' })[type];
     if (!ext) return c.json({ error: isVideo ? 'Format non pris en charge : MP4, MOV ou WebM seulement.' : 'Format non pris en charge.' }, 415);
-    const dir = isVideo ? 'video' : ['products', 'slides', 'site'].includes(c.req.query('dir')) ? c.req.query('dir') : 'products';
+    const dir = isVideo ? 'video' : ['products', 'slides', 'site', 'atelier'].includes(c.req.query('dir')) ? c.req.query('dir') : 'products';
     const max = (isVideo ? 50 : 10) * 1024 * 1024;
     if (Number(c.req.header('content-length')) > max) return c.json({ error: isVideo ? 'Vidéo trop lourde (50 Mo max).' : 'Image trop lourde (10 Mo max).' }, 413);
     const body = await c.req.arrayBuffer();

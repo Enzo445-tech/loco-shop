@@ -20,6 +20,7 @@ import { wrappedBanner, wrappedNotice, wrappedRoutes } from './wrapped.js';
 import { manualOrderRoutes } from './manual.js';
 import { notificationRoutes } from './notifications.js';
 import { postmarkRoutes } from './postmark.js';
+import { atelierRoutes } from './atelier.js';
 import { deleteMessageUndoable, MAIL_DELAY_MS, saveUndo, toolsRoutes, undoInfo } from './tools.js';
 import { healthRoutes } from './health.js';
 import { bulkRoutes } from './bulk.js';
@@ -480,6 +481,7 @@ wrappedRoutes(admin, page);
 manualOrderRoutes(admin, page);
 notificationRoutes(admin, page);
 postmarkRoutes(admin, page);
+atelierRoutes(admin, page);
 
 // Anciennes pages (remplacées par l'éditeur visuel) : on y renvoie les vieux liens
 for (const old of ['/shop', '/menus', '/shop/slides', '/shop/pages', '/shop/pages/*']) admin.get(old, (c) => c.redirect('/admin/editor', 303));

@@ -51,7 +51,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/email.js` (e-mails, Brevo), `src/admin/notifications.js`, `src/admin/manual.js` (commande manuelle), `src/admin/stats.js` + `src/stats.js`, `src/admin/domain.js` + `src/domain.js`, `src/special.js` (404 / boutique fermée), `src/turnstile.js`
   - `seed/faq.mjs` (texte de la FAQ en SQL), `seed/legal-pages.mjs` (CGV / confidentialité / cookies)
   - `src/promos.js`, `src/orders.js`, `src/stripe.js` (paiement, point 49 ; `src/sumup.js` supprimé), `src/backup.js`, `src/db.js`
-  - `migrations/0001…0027` — toutes appliquées en local et en ligne
+  - `migrations/0001…0030` — toutes appliquées en local et en ligne
   - `src/sendcloud.js` — **transporteurs** (prix, points relais, étiquettes, point 30) ; `src/boxtal.js` a été supprimé (point 36, il reste dans l'historique git)
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
@@ -418,9 +418,15 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - Cookies de session `s2.<personne>.<appareil>.<fin>.<signature>` ; s'il y a plusieurs cookies du même nom, `currentStaff` prend celui au format `s2.` ; garde-fou Postmark : 3 allers-retours vers la connexion en 1 min max. « Déconnecter tous les appareils » retire aussi la confiance des autres appareils. Les tables de l'équipe ne sont **pas** dans les sauvegardes (codes).
    - Postmark 2.3.0, admin.css v=68, admin.js v=35.
 
+55. **Atelier : stories Instagram** (6 décembre 2026, à sa demande : « mini Canva » dans le style des stories validées) — menu « Atelier » (après « Modifier le site », administratrice seulement, icône `atelier`), migration **0030** (`atelier_stories` : titre, modèle, `data` JSON ; incluse dans les sauvegardes) :
+   - Serveur `src/admin/atelier.js` : liste (`/admin/atelier`, vignettes dessinées en canvas), `POST /new` (tpl), éditeur plein écran `/admin/atelier/:id`, `POST /:id/save` (JSON, 200 Ko max), `/duplicate`, `/delete`, `GET /atelier/products` (nom, photos, tailles, dimensions). Images importées : `/admin/upload?dir=atelier`.
+   - Navigateur `public/js/atelier.js` + `public/css/atelier.css` (v=1, servis sur `/admin-assets/`), logos blancs `public/img/atelier/{mr,col,stripe,pay}.png`. Story 1080 × 1920 dessinée en canvas (l'aperçu = le PNG téléchargé). Style fixe : fond noir, Roboto Mono, texte à gauche à 100 px, petit titre gris en y 300, titre 84 px, cartes noires à bord blanc 2 px (rayon 32), grande étoile LOCO rognée proprement, pas de lien ni de mini logo.
+   - **Modèles validés** : Produit (article choisi → titre, photo, taille, dimensions ; photo sur fond blanc passée sur fond noir automatiquement), Livraison (Mondial Relay / Colissimo), Paiement (Stripe), Europe (cercle d'étoiles). « Personnaliser librement » transforme un modèle en éléments libres. **Page libre** : galerie (textes, infos, bouton, transporteur, logos, étoile × logo, grande étoile, étoile, cercle Europe, trait, photo d'article, image importée), calques, alignement sur les marges, devant / derrière, glisser avec repères magnétiques, ⌘Z, ⌘S, ⌘D, flèches, Suppr. Enregistrement automatique.
+   - admin.css v=73.
+
 ## Où on en est (mis à jour le 6 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » (points 1 à 54) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0029 appliquées en local et en ligne. Rien en attente de déploiement.
-- Versions des fichiers : site.css v=41, site.js v=35, giftcard.js v=6, pay.js v=1, terminal.js v=3, terminal.css v=3, admin.css v=72, admin.js v=36, gate.js v=2, gate.css v=2, wrapped.js v=3, wrapped.css v=2, editor.js v=28, editor-frame.js v=10, seasons.js v=11, returns.js v=5.
+- Tout ce qui est listé dans « Déjà fait » (points 1 à 55) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0030 appliquées en local et en ligne. Rien en attente de déploiement.
+- Versions des fichiers : site.css v=41, site.js v=35, giftcard.js v=6, pay.js v=1, terminal.js v=3, terminal.css v=3, admin.css v=73, atelier.js v=1, atelier.css v=1, admin.js v=36, gate.js v=2, gate.css v=2, wrapped.js v=3, wrapped.css v=2, editor.js v=28, editor-frame.js v=10, seasons.js v=11, returns.js v=5.
 - Expédition : **Sendcloud** (point 30) + Mondial Relay (point relais / locker) et Colissimo (domicile). Boxtal abandonné (Secrets Boxtal encore dans Cloudflare, inutilisés : elle peut les effacer). La Poste / Lettre suivie abandonnées.
 - Cartes cadeaux : **désactivées** par elle (décision à prendre plus tard).
 - Mode test **supprimé par elle** le 6 décembre (0 commande, prochaine #100, première facture F-2026-0001) : la livraison de test a disparu.

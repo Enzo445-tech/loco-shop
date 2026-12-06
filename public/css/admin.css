@@ -807,7 +807,7 @@ label.check.card { align-items: flex-start; }
 .tabbar, .side-head, .side-shade, .m-only { display: none; }
 @media (max-width: 900px) {
   html { -webkit-text-size-adjust: 100%; }
-  body:not(.editor-body) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body:not(.editor-body):not(.at-body) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .topbar { height: 52px; padding: 0 8px 0 14px; padding-top: env(safe-area-inset-top); box-sizing: content-box; gap: 10px; }
   .brand span { display: none; }
   .top-btn span { display: none; }
