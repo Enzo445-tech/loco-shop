@@ -438,7 +438,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 3. ~~Paramètres → Zone de danger → **« Supprimer le mode test »**~~ (fait par elle) (point 37, elle le fait elle-même ; Claude ne l'appelle jamais en ligne). Cela retire aussi la livraison de test (point 48).
 4. ~~**Basculer le domaine** lococlothings.com ; domaine chez Stripe~~ (fait le 6 décembre).
 5. ~~**Google Search Console**~~ : fait le 6 décembre (propriété « Domaine » lococlothings.com, sitemap `https://lococlothings.com/sitemap.xml` envoyé ; boutique rouverte par elle).
-6. Claude **fusionne** `etape-1-site-public` dans `main`.
+6. ~~Claude **fusionne** `etape-1-site-public` dans `main`~~ : fait le 6 décembre (histoires sans lien : `main` ne contenait que 5 fichiers envoyés à la main — logo-360.gif, 3 photos de collier, `no` — gardés ; fusion `--allow-unrelated-histories`). On continue de travailler sur `etape-1-site-public` puis on fusionne dans `main`.
 
 ## Astuces de test (pour Claude)
 - Connexion admin en local : mot de passe `test1234` (`.dev.vars`). En local l'IP vue est `127.0.0.1` : après 5 mauvais essais, débloquer avec `npx wrangler d1 execute DB --local --command "DELETE FROM login_attempts WHERE ip='127.0.0.1'"`.
@@ -483,7 +483,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 5. Bascule DNS de lococlothings.com vers le worker (menu Domaine de l'admin, point 13), puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
 6. Fusionner `etape-1-site-public` dans `main`
 
-**En attente :** fusion dans `main` (avec son accord). Page « Our New Website » + lien NEW WEBSITE + 3e message du bandeau créés en brouillon le 6 décembre comme une page normale (elle les retire elle-même plus tard via l'éditeur). Identité du vendeur + CGV : par elle.
+**En attente :** rien. La boutique est **ouverte** sur lococlothings.com. Page « Our New Website » + lien NEW WEBSITE + 3e message du bandeau créés en brouillon le 6 décembre comme une page normale (elle les retire elle-même plus tard via l'éditeur). Identité du vendeur + CGV : par elle.
 
 ## À savoir
 - Le logo actuel est blanc : sur un fond clair (ambiances Blanc/Crème), il faudra une version noire.
