@@ -223,7 +223,7 @@ export function shopRoutes(admin, page) {
       const offers = await quoteGrid(c.env, { to });
       return c.json({ ok: true, dest: COUNTRIES[to], weights: GRID_WEIGHTS, offers });
     } catch (e) {
-      return c.json({ ok: false, message: `${sendcloudReasonFr(e.message)}${e.status ? ` (code ${e.status})` : ''}` });
+      return c.json({ ok: false, message: `${sendcloudReasonFr(e.message)}${e.status ? ` (code ${e.status})` : ''}${e.code ? ` : ${e.code}` : ''}` });
     }
   });
 
