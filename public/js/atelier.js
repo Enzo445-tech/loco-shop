@@ -2,7 +2,19 @@
 (() => {
 'use strict';
 const STAR = ['M 415,1 409,1 407,2 403,6 401,10 399,20 396,27 396,30 391,44 390,51 386,61 384,71 380,81 380,84 377,91 377,94 374,101 374,104 372,107 372,110 357,154 355,157 354,162 352,165 344,187 341,192 341,194 331,214 316,237 312,242 286,267 266,280 254,286 252,286 240,292 213,301 201,303 200,304 197,304 188,307 184,307 179,309 175,309 174,310 170,310 169,311 165,311 159,313 154,313 148,315 143,315 142,316 124,318 123,319 117,319 116,320 110,320 109,321 103,321 102,322 96,322 95,323 88,323 87,324 81,324 80,325 73,325 72,326 48,328 47,329 41,329 40,330 32,330 31,331 23,331 22,332 9,333 5,335 2,338 1,341 2,347 5,350 10,352 34,354 35,355 43,355 44,356 53,356 54,357 62,357 63,358 71,358 72,359 88,360 89,361 95,361 96,362 103,362 104,363 112,363 113,364 120,364 121,365 128,365 129,366 135,366 136,367 150,368 151,369 168,371 169,372 173,372 179,374 184,374 189,376 193,376 194,377 217,382 237,389 257,399 270,408 284,422 295,439 301,456 303,468 304,469 304,475 305,476 306,508 307,509 306,537 305,538 305,551 304,552 302,580 301,581 301,588 300,589 300,596 299,597 299,604 298,605 295,632 294,633 292,651 291,652 291,657 290,658 290,663 289,664 289,669 288,670 288,675 287,676 287,681 285,688 285,694 287,699 290,702 293,703 301,702 307,696 341,631 343,629 354,606 356,604 366,583 368,581 375,566 377,564 377,562 385,549 392,534 394,532 409,503 411,501 413,496 432,464 448,441 460,427 483,407 497,398 522,386 548,377 551,377 555,375 558,375 570,371 574,371 583,368 587,368 588,367 606,364 607,363 612,363 618,361 623,361 624,360 629,360 630,359 640,358 641,357 647,357 648,356 654,356 661,354 667,354 668,353 674,353 675,352 681,352 682,351 688,351 689,350 696,350 697,349 703,349 704,348 711,348 712,347 719,347 720,346 736,345 737,344 743,344 744,343 768,341 769,340 777,340 778,339 786,339 787,338 795,338 796,337 805,337 812,335 817,329 817,324 813,319 807,317 782,315 781,314 772,314 771,313 762,313 761,312 741,311 740,310 731,310 730,309 721,309 720,308 711,308 710,307 701,307 700,306 691,306 690,305 682,305 681,304 673,304 672,303 664,303 663,302 655,302 654,301 645,301 644,300 636,300 635,299 628,299 627,298 620,298 619,297 605,296 604,295 592,294 585,292 579,292 578,291 559,288 558,287 543,284 518,275 502,267 490,259 473,242 466,232 458,217 452,200 452,197 450,193 450,190 447,181 446,172 444,167 443,157 441,151 441,145 440,144 439,134 438,133 438,127 436,120 436,114 435,113 435,107 434,106 434,100 433,99 433,93 432,92 432,86 431,85 431,79 430,78 430,72 429,71 429,65 428,64 428,57 427,56 427,49 426,48 426,41 425,40 425,33 424,32 422,11 419,4 Z', 'M 702,5 698,5 695,9 689,35 682,56 674,73 668,82 655,95 649,99 632,107 614,111 613,112 583,117 581,118 578,122 579,126 583,129 613,133 638,140 652,148 664,159 668,165 675,181 675,184 678,193 679,205 680,206 683,240 684,242 686,243 692,242 694,238 697,221 699,217 699,213 702,206 702,203 710,181 715,171 724,158 734,148 741,143 755,136 771,131 775,131 780,129 784,129 785,128 808,124 811,121 811,116 806,112 787,110 786,109 775,108 774,107 757,104 743,98 729,87 720,74 714,59 714,56 712,52 712,48 710,43 710,39 709,38 705,9 Z'];
-const W = 1080, H = 1920, M = 100, SW = 818, SH = 704;
+const W = 1080, M = 100, SW = 818, SH = 704;
+// Formats : la largeur reste 1080, seule la hauteur change
+const FORMATS = {
+  story: { name: 'Story Instagram', short: 'Story', h: 1920 },
+  post: { name: 'Publication Instagram', short: 'Publication 4:5', h: 1350 },
+  square: { name: 'Publication carrée', short: 'Carré 1:1', h: 1080 },
+};
+let H = 1920, FMT = 'story';
+function setFormat(f) { FMT = FORMATS[f] ? f : 'story'; H = FORMATS[FMT].h; }
+// Zone sûre : en story, Instagram cache le haut et le bas ; en publication, simple marge
+const TOP = () => (FMT === 'story' ? 300 : 100);
+const BOT = () => (FMT === 'story' ? 1620 : H - 100);
+const titleY = () => TOP() + 62;
 const STAR_P = STAR.map((d) => new Path2D(d));
 const LOGOS = {
   mr: { src: '/admin-assets/atelier/mr.png', label: 'Mondial Relay', h: 0.5, title: 'Mondial Relay', sub: 'Pickup point & locker' },
@@ -282,8 +294,9 @@ const DRAW = {
     x.translate(e.x + e.w / 2, e.y + h / 2); x.rotate((e.angle ?? -8) * Math.PI / 180);
     const D = Math.hypot(e.w, h), step = size * 1.25, line = t.repeat(Math.ceil(D * 2 / Math.max(1, textWidth(x, t, size, 0, true))) + 2);
     x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, size * 0.02); x.textBaseline = 'middle';
+    const base = x.globalAlpha;
     for (let i = -Math.ceil(D / step / 2) - 1, n = 0; i <= Math.ceil(D / step / 2) + 1; i++, n++) {
-      x.globalAlpha = e.alt === false ? 1 : (n % 2 ? 0.9 : 1);
+      x.globalAlpha = base * (e.alt === false ? 1 : (n % 2 ? 0.9 : 1));
       spaced(x, line, -D - (n % 2) * size * 1.1, i * step, size, 0, e.alt !== false && n % 2 === 1, true);
     }
     x.restore();
@@ -473,13 +486,12 @@ const SAMPLES = (() => { try { return JSON.parse(document.querySelector('[data-a
 const ph = (i) => SAMPLES.length ? SAMPLES[i % SAMPLES.length] : '';
 
 // ---------- Modèles validés : ce sont des éléments ordinaires (rôles pour « Remplir avec un article ») ----------
-const TITLE_Y = 362;
 const head = (f) => [
-  { t: 'text', role: 'label', style: 'label', x: M, y: 300, w: W - 2 * M, text: f.label },
-  { t: 'text', role: 'title', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: f.title },
+  { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: f.label },
+  { t: 'text', role: 'title', style: 'title', x: M, y: titleY(), w: W - 2 * M, text: f.title },
 ];
-const titleBottom = (t) => TITLE_Y + String(t || '').split('\n').length * 84 * 1.12;
-const bigStar = (side) => side === 'left' ? [{ t: 'star', x: -215, y: 1279, w: 1000 }] : side === 'right' ? [{ t: 'star', x: 400, y: 1279, w: 1000 }] : [];
+const titleBottom = (t) => titleY() + String(t || '').split('\n').length * 84 * 1.12;
+const bigStar = (side) => side === 'left' ? [{ t: 'star', x: -215, y: H - 641, w: 1000 }] : side === 'right' ? [{ t: 'star', x: 400, y: H - 641, w: 1000 }] : [];
 const TEMPLATES = {
   product: {
     name: 'Produit', sub: 'Photo, nom, taille et dimensions',
@@ -644,17 +656,18 @@ const TEMPLATES = {
 TEMPLATES.product.group = TEMPLATES.shipping.group = TEMPLATES.payment.group = TEMPLATES.europe.group = TEMPLATES.free.group = 'Infos boutique';
 TEMPLATES.product.group = 'Produit';
 const TPL_GROUPS = ['Drops', 'Produit', 'Infos boutique', 'Communauté'];
-Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; });
+Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; T.formats = T.formats || ['story']; });
+TEMPLATES.free.formats = Object.keys(FORMATS);
 
 // Ancien format (champs de modèle ou page libre) → liste d'éléments
 function upgrade(d) {
   d = d && typeof d === 'object' ? d : {};
-  if (d.v === 2 && Array.isArray(d.els)) return inferRoles(d);
-  const tpl = TEMPLATES[d.tpl] ? d.tpl : 'free';
+  if (d.v === 2 && Array.isArray(d.els)) return inferRoles({ ...d, fmt: FMT });
+  const tpl = TEMPLATES[d.tpl] && TEMPLATES[d.tpl].formats.includes(FMT) ? d.tpl : 'free';
   let els;
   if (d.free || (tpl === 'free' && Array.isArray(d.els))) els = d.els || [];
   else els = TEMPLATES[tpl].build({ ...TEMPLATES[tpl].defaults, ...(d.fields || {}) });
-  return inferRoles({ v: 2, tpl, els });
+  return inferRoles({ v: 2, tpl, els, fmt: FMT });
 }
 // Anciennes stories sans rôles : on retrouve le titre, le petit titre, la photo et la carte des dimensions
 function inferRoles(d) {
@@ -693,6 +706,7 @@ function thumbs() {
     let d;
     if (c.dataset.tpl) d = { tpl: c.dataset.tpl };
     else { try { d = JSON.parse(c.nextElementSibling?.textContent || '{}'); } catch { d = {}; } }
+    setFormat(d.fmt || c.dataset.fmt);
     const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); render(x, upgrade(d));
   });
   let t; assetHooks.add(() => { clearTimeout(t); t = setTimeout(draw, 60); });
@@ -758,14 +772,14 @@ const GALLERY = {
     ['Pictogrammes', Object.entries(PICTOS).map(([k, [n]]) => ({ n, small: true, make: () => ({ t: 'icon', name: k, w: 200 }) }))],
     ['Pictogrammes en cercle', RING_ICONS.map((k) => ({ n: `${PICTOS[k][0]} en cercle`, small: true, make: () => ({ t: 'icon', name: k, ring: true, w: 220 }) }))],
     ['Étoiles LOCO Clothings', [
-      { n: 'Grande étoile à droite', page: true, make: () => ({ t: 'star', x: 400, y: 1279, w: 1000 }) },
-      { n: 'Grande étoile à gauche', page: true, make: () => ({ t: 'star', x: -215, y: 1279, w: 1000 }) },
+      { n: 'Grande étoile à droite', page: true, make: () => ({ t: 'star', x: 400, y: H - 641, w: 1000 }) },
+      { n: 'Grande étoile à gauche', page: true, make: () => ({ t: 'star', x: -215, y: H - 641, w: 1000 }) },
       { n: 'Étoile', make: () => ({ t: 'star', w: 260 }) },
       { n: 'Étoile contour', make: () => ({ t: 'star', w: 260, stroke: true }) },
       { n: 'Photo dans l\'étoile', make: () => ({ t: 'starphoto', src: ph(0), w: 760 }) },
       { n: 'Tampon étoile', make: () => ({ t: 'stamp', w: 360, text: 'LOCO Clothings' }) },
-      { n: 'Cercle Europe coupé', page: true, make: () => ({ t: 'ring', x: 790, y: 1105, r: 290, s: 72 }) },
-      { n: 'Cercle Europe centré', page: true, make: () => ({ t: 'ring', x: 540, y: 1090, r: 255, s: 72 }) },
+      { n: 'Cercle Europe coupé', page: true, make: () => ({ t: 'ring', x: 790, y: Math.round(H * 0.575), r: 290, s: 72 }) },
+      { n: 'Cercle Europe centré', page: true, make: () => ({ t: 'ring', x: 540, y: Math.round(H * 0.57), r: Math.min(255, Math.round(H * 0.3)), s: 72 }) },
     ]],
     ['Badges et tampons', [
       { n: 'Badge NEW', make: () => ({ t: 'badge', w: 220, text: 'NEW', bold: true }) },
@@ -846,15 +860,15 @@ const GALLERY = {
       { n: 'Fond blanc', page: true, back: true, make: () => ({ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'white', locked: true }) },
       { n: 'Fond gris clair', page: true, back: true, make: () => ({ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'light', locked: true }) },
       { n: 'Moitié blanche', page: true, back: true, make: () => ({ t: 'rect', x: 0, y: 0, w: W, h: H / 2, fill: 'white' }) },
-      { n: 'Dégradé en bas', page: true, make: () => ({ t: 'shade', x: 0, y: 900, w: W, h: H - 900, a: 0.95 }) },
-      { n: 'Dégradé en haut', page: true, make: () => ({ t: 'shade', x: 0, y: 0, w: W, h: 700, a: 0.85, up: true }) },
+      { n: 'Dégradé en bas', page: true, make: () => ({ t: 'shade', x: 0, y: Math.round(H * 0.47), w: W, h: Math.round(H * 0.53), a: 0.95 }) },
+      { n: 'Dégradé en haut', page: true, make: () => ({ t: 'shade', x: 0, y: 0, w: W, h: Math.round(H * 0.36), a: 0.85, up: true }) },
       { n: 'Voile sombre', page: true, make: () => ({ t: 'shade', flat: true, x: 0, y: 0, w: W, h: H, a: 0.4 }) },
     ]],
   ],
   txt: [
     ['Ensembles', [
       { n: 'Petit titre + titre', page: true, fit: true, make: () => head({ label: 'Label', title: 'Your title.' }) },
-      { n: 'Titre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: 'Your title.' }, { t: 'text', style: 'body', x: M, y: TITLE_Y + 140, w: W - 2 * M, text: 'A short sentence to explain.' }] },
+      { n: 'Titre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'title', x: M, y: titleY(), w: W - 2 * M, text: 'Your title.' }, { t: 'text', style: 'body', x: M, y: titleY() + 140, w: W - 2 * M, text: 'A short sentence to explain.' }] },
       { n: 'Grand chiffre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'outline', x: M, y: 300, w: 700, text: '01' }, { t: 'text', style: 'title', x: M, y: 580, w: W - 2 * M, text: 'Choose your\npickup point.' }] },
       { n: 'DROP 02', page: true, fit: true, make: () => [{ t: 'text', style: 'heavy', x: 50, y: 300, w: 1000, text: 'DROP' }, { t: 'text', style: 'heavyline', x: 50, y: 580, w: 600, text: '02' }] },
       { n: 'Plein et contour', page: true, fit: true, make: () => [{ t: 'text', style: 'heavy', scale: 0.8, x: 70, y: 300, w: 1000, text: 'Made' }, { t: 'text', style: 'body', scale: 1.4, tone: 'white', x: 80, y: 560, w: 900, text: 'for every day.' }, { t: 'text', style: 'heavyline', scale: 0.8, x: 70, y: 680, w: 1000, text: 'Not' }, { t: 'text', style: 'body', scale: 1.4, tone: 'white', x: 80, y: 940, w: 900, text: 'for one day.' }] },
@@ -866,7 +880,9 @@ const GALLERY = {
 function editor(root) {
   const id = root.dataset.id;
   const titleIn = document.querySelector('[data-at-title]'), stateEl = document.querySelector('[data-at-state]');
-  let story; try { story = upgrade(JSON.parse(document.querySelector('[data-at-data]').textContent || '{}')); } catch { story = upgrade({}); }
+  let raw0; try { raw0 = JSON.parse(document.querySelector('[data-at-data]').textContent || '{}'); } catch { raw0 = {}; }
+  setFormat(raw0.fmt);
+  const story = upgrade(raw0);
   if (story.tpl === 'free' && !story.els.length && !story.touched) story.els = TEMPLATES.free.build(TEMPLATES.free.defaults);
   const fresh = !story.touched;
 
@@ -883,7 +899,7 @@ function editor(root) {
   const wrapEl = h('div', { class: 'at-canvas-wrap' }, canvas, overlay, actBar);
   // En-tête au-dessus de la page (comme « Page 1 » sur Canva)
   const pageHead = h('div', { class: 'at-phead' },
-    h('span', {}, h('b', {}, 'Story Instagram'), ' · 1080 × 1920'),
+    h('span', {}, h('b', {}, FORMATS[FMT].name), ` · 1080 × ${H}`),
     h('span', { class: 'at-phbtns' },
       h('button', { type: 'button', title: 'Tout afficher dans les calques', onclick: () => { tab = 'layers'; panel = null; setDrawer(true); renderDrawer(); renderCtx(); } }, ICON('layers')),
       h('button', { type: 'button', title: 'Télécharger l\'image', onclick: () => document.querySelector('[data-at-download]').click() }, ICON('download'))));
@@ -985,7 +1001,7 @@ function editor(root) {
     if (saving) { saveT = setTimeout(save, 500); return; }
     saving = true; setState('Enregistrement…');
     try {
-      const r = await fetch(`/admin/atelier/${id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: titleIn.value, data: { v: 2, tpl: story.tpl, touched: true, els: clone(story.els) } }) });
+      const r = await fetch(`/admin/atelier/${id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: titleIn.value, data: { v: 2, fmt: FMT, tpl: story.tpl, touched: true, els: clone(story.els) } }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
       dirty = false; setState('Enregistré', 'ok');
@@ -1051,7 +1067,7 @@ function editor(root) {
     render(x, story);
     const obst = story.els.filter((o) => o._box && !o.hidden && !(o.t === 'star' && o.w > 500) && o.t !== 'ring' && !(o._box.w >= W - 1 && o._box.h >= H / 2 - 1) && o.t !== 'shade').map((o) => o._box);
     const G = 40;
-    for (let y = 300; y + r.h <= 1620; y += 4) {
+    for (let y = TOP(); y + r.h <= BOT(); y += 4) {
       if (!obst.some((o) => r.x < o.x + o.w && r.x + r.w > o.x && y < o.y + o.h + G && y + r.h + G > o.y)) return y;
     }
     return null;
@@ -1078,7 +1094,7 @@ function editor(root) {
     const e = cur(); if (!e?._box || e.locked) return;
     const b = e._box;
     const dx = where === 'left' ? M - b.x : where === 'right' ? W - M - (b.x + b.w) : where === 'hcenter' ? (W - b.w) / 2 - b.x : 0;
-    const dy = where === 'top' ? 300 - b.y : where === 'bottom' ? 1620 - (b.y + b.h) : where === 'vcenter' ? (H - b.h) / 2 - b.y : 0;
+    const dy = where === 'top' ? TOP() - b.y : where === 'bottom' ? BOT() - (b.y + b.h) : where === 'vcenter' ? (H - b.h) / 2 - b.y : 0;
     e.x = Math.round(e.x + dx); e.y = Math.round(e.y + dy); commit(); refresh();
   }
   const CLIP = 'loco_at_clip';
@@ -1107,7 +1123,7 @@ function editor(root) {
   };
   const rsOf = (e) => (e.rot ? (RS[e.t]?.corners === 'ratio' ? { corners: 'ratio' } : {}) : e.t === 'line' && e.v ? { sides: 'y' } : RS[e.t] || {});
   function snapLines() {
-    const xs = [M, W / 2, W - M], ys = [300, H / 2, 1620];
+    const xs = [M, W / 2, W - M], ys = [TOP(), H / 2, BOT()];
     story.els.forEach((o, j) => { if (j === sel || !o._box || o.hidden) return; const b = o._box; xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h); });
     return { xs, ys };
   }
@@ -1355,9 +1371,11 @@ function editor(root) {
     panel = null;
     if (tab === 'tpl') {
       drawer.append(drawerHead('Modèles', 'Les mises en page validées. Tout reste modifiable.'));
-      TPL_GROUPS.forEach((g) => drawer.append(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tpl-grid' }, Object.entries(TEMPLATES).filter(([, T]) => T.group === g).map(([key, T]) => {
-        const c = h('canvas', { width: 270, height: 480 });
-        const tc = c.getContext('2d'); tc.setTransform(270 / W, 0, 0, 480 / H, 0, 0);
+      const fits = Object.entries(TEMPLATES).filter(([, T]) => T.formats.includes(FMT));
+      if (FMT !== 'story' && fits.length < 2) drawer.append(h('p', { class: 'hint' }, `Pas encore de modèle pour ce format : compose ta ${FORMATS[FMT].short.toLowerCase()} avec les onglets Éléments, Textes et Articles.`));
+      TPL_GROUPS.forEach((g) => { const list = fits.filter(([, T]) => T.group === g); if (list.length) drawer.append(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tpl-grid' }, list.map(([key, T]) => {
+        const th = Math.round(270 * H / W), c = h('canvas', { width: 270, height: th });
+        const tc = c.getContext('2d'); tc.setTransform(270 / W, 0, 0, th / H, 0, 0);
         const doDraw = () => render(tc, { els: T.build(T.defaults) });
         doDraw(); tileCanvases.push([c, { make: () => [], page: true, raw: doDraw }]);
         return h('button', { type: 'button', class: `at-tplb${story.tpl === key ? ' on' : ''}`, onclick: () => {
@@ -1367,7 +1385,7 @@ function editor(root) {
           if (autoTitle()) titleIn.value = T.name;
           commit(); refresh(); renderDrawer();
         } }, h('span', { class: 'at-tbox' }, c), h('b', {}, T.name));
-      }))));
+      }))); });
     }
     if (tab === 'el') {
       const box = h('div', {});
@@ -1419,17 +1437,17 @@ function editor(root) {
   function relayoutProduct() {
     render(x, story);
     const t = role('title'), ph = role('photo'), d = role('dims');
-    if (d) d.y = 1620 - Math.max(1, d.rows.length) * ROW_H;
+    if (d) d.y = BOT() - Math.max(1, d.rows.length) * ROW_H;
     if (t?._box && ph && ph.x === M && ph.w === W - 2 * M) {
-      const top = t._box.y + t._box.h + 70, bottom = (d ? d.y : 1620) - 50;
+      const top = t._box.y + t._box.h + 70, bottom = (d ? d.y : BOT()) - 50;
       if (bottom - top > 200) { ph.y = Math.round(top); ph.h = Math.round(bottom - top); }
     }
   }
   function fillWithProduct(p, size) {
     // Ce qui manque sur la page est ajouté à sa place (titre en haut, photo au milieu, dimensions en bas)
-    if (!role('title')) story.els.push({ t: 'text', role: 'title', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: '' });
-    if (!role('photo') && p.images[0]) story.els.push({ t: 'image', role: 'photo', src: '', x: M, y: 620, w: W - 2 * M, h: 700 });
-    if (!role('dims') && p.dims.length) story.els.push({ t: 'rows', role: 'dims', x: M, y: 1500, w: W - 2 * M, rows: [] });
+    if (!role('title')) story.els.push({ t: 'text', role: 'title', style: 'title', x: M, y: titleY(), w: W - 2 * M, text: '' });
+    if (!role('photo') && p.images[0]) story.els.push({ t: 'image', role: 'photo', src: '', x: M, y: titleY() + 260, w: W - 2 * M, h: Math.round((BOT() - titleY()) * 0.5) });
+    if (!role('dims') && p.dims.length) story.els.push({ t: 'rows', role: 'dims', x: M, y: BOT() - 120, w: W - 2 * M, rows: [] });
     story.touched = true;
     const t = role('title'), l = role('label'), ph = role('photo'), d = role('dims');
     if (t) t.text = titleFromName(p.name);
@@ -1472,7 +1490,7 @@ function editor(root) {
     const hasRoles = true;
     drawer.append(h('button', { type: 'button', class: 'at-backlink', onclick: () => { prodView = null; renderDrawer(); } }, ICON('back'), 'Tous les articles'),
       drawerHead(p.name, p.hidden ? 'Article masqué sur le site' : ''));
-    if (hasRoles) drawer.append(h('div', { class: 'at-dsec' }, h('button', { type: 'button', class: 'btn primary at-full', onclick: () => fillWithProduct(p) }, ICON('check'), 'Remplir la story avec cet article'),
+    if (hasRoles) drawer.append(h('div', { class: 'at-dsec' }, h('button', { type: 'button', class: 'btn primary at-full', onclick: () => fillWithProduct(p) }, ICON('check'), 'Remplir la page avec cet article'),
       h('small', { class: 'hint' }, 'Met le nom, la taille, la photo et les dimensions aux bons endroits du modèle.')));
     drawer.append(h('div', { class: 'at-dsec' }, h('p', { class: 'at-g' }, 'Nom'),
       h('button', { type: 'button', class: 'at-chip wide', onclick: () => {
@@ -1897,14 +1915,19 @@ function editor(root) {
 // ---------- Page d'accueil de l'Atelier : onglets, recherche, défilement, menu « … » ----------
 function home(el) {
   const strip = el.querySelector('[data-atl-strip]'), q = el.querySelector('[data-atl-q]');
-  let group = 'all';
+  let group = 'all', mine = 'all';
+  const fmtSel = el.querySelector('[data-atl-fmt]'), styleSel = el.querySelector('[data-atl-style]');
   const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   function filter() {
     const s = norm(q.value.trim());
     let nt = 0, ns = 0;
-    el.querySelectorAll('.atl-tpl').forEach((f) => { const on = (group === 'all' || f.dataset.group === group || f.dataset.group === 'all') && (!s || norm(f.dataset.name).includes(s)); f.hidden = !on; nt += on; });
+    const fv = fmtSel.value, sv = styleSel.value;
+    el.querySelectorAll('.atl-tpl').forEach((f) => {
+      const on = (group === 'all' || f.dataset.group === group) && (fv === 'all' || f.dataset.fmt === fv) && (sv === 'all' || f.dataset.style === sv) && (!s || norm(f.dataset.name).includes(s));
+      f.hidden = !on; nt += on;
+    });
     const cards = el.querySelectorAll('.atl-card');
-    cards.forEach((c) => { const on = !s || norm(c.dataset.name).includes(s); c.hidden = !on; ns += on; });
+    cards.forEach((c) => { const on = (mine === 'all' || c.dataset.fmt === mine) && (!s || norm(c.dataset.name).includes(s)); c.hidden = !on; ns += on; });
     el.querySelector('[data-atl-none-tpl]').hidden = nt > 0;
     const none = el.querySelector('[data-atl-none-st]'); if (none) none.hidden = ns > 0 || !cards.length;
     strip.scrollLeft = 0; arrows();
@@ -1913,6 +1936,13 @@ function home(el) {
     group = b.dataset.atlTab; el.querySelectorAll('[data-atl-tab]').forEach((x) => x.classList.toggle('on', x === b)); filter();
   }));
   q.addEventListener('input', filter);
+  [fmtSel, styleSel].forEach((x) => {
+    const lab = x.previousElementSibling, base = lab.textContent;
+    x.addEventListener('change', () => { const on = x.value !== 'all'; x.closest('.atl-sel').classList.toggle('on', on); lab.textContent = on ? x.selectedOptions[0].textContent : base; filter(); });
+  });
+  el.querySelectorAll('[data-atl-mine]').forEach((b) => b.addEventListener('click', () => {
+    mine = b.dataset.atlMine; el.querySelectorAll('[data-atl-mine]').forEach((x) => x.classList.toggle('on', x === b)); filter();
+  }));
   const [prev, next] = el.querySelectorAll('[data-atl-scroll]');
   function arrows() { prev.disabled = strip.scrollLeft < 4; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4; }
   [prev, next].forEach((b) => b.addEventListener('click', () => strip.scrollBy({ left: Number(b.dataset.atlScroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
