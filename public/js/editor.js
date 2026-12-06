@@ -126,6 +126,10 @@
     fr.style.transform = `scale(${k})`; fr.style.transformOrigin = '0 0';
   }
   if (window.ResizeObserver) new ResizeObserver(() => fitFrame()).observe(document.querySelector('[data-frame-wrap]'));
+  // Le cadre de l'aperçu ne doit jamais défiler lui-même (sinon l'aperçu se décale vers le haut)
+  const wrapEl = document.querySelector('[data-frame-wrap]');
+  wrapEl.addEventListener('scroll', () => { if (wrapEl.scrollTop || wrapEl.scrollLeft) { wrapEl.scrollTop = 0; wrapEl.scrollLeft = 0; } });
+  for (const el of [document.querySelector('[data-stage]'), document.scrollingElement]) el?.addEventListener?.('scroll', () => { if (el.scrollTop) el.scrollTop = 0; });
   addEventListener('resize', fitFrame);
   fitFrame();
 

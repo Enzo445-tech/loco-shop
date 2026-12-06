@@ -78,11 +78,11 @@ function editorState(settings, draft, legacySlides) {
 const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Éditeur du site · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=71">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=72">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
 <script src="/admin-assets/admin.js?v=36" defer></script>
-<script src="/admin-assets/editor.js?v=26" defer></script>
+<script src="/admin-assets/editor.js?v=27" defer></script>
 </head>
 <body class="editor-body">
   <header class="ed-top">
@@ -98,7 +98,7 @@ ${iconScript}
         <button type="button" class="on" data-device="desktop" title="Aperçu ordinateur" aria-label="Aperçu ordinateur">${icon('desktop')}</button>
         <button type="button" data-device="mobile" title="Aperçu téléphone" aria-label="Aperçu téléphone">${icon('mobile')}</button>
       </div>
-      <button type="button" class="btn" data-discard ${hasDraft ? '' : raw('disabled')}>Annuler les modifications</button>
+      <button type="button" class="btn" data-discard title="Annuler les modifications" ${hasDraft ? '' : raw('disabled')}>Annuler<span class="ed-long"> les modifications</span></button>
       <button type="button" class="btn primary" data-publish ${hasDraft ? '' : raw('disabled')}>Publier</button>
     </div>
   </header>

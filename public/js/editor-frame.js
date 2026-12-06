@@ -57,7 +57,12 @@
       const el = document.querySelector(`[data-section="${section}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}`);
       if (el) {
         el.classList.add('ed-on');
-        if (e.data.scroll) el.scrollIntoView({ behavior: 'smooth', block: section === 'footer' ? 'end' : 'start' });
+        // Défilement de la page seule (scrollIntoView ferait aussi bouger l'éditeur autour de l'aperçu)
+        if (e.data.scroll) {
+          const r = el.getBoundingClientRect();
+          const y = section === 'footer' ? scrollY + r.bottom - innerHeight : scrollY + r.top;
+          scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        }
         if (slide != null) el.querySelector('[data-slider]')?.goTo?.(slide);
       }
     }
