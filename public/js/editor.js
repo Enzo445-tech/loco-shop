@@ -108,7 +108,26 @@
   document.querySelectorAll('[data-device]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-device]').forEach((x) => x.classList.toggle('on', x === b));
     document.querySelector('[data-frame-wrap]').classList.toggle('mobile', b.dataset.device === 'mobile');
+    fitFrame();
   }));
+  // Aperçu « ordinateur » : toujours dessiné à la largeur d'un vrai écran d'ordinateur (1280 px), puis réduit
+  // pour tenir dans la place (sinon, sur iPad ou petit écran, le site s'afficherait en version tablette)
+  const DESK = 1280;
+  function fitFrame() {
+    const wrap = document.querySelector('[data-frame-wrap]');
+    const fr = wrap?.querySelector('iframe');
+    if (!fr) return;
+    const w = wrap.clientWidth; const h = wrap.clientHeight;
+    if (wrap.classList.contains('mobile') || w >= DESK || !w) {
+      fr.style.width = ''; fr.style.height = ''; fr.style.transform = ''; return;
+    }
+    const k = w / DESK;
+    fr.style.width = `${DESK}px`; fr.style.height = `${h / k}px`;
+    fr.style.transform = `scale(${k})`; fr.style.transformOrigin = '0 0';
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => fitFrame()).observe(document.querySelector('[data-frame-wrap]'));
+  addEventListener('resize', fitFrame);
+  fitFrame();
 
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.data?.source !== 'loco-frame') return;
