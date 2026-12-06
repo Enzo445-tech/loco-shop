@@ -13,6 +13,7 @@ import { customerRoutes } from './customers.js';
 import { offerRoutes } from './offers.js';
 import { domainRoutes } from './domain.js';
 import { statsRoutes } from './stats.js';
+import { wrappedBanner, wrappedNotice, wrappedRoutes } from './wrapped.js';
 import { manualOrderRoutes } from './manual.js';
 import { notificationRoutes } from './notifications.js';
 import { postmarkRoutes } from './postmark.js';
@@ -180,7 +181,7 @@ admin.get('/', async (c) => {
     title: 'Accueil', active: 'home',
     body: dashboardView({
       stats: { today: t.s, todayCount: t.n, month: m.s, monthCount: m.n, lastMonth: l.s, lastMonthCount: l.n },
-      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart, today: todayBar(speed), speed: speedCard(speed),
+      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart, today: todayBar(speed), speed: speedCard(speed), wrapped: wrappedBanner(wrappedNotice(settings)),
     }),
   });
 });
@@ -441,6 +442,7 @@ giftCardRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);
+wrappedRoutes(admin);
 manualOrderRoutes(admin, page);
 notificationRoutes(admin, page);
 postmarkRoutes(admin, page);

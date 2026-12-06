@@ -1530,3 +1530,21 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .gcs-cats { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .gcs-where .hint { margin: 4px 0 0; }
 .label-card .label-cancel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line, #e3e3e3)}.label-card .label-cancel .hint{margin:8px 0 0}
+
+/* Encart « LOCO Clothings Wrapped » de l'accueil (janvier) */
+.wr-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; background: #000; color: #fff; border-radius: 14px; padding: 22px 24px; margin: 0 0 18px; }
+.wr-banner > div { position: relative; z-index: 1; }
+.wr-b-bg { position: absolute !important; inset: 0; z-index: 0 !important; pointer-events: none; }
+.wr-b-bg i { position: absolute; width: 260px; height: 260px; border-radius: 50%; filter: blur(40px); background: #fff; opacity: .14; animation: wr-b-float 8s ease-in-out infinite alternate; }
+.wr-b-bg i:nth-child(1) { left: -60px; top: -120px; }
+.wr-b-bg i:nth-child(2) { right: 10%; top: -60px; background: #999; opacity: .22; animation-duration: 10s; }
+.wr-b-bg i:nth-child(3) { left: 40%; bottom: -160px; animation-duration: 12s; }
+@keyframes wr-b-float { to { transform: translate(60px, 30px) scale(1.2); } }
+.wr-b-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+.wr-banner h2 { margin: 6px 0 6px; font-size: 22px; color: #fff; }
+.wr-banner p { margin: 0; opacity: .8; font-size: 14px; max-width: 520px; }
+.wr-b-act { display: flex; align-items: center; gap: 10px; }
+.wr-b-go { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #000; border-radius: 999px; padding: 11px 18px; font-weight: 600; text-decoration: none; }
+.wr-b-go svg { width: 16px; height: 16px; }
+.wr-b-hide { background: transparent; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 999px; padding: 10px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .wr-b-bg i { animation: none; } }

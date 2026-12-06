@@ -16,7 +16,8 @@ import { confirmSignup, offerText, pruneWelcome, signup } from './welcome.js';
 import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
 import { cardCode, giftSettings, GiftError, parisDate, processGiftCards, pruneGift, releaseStale, startGiftPurchase, verifyGiftPayment } from './giftcards.js';
 import { giftBuyView, giftOrderView, giftRevealView, giftTile } from './views/gift.js';
-import { isBot, pruneStats, recordHit } from './stats.js';
+import { isBot, parisDay, pruneStats, recordHit } from './stats.js';
+import { pushAll } from './push.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, readWebhook, StripeError } from './stripe.js';
 import { quoteCart } from './promos.js';
@@ -670,5 +671,11 @@ export default {
     ctx.waitUntil(pruneWelcome(env.DB).catch((e) => console.error('welcome purge', e))); // liens de la pop-up jamais cliqués
     // Lundi : rapport de la semaine par e-mail à la propriétaire
     if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));
+    // 1er janvier : notification « Ton Wrapped est prêt » sur ses appareils
+    const today = parisDay();
+    if (today.endsWith('-01-01')) {
+      const y = Number(today.slice(0, 4)) - 1;
+      ctx.waitUntil(pushAll(env, null, { title: `Ton LOCO Clothings Wrapped ${y} est prêt`, body: 'Ventes, produits stars, clients, pays : revis toute ton année.', url: `/admin/wrapped?year=${y}`, tag: `wrapped-${y}` }).catch((e) => console.error('wrapped push', e)));
+    }
   },
 };

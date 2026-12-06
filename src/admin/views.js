@@ -118,7 +118,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=63">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=64">
 <script src="/admin-assets/admin.js?v=34" defer></script>
 </head>
 <body>
@@ -189,7 +189,7 @@ ${iconScript}
 export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=63"></head>
+<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=64"></head>
 <body class="login-page">
   <form class="login" method="post" action="/admin/login">
     <h1>LOCO Clothings</h1>
@@ -203,10 +203,11 @@ export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
 </body></html>`;
 
 // ---------- Accueil ----------
-export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, chart, today, speed }) => {
+export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, chart, today, speed, wrapped }) => {
   const max = Math.max(1, ...chart.map((d) => d.cents));
   return html`
   <header class="ph"><h1>Accueil</h1></header>
+  ${wrapped || ''}
   ${today || ''}
   <section class="kpis pm-k4">
     <div class="kpi"><span>Aujourd'hui</span><b>${eur(stats.today)}</b><small>${stats.todayCount} commande${stats.todayCount > 1 ? 's' : ''}</small></div>

@@ -196,6 +196,7 @@ const statsView = (st, period, live) => {
   return html`
   <header class="ph"><div><h1>Statistiques</h1><p class="muted">Visites comptées sans cookie, ventes payées${st.testOk ? ' (commandes de test comprises tant que la boutique est en mode test)' : ''}.</p></div>
     <div class="ph-actions"><nav class="tabs seg">${PERIODS.map(([v, l]) => html`<a href="/admin/stats?p=${v}" class="${v === period ? 'on' : ''}">${l}</a>`)}</nav>
+    <a class="btn" href="/admin/wrapped">${icon('star')}Wrapped</a>
     <button type="button" class="btn" data-screensaver>${icon('expand')}Écran de veille</button></div></header>
 
   <section class="card summary">${icon('info')}<p>${summary(st, PERIOD_TEXT[period], live.count)}</p></section>
