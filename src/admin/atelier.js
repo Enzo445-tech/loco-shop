@@ -32,7 +32,7 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 6; // version de atelier.js / atelier.css
+const V = 7; // version de atelier.js / atelier.css
 
 const GROUPS = [['all', 'Tous'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
 // « il y a 5 min », « hier à 18:02 », « 3 déc. »
