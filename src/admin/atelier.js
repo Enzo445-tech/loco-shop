@@ -13,7 +13,7 @@ const TEMPLATES = [
 ];
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 3; // version de atelier.js / atelier.css
+const V = 4; // version de atelier.js / atelier.css
 
 function listView(stories) {
   return html`

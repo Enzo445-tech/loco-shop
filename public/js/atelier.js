@@ -307,12 +307,23 @@ const TEMPLATES = {
 // Ancien format (champs de modèle ou page libre) → liste d'éléments
 function upgrade(d) {
   d = d && typeof d === 'object' ? d : {};
-  if (d.v === 2 && Array.isArray(d.els)) return d;
+  if (d.v === 2 && Array.isArray(d.els)) return inferRoles(d);
   const tpl = TEMPLATES[d.tpl] ? d.tpl : 'free';
   let els;
   if (d.free || (tpl === 'free' && Array.isArray(d.els))) els = d.els || [];
   else els = TEMPLATES[tpl].build({ ...TEMPLATES[tpl].defaults, ...(d.fields || {}) });
-  return { v: 2, tpl, els };
+  return inferRoles({ v: 2, tpl, els });
+}
+// Anciennes stories sans rôles : on retrouve le titre, le petit titre, la photo et la carte des dimensions
+function inferRoles(d) {
+  if (d.tpl !== 'product' || d.els.some((e) => e.role)) return d;
+  const first = (f) => d.els.find((e) => !e.role && f(e));
+  const set = (e, r) => { if (e) e.role = r; };
+  set(first((e) => e.t === 'text' && e.style === 'title'), 'title');
+  set(first((e) => e.t === 'text' && e.style === 'label'), 'label');
+  set(first((e) => e.t === 'image'), 'photo');
+  set(first((e) => e.t === 'rows'), 'dims');
+  return d;
 }
 function render(x, story, opt = {}) {
   x.save();
@@ -961,6 +972,11 @@ function editor(root) {
     }
   }
   function fillWithProduct(p, size) {
+    // Ce qui manque sur la page est ajouté à sa place (titre en haut, photo au milieu, dimensions en bas)
+    if (!role('title')) story.els.push({ t: 'text', role: 'title', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: '' });
+    if (!role('photo') && p.images[0]) story.els.push({ t: 'image', role: 'photo', src: '', x: M, y: 620, w: W - 2 * M, h: 700 });
+    if (!role('dims') && p.dims.length) story.els.push({ t: 'rows', role: 'dims', x: M, y: 1500, w: W - 2 * M, rows: [] });
+    story.touched = true;
     const t = role('title'), l = role('label'), ph = role('photo'), d = role('dims');
     if (t) t.text = titleFromName(p.name);
     if (l) l.text = size ? `Size ${size}` : p.sizes[0] ? `Size ${p.sizes[0]}` : l.text;
@@ -998,7 +1014,7 @@ function editor(root) {
   }
   function productDetail(p) {
     const imgSel = cur()?.t === 'image';
-    const hasRoles = ['title', 'photo', 'dims', 'label'].some(role);
+    const hasRoles = true;
     drawer.append(h('button', { type: 'button', class: 'at-backlink', onclick: () => { prodView = null; renderDrawer(); } }, ICON('back'), 'Tous les articles'),
       drawerHead(p.name, p.hidden ? 'Article masqué sur le site' : ''));
     if (hasRoles) drawer.append(h('div', { class: 'at-dsec' }, h('button', { type: 'button', class: 'btn primary at-full', onclick: () => fillWithProduct(p) }, ICON('check'), 'Remplir la story avec cet article'),
