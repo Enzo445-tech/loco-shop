@@ -380,19 +380,44 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Livraison de test (sans étiquette)** : tant que `payment_test_mode = 1` (et pas `test_mode_removed`), `methodsFor()` ajoute « Test delivery (no label) » à 0 € (`TEST_METHOD`, id `test-delivery-no-label`, sans transporteur → pas de carte Étiquette, expédition à la main). Disparaît tout seul avec « Supprimer le mode test ». Encadré d'explication en haut de Réglages → Livraison.
    - admin.js v=33.
 
-## Où on en est (fin de la session du 3 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0027 appliquées en local et en ligne. Rien en attente de déploiement.
-- Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
+## Où on en est (mis à jour le 6 décembre 2026)
+- Tout ce qui est listé dans « Déjà fait » (points 1 à 48) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0027 appliquées en local et en ligne. Rien en attente de déploiement.
 - Versions des fichiers : site.css v=40, site.js v=34, giftcard.js v=5, terminal.js v=3, terminal.css v=3, admin.css v=62, admin.js v=33, editor.js v=25, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
-- Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
-- Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
-- **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.
-- **À faire de son côté** (lui rappeler si besoin, sans jamais lui demander les valeurs) :
-  - vérifier la carte Sécurité (Réglages → Paramètres) : si « mot de passe trop court », remplacer le secret `ADMIN_PASSWORD` dans Cloudflare par une phrase de 12 caractères ou plus ;
-  - activer la validation en deux étapes sur Cloudflare et GitHub ;
-  - saisir ses vrais tarifs dans **Livraison** (en ligne : France + UE à 0 € pour l'instant), et les poids des produits si elle met des tarifs au poids ;
-  - plus tard : identité vendeur pour les CGV (nom, statut, SIRET, adresse), version noire du logo si fond clair.
-- Facultatif : créer le secret `SESSION_SECRET` en ligne (valeur aléatoire, saisie par elle dans Cloudflare). Pas obligatoire : les stats ont un sel de secours.
+- Expédition : **Sendcloud** (point 30) + Mondial Relay (point relais / locker) et Colissimo (domicile). Boxtal abandonné (Secrets Boxtal encore dans Cloudflare, inutilisés : elle peut les effacer). La Poste / Lettre suivie abandonnées.
+- Cartes cadeaux : **activées en ligne** (`gift_cards_on = 1`, elle les a cochées elle-même). Depuis le point 48, décocher les retire vraiment du site (elle compris).
+- Livraison de test « Test delivery (no label) » proposée au paiement en ligne tant que le mode test est actif (point 48) : elle peut passer des commandes d'essai sans étiquette.
+
+### Décision du 6 décembre 2026 : passer de SumUp à **Stripe** (elle le veut)
+- Raison : 3 jours sans réponse de SumUp pour activer Apple Pay / Google Pay dans le formulaire de paiement. Chez Stripe, Apple Pay / Google Pay s'activent soi-même dans le tableau de bord (Apple Pay demande en plus de **valider le domaine** : à faire au moment de la bascule DNS, et pour `loco-shop.lococlothings.workers.dev` pour les tests).
+- Ce que je lui ai dit : pas d'abonnement, frais par paiement du même ordre que SumUp (à vérifier sur stripe.com/fr/pricing, ne pas donner de chiffre sûr), ouverture de compte en ligne en général rapide (identité, IBAN, SIRET), paiement en un clic (Link), page de paiement soignée sur téléphone. Travail estimé : environ une journée.
+- **Statut : elle a dit qu'elle veut aller sur Stripe, mais elle n'a pas encore dit « go Stripe ». Ne rien commencer avant son feu vert explicite.** Elle doit d'abord créer son compte sur stripe.com.
+- **Plan prévu (à relire avant de commencer)** :
+  1. Elle crée son compte Stripe. Elle met elle-même, en **Secret Cloudflare**, la clé secrète de test (`STRIPE_SECRET_KEY`, `sk_test_…`) puis le secret du webhook (`STRIPE_WEBHOOK_SECRET`, `whsec_…`). La clé publique (`pk_test_…`) n'est pas secrète : `STRIPE_PUBLISHABLE_KEY` dans `[vars]` de `wrangler.toml`. **Jamais de clé dans la conversation.** Vérifier la doc Stripe à jour (API, version, Payment Element / Checkout) au moment de commencer.
+  2. Nouveau `src/stripe.js` (même forme que `src/sumup.js` : `isConfigured`, `isTestMode`, création de paiement, lecture, remboursement, erreur `StripeError`), appels REST `fetch` (`https://api.stripe.com/v1`, formulaire urlencoded, Basic ou Bearer avec la clé secrète), pas de SDK lourd. Choix à faire : **Payment Element** (formulaire sur notre page de paiement, comme le widget SumUp aujourd'hui, Apple Pay / Google Pay inclus) — préféré pour garder le design ; ou Stripe Checkout (page hébergée par Stripe, plus simple).
+  3. Remplacer SumUp partout où il est utilisé : `src/orders.js` (`startCheckout`, `verifyOrderPayment`), `src/giftcards.js` (achat de carte cadeau, vérification, remboursement de l'achat), `src/index.js` (routes `/api/checkout`, webhook, page de commande), `src/admin/index.js` (remboursement article par article), `src/admin/health.js` (Santé : Paiements), `src/admin/manual.js` et `src/admin/giftcards.js` (`isTestMode`), `src/admin/golive.js` (efface `sumup_merchant_code` : adapter), `src/admin/stats.js`, `src/admin/views.js` (badge « Mode test »), `src/views/pages.js` + `src/views/gift.js` + `public/js/site.js` + `public/js/giftcard.js` (widget de paiement côté navigateur), `public/js/admin.js` (textes).
+  4. **Webhook Stripe** (`payment_intent.succeeded`, remboursements) : vérifier la signature `Stripe-Signature` (HMAC SHA-256 avec `STRIPE_WEBHOOK_SECRET`, tolérance de temps), et comme aujourd'hui **revérifier le paiement auprès de Stripe** avant de valider. Référence de commande en métadonnée (`order_id`, `gift_card_id`), montants en centimes, EUR.
+  5. Garder : montant recalculé côté serveur, réservation de la carte cadeau (`holdForOrder`), minimum de paiement (Stripe : 0,50 € ; aujourd'hui `giftAmount` impose 1 € pour SumUp → à adapter), commande payée entièrement par carte cadeau sans Stripe, remboursement partiel (part carte bancaire via Stripe, reste recrédité sur la carte cadeau, `creditOrder`), commandes manuelles et démo jamais envoyées à Stripe.
+  6. Mettre à jour les textes : moyen de paiement « Carte bancaire (Stripe) » sur les factures et la comptabilité, **confidentialité** (Stripe comme destinataire des données de paiement, à la place de SumUp), **cookies** (Stripe pose des cookies de prévention de la fraude sur la page de paiement), CGV si elles nomment SumUp, FAQ si elle parle des moyens de paiement. Comparer le texte en ligne avec `seed/legal-pages.mjs` / `seed/faq.mjs` avant d'écraser.
+  7. Tester en local avec un faux Stripe (variable facultative `STRIPE_API_BASE`, comme `SUMUP_API_BASE`) puis en ligne avec ses clés de test (cartes de test Stripe), y compris Apple Pay / Google Pay sur son téléphone.
+  8. Les commandes et cartes cadeaux déjà payées en test avec SumUp : elles seront de toute façon supprimées par « Supprimer le mode test ». Garder `src/sumup.js` dans l'historique git seulement (le supprimer une fois Stripe validé, avec son accord). Prévenir : la Santé de la boutique et la liste « Avant la vraie mise en ligne » doivent parler de Stripe.
+
+### Tout ce qui reste avant la publication (liste donnée le 6 décembre 2026)
+**De son côté (lui rappeler si besoin, sans jamais lui demander les valeurs) :**
+1. **Paiement** : créer son compte **Stripe** et dire « go Stripe » (plan ci-dessus). (Sinon, si SumUp répond enfin : activation d'Apple Pay / Google Pay.)
+2. **Sendcloud** : ajouter un moyen de paiement (souci de carte, elle voit avec sa banque), puis faire **une vraie étiquette** (créer puis annuler) pour vérifier qu'il ne manque aucun champ.
+3. **Livraison** : vérifier ses vrais prix au paiement (Réglages → Livraison) et que **tous les produits ont un poids** (produit dans son emballage + emballage d'expédition), sinon l'achat d'étiquette est bloqué.
+4. **Identité du vendeur** (Réglages → Paramètres → « Identité du vendeur ») : nom, statut, SIRET, adresse, e-mail (sur les factures) ; et l'**ajouter dans les CGV** (pas encore fait).
+5. **Sécurité** : mot de passe admin d'au moins 12 caractères (carte Sécurité des Paramètres ; sinon remplacer le Secret `ADMIN_PASSWORD` dans Cloudflare) ; **validation en deux étapes** sur Cloudflare et GitHub.
+6. **Santé de la boutique** (Réglages → Santé) : parcourir la liste « Avant la vraie mise en ligne » et tout cocher.
+7. Facultatif : Secret `SESSION_SECRET` (valeur aléatoire, par elle) ; version noire du logo si un jour fond clair ; supprimer les Secrets Boxtal inutilisés ; décider si les cartes cadeaux restent en vente à l'ouverture.
+
+**Le jour J, dans l'ordre :**
+1. Mettre la **vraie clé de paiement** (Stripe live, en Secret Cloudflare, par elle).
+2. Faire **un vrai petit achat** pour vérifier (paiement, e-mails, facture), puis le rembourser. Tester aussi une vraie carte cadeau si elles sont en vente.
+3. Paramètres → Zone de danger → **« Supprimer le mode test »** (point 37, elle le fait elle-même ; Claude ne l'appelle jamais en ligne). Cela retire aussi la livraison de test (point 48).
+4. **Basculer le domaine** lococlothings.com (menu Domaine, point 13) ; valider le domaine pour Apple Pay chez Stripe.
+5. **Google Search Console** : ajouter le domaine, envoyer `/sitemap.xml`.
+6. Claude **fusionne** `etape-1-site-public` dans `main`.
 
 ## Astuces de test (pour Claude)
 - Connexion admin en local : mot de passe `test1234` (`.dev.vars`). En local l'IP vue est `127.0.0.1` : après 5 mauvais essais, débloquer avec `npx wrangler d1 execute DB --local --command "DELETE FROM login_attempts WHERE ip='127.0.0.1'"`.
@@ -431,13 +456,13 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 - Connexion à son appli **Postmark** (PWA : https://github.com/Enzo445-tech/postmark — il faudra un accès en écriture).
 - E-mails clients via **Brevo** (confirmation, expédition…), e-mail à la propriétaire à chaque commande, alerte stock bas.
 
-**C. Étape 5 — mise en ligne réelle :**
-1. Clé SumUp **live** (saisie par elle en Secret dans Cloudflare)
-2. à 4. **Paramètres → Zone de danger → « Supprimer le mode test »** (point 37) : elle le fait elle-même, après avoir mis la clé SumUp live
+**C. Étape 5 — mise en ligne réelle** (détail complet : « Tout ce qui reste avant la publication » plus haut) :
+1. Clé de paiement **live** (Stripe, voir la décision du 6 décembre ; saisie par elle en Secret dans Cloudflare)
+2. à 4. **Paramètres → Zone de danger → « Supprimer le mode test »** (point 37) : elle le fait elle-même, après avoir mis la clé live
 5. Bascule DNS de lococlothings.com vers le worker (menu Domaine de l'admin, point 13), puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
 6. Fusionner `etape-1-site-public` dans `main`
 
-**En attente :** réponse du support SumUp pour Apple Pay / Google Pay.
+**En attente :** son feu vert « go Stripe » (compte Stripe à créer par elle). SumUp n'a pas répondu (3 jours) pour Apple Pay / Google Pay.
 
 ## À savoir
 - Le logo actuel est blanc : sur un fond clair (ambiances Blanc/Crème), il faudra une version noire.
