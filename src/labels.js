@@ -226,12 +226,15 @@ export async function refreshTracking(env, o) {
 }
 
 export async function cancelLabel(env, o) {
-  if (o.status === 'shipped' || o.status === 'delivered') throw new LabelError('Le colis est déjà expédié : l\'étiquette ne peut plus être annulée.');
+  // « Expédiée » est accepté (marquée trop tôt, colis pas encore déposé) : Sendcloud refuse de lui-même si le transporteur l'a déjà pris en charge
+  if (!['paid', 'preparing', 'shipped'].includes(o.status)) throw new LabelError('Le colis est déjà livré : l\'étiquette ne peut plus être annulée.');
   if (!isDemoLabel(o)) try { await cancelParcel(env, o.label_id); } catch (e) {
     throw new LabelError(e.message === 'error' ? `Sendcloud refuse l'annulation${e.code ? ` (${e.code})` : ''} : le colis est peut-être déjà pris en charge.` : sendcloudReasonFr(e.message));
   }
-  await env.DB.prepare("UPDATE orders SET label_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = '', updated_at = datetime('now') WHERE id = ?").bind(o.id).run();
+  const back = o.status === 'shipped'; // la commande redevient « à expédier »
+  await env.DB.prepare(`UPDATE orders SET label_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = ''${back ? ", status = 'paid', shipped_at = NULL" : ''}, updated_at = datetime('now') WHERE id = ?`).bind(o.id).run();
   await addEvent(env.DB, o.id, 'note', isDemoLabel(o) ? 'Étiquette de démonstration annulée' : 'Étiquette Sendcloud annulée (remboursée par Sendcloud si le colis n\'a pas été pris en charge)');
+  if (back) await addEvent(env.DB, o.id, 'status', 'Statut : Expédiée → Payée (étiquette annulée, colis pas parti)');
 }
 
 // Changement de statut (+ e-mail au client). Renvoie { wait: promesse de l'e-mail } (à passer à waitUntil)

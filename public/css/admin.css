@@ -1529,3 +1529,4 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .gcs-wt.sub { margin-top: 6px; font-weight: 500; color: var(--muted); }
 .gcs-cats { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .gcs-where .hint { margin: 4px 0 0; }
+.label-card .label-cancel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line, #e3e3e3)}.label-card .label-cancel .hint{margin:8px 0 0}
