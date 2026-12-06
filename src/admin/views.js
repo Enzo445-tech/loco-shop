@@ -104,6 +104,18 @@ export const ICONS = {
   key: '<circle cx="8" cy="14" r="4"/><path d="m11 11 8.5-8.5M16 6l2.5 2.5M14 8l2 2"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4.5l3 2"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  alignl: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
+  alignc: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+  alignr: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+  opacity: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 7h4.5M12 10.5h7.5M12 14h7.5M12 17.5h4.5"/>',
+  layers: '<path d="m12 3.5 9 4.5-9 4.5-9-4.5z"/><path d="m3 12.5 9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
+  more: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
+  position: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
+  textcase: '<path d="M3 18 7.5 6 12 18M4.7 14h5.6"/><path d="M15 12.5a2.8 2.8 0 0 1 5 1.7V18M20 15.2c-3.5-.6-5.5.3-5.5 1.6 0 1.6 2.6 2 5.5-.4"/>',
+  front: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  back2: '<rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 16v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-3"/>',
+  unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/>',
   drag: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
 };
 // Pour le JavaScript de l'admin (mêmes icônes côté navigateur)
