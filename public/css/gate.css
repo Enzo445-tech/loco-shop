@@ -16,8 +16,8 @@ html, body { margin: 0; height: 100%; }
 .g-foot a:hover, .g-link:hover { color: #fff; }
 
 /* Ronds */
-.av { border-radius: 50%; display: grid; place-items: center; flex: none; border: 1.5px solid transparent; font-weight: 650; letter-spacing: .02em; line-height: 1; }
-.av svg { width: 52%; height: 52%; }
+.av { border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; border: 1.5px solid transparent; font-weight: 650; letter-spacing: .02em; line-height: 1; }
+.av svg { width: 52%; height: 52%; display: block; flex: none; }
 .av-xl { width: 112px; height: 112px; font-size: 38px; }
 .av-lg { width: 76px; height: 76px; font-size: 26px; }
 .av-dark { background: #1f1f1f; color: #fff; border-color: #3a3a3a; }

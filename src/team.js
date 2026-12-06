@@ -38,10 +38,17 @@ const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp
 export const initialsOf = (s) => (String(s.initials || '').trim() || `${(s.first_name || '?')[0]}${(s.last_name || '')[0] || ''}`).toUpperCase().slice(0, 2);
 export const fullName = (s) => `${s.first_name || ''} ${s.last_name || ''}`.trim();
 // Rond de profil (HTML), taille : xs / sm / md / lg / xl
+// Petit décalage de chaque dessin pour qu'il soit exactement au centre du rond (mesuré sur le dessin)
+const NUDGE = {"cat":[0,-1],"rabbit":[0,-0.25],"robot":[0,-0.4],"astro":[0,-0.75],"skull":[0,-0.5],"cap":[0.25,-0.25],"ring":[0,0.5],"chain":[0,0.75],"shoe":[0,1.25],"bolt":[-0.5,0],"moon":[-0.32,0.07],"crown":[0,1.25],"cactus":[0,0.25]};
+export function avatarSvg(k) {
+  if (!AVATARS[k]) return '';
+  const [x, y] = NUDGE[k] || [0, 0];
+  return `<svg viewBox="${x} ${y} 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AVATARS[k]}</svg>`;
+}
 export function avatarHtml(s, size = 'md') {
   const color = COLORS[s.color] ? s.color : 'dark';
   const inner = AVATARS[s.avatar]
-    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AVATARS[s.avatar]}</svg>`
+    ? avatarSvg(s.avatar)
     : escHtml(initialsOf(s));
   return `<span class="av av-${size} av-${color}${AVATARS[s.avatar] ? '' : ' av-ini'}" aria-hidden="true">${inner}</span>`;
 }

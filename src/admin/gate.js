@@ -41,7 +41,7 @@ function gateView({ state, app, list = [], next = '', dev = null, refused = fals
 ${app === 'postmark' ? html`<meta name="apple-mobile-web-app-title" content="Postmark"><link rel="apple-touch-icon" href="/postmark/apple-touch-icon.png"><link rel="manifest" href="/postmark/manifest.json">`
     : html`<meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">`}
 <title>${app === 'postmark' ? 'Postmark' : 'Connexion · Admin LOCO'}</title>
-<link rel="stylesheet" href="/admin-assets/gate.css?v=1"><script src="/admin-assets/gate.js?v=1" defer></script></head>
+<link rel="stylesheet" href="/admin-assets/gate.css?v=2"><script src="/admin-assets/gate.js?v=1" defer></script></head>
 <body class="g" data-app="${app}" data-next="${next}" data-state="${state}">
 <div class="g-brand">${brand}</div><div class="g-where">${app === 'postmark' ? 'Préparation des colis' : 'Admin'}</div>
 <main class="g-main">
