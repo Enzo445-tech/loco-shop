@@ -112,7 +112,7 @@ export const TEMPLATES = {
   },
   order_cancelled: {
     group: 'client', label: 'Commande annulée', icon: 'x',
-    when: 'Quand tu annules une commande.',
+    when: 'Quand tu annules une commande, ou l\'étiquette d\'une commande déjà marquée expédiée.',
     vars: ['first_name', 'order_number', 'order_total', 'items', 'shop_name', 'contact_url'],
     button: 'order',
     d: {

@@ -439,9 +439,9 @@ function labelCard(o, l) {
             <a class="btn" href="/admin/orders/${o.id}/label.pdf?format=a6" target="_blank" rel="noopener">${icon('printer')}Étiquette 10 × 15 cm</a>
             ${o.tracking_number ? '' : html`<form method="post" action="/admin/orders/${o.id}/label/refresh"><button class="btn" type="submit">Récupérer le numéro de suivi</button></form>`}
           </div>
-          ${['paid', 'preparing', 'shipped'].includes(o.status) ? html`<form method="post" action="/admin/orders/${o.id}/label/cancel" class="label-cancel" data-confirm="${o.status === 'shipped' ? "Annuler cette étiquette chez Sendcloud ? À faire seulement si le colis n'a pas été déposé. La commande repassera « Payée » (à expédier). Le client a déjà reçu l'e-mail « expédiée » : préviens-le si besoin." : "Annuler cette étiquette chez Sendcloud ? À faire seulement si le colis n'a pas été déposé."} Sendcloud la rembourse si le transporteur ne l'a pas prise en charge.">
+          ${['paid', 'preparing', 'shipped'].includes(o.status) ? html`<form method="post" action="/admin/orders/${o.id}/label/cancel" class="label-cancel" data-confirm="${o.status === 'shipped' ? "Annuler cette étiquette chez Sendcloud ? À faire seulement si le colis n'a pas été déposé. La commande repassera « Payée » (à expédier). Le client recevra l'e-mail « Commande annulée »." : "Annuler cette étiquette chez Sendcloud ? À faire seulement si le colis n'a pas été déposé."} Sendcloud la rembourse si le transporteur ne l'a pas prise en charge.">
             <button class="btn danger" type="submit">${icon('x')}Annuler l'étiquette</button>
-            <p class="hint">Étiquette pas utilisée ? Annule-la ici : Sendcloud te la rembourse tant que le colis n'a pas été déposé.${o.status === 'shipped' ? " La commande redeviendra « Payée »." : ''}</p>
+            <p class="hint">Étiquette pas utilisée ? Annule-la ici : Sendcloud te la rembourse tant que le colis n'a pas été déposé.${o.status === 'shipped' ? " La commande redeviendra « Payée » et le client recevra l'e-mail « Commande annulée »." : ''}</p>
           </form>` : ''}`
         : l.missing.length ? html`
           <p class="hint">Pour créer l'étiquette, il manque : <b>${l.missing.join(', ')}</b>.</p>

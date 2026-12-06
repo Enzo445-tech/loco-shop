@@ -235,6 +235,11 @@ export async function cancelLabel(env, o) {
   await env.DB.prepare(`UPDATE orders SET label_id = '', label_cost_cents = NULL, tracking_number = '', tracking_url = ''${back ? ", status = 'paid', shipped_at = NULL" : ''}, updated_at = datetime('now') WHERE id = ?`).bind(o.id).run();
   await addEvent(env.DB, o.id, 'note', isDemoLabel(o) ? 'Étiquette de démonstration annulée' : 'Étiquette Sendcloud annulée (remboursée par Sendcloud si le colis n\'a pas été pris en charge)');
   if (back) await addEvent(env.DB, o.id, 'status', 'Statut : Expédiée → Payée (étiquette annulée, colis pas parti)');
+  // Le client avait reçu « expédiée » : on lui envoie le modèle « Commande annulée » (choix de la propriétaire)
+  if (back && o.source !== 'demo') {
+    await notifyOrder(env, 'order_cancelled', o.id);
+    await addEvent(env.DB, o.id, 'note', 'E-mail « Commande annulée » envoyé au client (étiquette annulée)');
+  }
 }
 
 // Changement de statut (+ e-mail au client). Renvoie { wait: promesse de l'e-mail } (à passer à waitUntil)
