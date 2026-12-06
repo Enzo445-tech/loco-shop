@@ -136,7 +136,7 @@ const PLACES = [
   ['Domaine', '/admin/domain', 'globe', 'nom de domaine dns'],
   ['Livraison', '/admin/shop/shipping', 'shipping', 'transporteurs mondial relay colissimo sendcloud tarifs'],
   ['Sauvegardes', '/admin/shop/backups', 'backups', 'backup'],
-  ['Santé de la boutique', '/admin/health', 'pulse', 'vérification mise en ligne check-list'],
+  ['Santé de la boutique', '/admin/health', 'pulse', 'vérification'],
   ['Équipe', '/admin/team', 'team', 'employés profils rôles personnes'],
   ['Appareils autorisés', '/admin/team/devices', 'desktop', 'appareil iPad téléphone ordinateur accès'],
   ['Historique de l\'équipe', '/admin/team/log', 'history', 'qui a fait quoi journal'],
