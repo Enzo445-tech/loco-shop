@@ -5,17 +5,36 @@ import { icon, iconScript } from './views.js';
 import { parseDims } from '../dimensions.js';
 
 const TEMPLATES = [
+  ['poster', 'Drop en affiche', 'Photo pleine page, date et numéro du drop'],
+  ['ticker', 'Bandeaux new drop', 'Texte répété en biais, photo encadrée'],
+  ['countdown', 'Compte à rebours', 'Grand compteur vertical, infos du drop'],
+  ['soldout', 'Sold out', 'Deux rubans sur la photo'],
+  ['starframe', 'Photo dans l\'étoile', 'La photo découpée dans la grande étoile'],
+  ['anatomy', 'Anatomie', 'Les détails d\'un article, fléchés sur la photo'],
+  ['white', 'Version blanche', 'Fond blanc, grand titre gras, photo fondue'],
   ['product', 'Produit', 'Photo, nom, taille et dimensions d\'un article'],
   ['shipping', 'Livraison', 'Nos transporteurs, Mondial Relay et Colissimo'],
   ['payment', 'Paiement', 'Paiement sécurisé avec Stripe'],
   ['europe', 'Europe', 'Le cercle d\'étoiles, livraison dans toute l\'UE'],
+  ['timeline', 'Suivi de commande', 'Les étapes, de la commande au colis'],
+  ['poll', 'Sondage', 'Moitié blanche, moitié noire : argent ou or ?'],
+  ['manifesto', 'Manifeste', 'Très grands mots, plein et contour'],
+  ['repost', 'Vos photos', 'Trois polaroïds, « tag us »'],
   ['free', 'Page vide', 'Une page à composer avec la galerie'],
 ];
+// Photos d'exemple pour les modèles : la première photo des articles en ligne
+async function samples(db) {
+  const { results } = await db.prepare(`SELECT pi.image_key FROM products p JOIN product_images pi ON pi.product_id = p.id
+    WHERE p.active = 1 AND pi.id = (SELECT id FROM product_images WHERE product_id = p.id ORDER BY position, id LIMIT 1)
+    ORDER BY p.id DESC LIMIT 3`).all();
+  return results.map((r) => r.image_key);
+}
+const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 4; // version de atelier.js / atelier.css
+const V = 5; // version de atelier.js / atelier.css
 
-function listView(stories) {
+function listView(stories, sample) {
   return html`
   <div class="page-head"><div><h1>Atelier</h1><p class="sub">Tes stories Instagram, toujours dans le style de LOCO Clothings. Choisis un modèle, change les informations, télécharge l'image.</p></div></div>
   <section class="card">
@@ -40,11 +59,12 @@ function listView(stories) {
       </div>`)}
     </div>` : html`<p class="hint">Aucune story pour l'instant. Choisis un modèle ci-dessus pour commencer.</p>`}
   </section>
+  ${samplesTag(sample)}
   <link rel="stylesheet" href="/admin-assets/atelier.css?v=${V}">
   <script src="/admin-assets/atelier.js?v=${V}" defer></script>`;
 }
 
-function editorPage(story) {
+function editorPage(story, sample) {
   return html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>${story.title || 'Story'} · Atelier · Admin LOCO</title>
@@ -68,6 +88,7 @@ ${iconScript}
   </header>
   <div class="at-main" data-at-editor data-id="${story.id}"></div>
   <script type="application/json" data-at-data>${json(safeData(story.data))}</script>
+  ${samplesTag(sample)}
 </body></html>`;
 }
 
@@ -78,7 +99,7 @@ function safeData(s) {
 export function atelierRoutes(admin, page) {
   admin.get('/atelier', async (c) => {
     const { results } = await c.env.DB.prepare('SELECT id, title, data, updated_at FROM atelier_stories ORDER BY updated_at DESC, id DESC LIMIT 200').all();
-    return page(c, { title: 'Atelier', active: 'atelier', body: listView(results) });
+    return page(c, { title: 'Atelier', active: 'atelier', body: listView(results, await samples(c.env.DB)) });
   });
 
   admin.post('/atelier/new', async (c) => {
@@ -118,7 +139,7 @@ export function atelierRoutes(admin, page) {
     const s = await c.env.DB.prepare('SELECT * FROM atelier_stories WHERE id = ?').bind(Number(c.req.param('id'))).first();
     if (!s) return c.redirect('/admin/atelier', 303);
     c.header('cache-control', 'no-store');
-    return c.html(editorPage(s));
+    return c.html(editorPage(s, await samples(c.env.DB)));
   });
 
   admin.post('/atelier/:id{[0-9]+}/save', async (c) => {

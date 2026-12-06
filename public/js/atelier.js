@@ -16,11 +16,14 @@ const STYLES = {
   body: { size: 32, lh: 1.45, ls: 0, alpha: 0.85, name: 'Texte', sample: 'A short sentence.' },
   big: { size: 150, lh: 1.02, ls: -0.05, alpha: 1, name: 'Très grand', sample: '-20%' },
   outline: { size: 240, lh: 1, ls: -0.04, alpha: 1, outline: true, name: 'Contour', sample: '01' },
+  bold: { size: 84, lh: 1.04, ls: -0.04, alpha: 1, bold: true, name: 'Titre gras', sample: 'Less, but silver.' },
+  heavy: { size: 300, lh: 0.95, ls: -0.06, alpha: 1, bold: true, name: 'Énorme', sample: 'DROP' },
+  heavyline: { size: 300, lh: 0.95, ls: -0.06, alpha: 1, bold: true, outline: true, name: 'Énorme contour', sample: '02' },
 };
-const FONT = 'AtMono';
-const fontReady = (async () => {
-  try { const f = new FontFace(FONT, 'url(/fonts/roboto-mono-400.woff2)'); await f.load(); document.fonts.add(f); } catch { /* police du système */ }
-})();
+const FONT = 'AtMono', FONTB = 'AtMonoB';
+const fontReady = Promise.all([[FONT, 400], [FONTB, 700]].map(async ([name, wt]) => {
+  try { const f = new FontFace(name, `url(/fonts/roboto-mono-${wt}.woff2)`); await f.load(); document.fonts.add(f); } catch { /* police du système */ }
+}));
 
 // ---------- Images (chargées une fois, redessin quand elles arrivent) ----------
 const imgs = new Map();
@@ -75,24 +78,24 @@ function isWhiteBg(src) {
 function rrect(x, a, b, w, h, r) { x.beginPath(); r = Math.max(0, Math.min(r, w / 2, h / 2)); x.roundRect ? x.roundRect(a, b, w, h, r) : x.rect(a, b, w, h); }
 function star(x, a, b, w, opt = {}) {
   x.save(); x.translate(a, b); x.scale(w / SW, w / SW);
-  if (opt.stroke) { x.strokeStyle = '#fff'; x.lineWidth = Math.max(1.5, 3 * SW / w); STAR_P.forEach((p) => x.stroke(p)); } else { x.fillStyle = '#fff'; STAR_P.forEach((p) => x.fill(p)); }
+  if (opt.stroke) { x.strokeStyle = opt.color || '#fff'; x.lineWidth = Math.max(1.5, 3 * SW / w); STAR_P.forEach((p) => x.stroke(p)); } else { x.fillStyle = opt.color || '#fff'; STAR_P.forEach((p) => x.fill(p)); }
   x.restore();
 }
-function cw(x, size) { x.font = `${size}px ${FONT}, ui-monospace, monospace`; return x.measureText('M').width; }
+function cw(x, size, b) { x.font = b ? `700 ${size}px ${FONTB}, ui-monospace, monospace` : `${size}px ${FONT}, ui-monospace, monospace`; return x.measureText('M').width; }
 // Texte en chasse fixe, lettre par lettre (espacement des lettres identique partout)
-function spaced(x, s, a, b, size, ls, stroke) {
-  const w = cw(x, size) + ls * size;
+function spaced(x, s, a, b, size, ls, stroke, bold) {
+  const w = cw(x, size, bold) + ls * size;
   [...s].forEach((ch, i) => (stroke ? x.strokeText(ch, a + i * w, b) : x.fillText(ch, a + i * w, b)));
   return [...s].length * w - ls * size;
 }
-function textWidth(x, s, size, ls) { const n = [...s].length; return n ? n * (cw(x, size) + ls * size) - ls * size : 0; }
-function wrap(x, text, size, ls, maxW) {
+function textWidth(x, s, size, ls, b) { const n = [...s].length; return n ? n * (cw(x, size, b) + ls * size) - ls * size : 0; }
+function wrap(x, text, size, ls, maxW, b) {
   const out = [];
   String(text ?? '').split('\n').forEach((para) => {
     let line = '';
     para.split(/ +/).forEach((word) => {
       const t = line ? `${line} ${word}` : word;
-      if (line && textWidth(x, t, size, ls) > maxW) { out.push(line); line = word; } else line = t;
+      if (line && textWidth(x, t, size, ls, b) > maxW) { out.push(line); line = word; } else line = t;
     });
     out.push(line);
   });
@@ -106,18 +109,19 @@ const ROW_H = 124, PARTNER_H = 200;
 const DRAW = {
   text(x, e) {
     const s = st(e), size = tsize(e), ls = s.ls, lh = size * s.lh, up = e.upper ?? s.upper;
-    const lines = wrap(x, up ? String(e.text ?? '').toUpperCase() : e.text, size, ls, e.w);
-    x.save(); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, size * 0.018);
-    x.globalAlpha *= e.tone === 'grey' ? 0.6 : e.tone === 'white' ? 1 : s.alpha; x.textBaseline = 'middle';
+    const lines = wrap(x, up ? String(e.text ?? '').toUpperCase() : e.text, size, ls, e.w, s.bold);
+    const col = e.tone === 'black' ? '#000' : '#fff';
+    x.save(); x.fillStyle = col; x.strokeStyle = col; x.lineWidth = Math.max(2, size * (s.bold ? 0.012 : 0.018));
+    x.globalAlpha *= e.tone === 'grey' ? 0.6 : e.tone === 'white' || e.tone === 'black' ? 1 : s.alpha; x.textBaseline = 'middle';
     lines.forEach((l, i) => {
-      const tw = textWidth(x, l, size, ls);
+      const tw = textWidth(x, l, size, ls, s.bold);
       const a = e.align === 'center' ? e.x + (e.w - tw) / 2 : e.align === 'right' ? e.x + e.w - tw : e.x;
-      spaced(x, l, a, e.y + i * lh + lh / 2, size, ls, s.outline);
+      spaced(x, l, a, e.y + i * lh + lh / 2, size, ls, s.outline, s.bold);
     });
     x.restore();
     return { x: e.x, y: e.y, w: e.w, h: Math.max(lh, lines.length * lh) };
   },
-  star(x, e) { star(x, e.x, e.y, e.w, { stroke: e.stroke }); return { x: e.x, y: e.y, w: e.w, h: e.w * SH / SW }; },
+  star(x, e) { star(x, e.x, e.y, e.w, { stroke: e.stroke, color: e.tone === 'black' ? '#000' : '#fff' }); return { x: e.x, y: e.y, w: e.w, h: e.w * SH / SW }; },
   ring(x, e) {
     const n = 12, s = e.s || 72;
     for (let i = 0; i < n; i++) {
@@ -132,38 +136,44 @@ const DRAW = {
     if (im && !e.h) e.h = Math.round(e.w * (im.naturalHeight || im.height) / (im.naturalWidth || im.width));
     const h = e.h || Math.round(e.w * 1.25);
     if (!im) {
-      x.save(); x.strokeStyle = 'rgba(255,255,255,.3)'; x.setLineDash([14, 12]); x.lineWidth = 2; rrect(x, e.x + 1, e.y + 1, e.w - 2, h - 2, 32); x.stroke(); x.restore();
+      x.save(); x.strokeStyle = 'rgba(150,150,150,.6)'; x.setLineDash([14, 12]); x.lineWidth = 2; rrect(x, e.x + 1, e.y + 1, e.w - 2, h - 2, 32); x.stroke(); x.restore();
       const sw = Math.min(e.w, h) * 0.35;
-      x.save(); x.globalAlpha *= 0.2; star(x, e.x + (e.w - sw) / 2, e.y + (h - sw * SH / SW) / 2, sw); x.restore();
+      x.save(); x.globalAlpha *= 0.3; star(x, e.x + (e.w - sw) / 2, e.y + (h - sw * SH / SW) / 2, sw, { color: '#8f8f8f' }); x.restore();
       return { x: e.x, y: e.y, w: e.w, h };
     }
     const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
-    const k = e.fit === 'cover' ? Math.max(e.w / iw, h / ih) : Math.min(e.w / iw, h / ih);
+    const k = (e.fit === 'cover' ? Math.max(e.w / iw, h / ih) : Math.min(e.w / iw, h / ih)) * (e.fit === 'cover' ? e.zoom || 1 : 1);
     const dw = iw * k, dh = ih * k, dx = e.x + (e.w - dw) / 2, dy = e.y + (h - dh) / 2;
     x.save();
-    const r = e.round === false || e.invert ? 0 : 32;
-    if (e.fit === 'cover') { rrect(x, e.x, e.y, e.w, h, r); x.clip(); } else if (r) { rrect(x, dx, dy, dw, dh, r); x.clip(); }
+    const r = e.round === false || e.invert || e.white ? 0 : 32;
+    if (e.shape === 'circle') { x.beginPath(); x.ellipse(e.x + e.w / 2, e.y + h / 2, e.w / 2, h / 2, 0, 0, Math.PI * 2); x.clip(); }
+    else if (e.fit === 'cover') { rrect(x, e.x, e.y, e.w, h, r); x.clip(); } else if (r) { rrect(x, dx, dy, dw, dh, r); x.clip(); }
+    if (e.white) x.globalCompositeOperation = 'difference';
     x.drawImage(im, dx, dy, dw, dh);
     x.restore();
+    if (e.frame) { x.save(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.strokeRect(e.x + 2, e.y + 2, e.w - 4, h - 4); x.restore(); }
     return { x: e.x, y: e.y, w: e.w, h };
   },
   rows(x, e) {
     const rows = e.rows || [], h = Math.max(1, rows.length) * ROW_H, p = 44;
-    card(x, e.x, e.y, e.w, h);
+    const plain = e.plain;
+    if (!plain) card(x, e.x, e.y, e.w, h);
     x.save(); x.textBaseline = 'alphabetic';
+    const p0 = plain ? 0 : p;
     rows.forEach((r, i) => {
       const yb = e.y + i * ROW_H + ROW_H / 2 + 14;
-      if (i) { x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(e.x + p, e.y + i * ROW_H, e.w - 2 * p, 1); }
-      x.fillStyle = 'rgba(255,255,255,.6)'; spaced(x, String(r.k || ''), e.x + p, yb - 2, 26, 0);
-      x.fillStyle = '#fff'; const v = String(r.v || ''); spaced(x, v, e.x + e.w - p - textWidth(x, v, 44, -0.02), yb + 2, 44, -0.02);
+      if (plain) { x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(e.x, e.y + (i + 1) * ROW_H - 1, e.w, 1); }
+      else if (i) { x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(e.x + p, e.y + i * ROW_H, e.w - 2 * p, 1); }
+      x.fillStyle = 'rgba(255,255,255,.6)'; spaced(x, String(r.k || ''), e.x + p0, yb - 2, 26, 0);
+      x.fillStyle = '#fff'; const v = String(r.v || ''); spaced(x, v, e.x + e.w - p0 - textWidth(x, v, 44, -0.02), yb + 2, 44, -0.02);
     });
     x.restore();
     return { x: e.x, y: e.y, w: e.w, h };
   },
   button(x, e) {
     const h = e.h || 110;
-    card(x, e.x, e.y, e.w, h, Math.min(40, h / 2));
-    x.save(); x.fillStyle = '#fff'; x.textBaseline = 'middle';
+    if (e.filled) { x.save(); x.fillStyle = '#fff'; rrect(x, e.x, e.y, e.w, h, Math.min(40, h / 2)); x.fill(); x.restore(); } else card(x, e.x, e.y, e.w, h, Math.min(40, h / 2));
+    x.save(); x.fillStyle = e.filled ? '#000' : '#fff'; x.textBaseline = 'middle';
     const t = String(e.text || '') + (e.arrow ? '  →' : ''), tw = textWidth(x, t, 32, 0.02);
     spaced(x, t, e.x + (e.w - tw) / 2, e.y + h / 2, 32, 0.02);
     x.restore();
@@ -171,9 +181,9 @@ const DRAW = {
   },
   pill(x, e) {
     const k = e.scale || 1, size = 24 * k, h = 64 * k, pad = 34 * k, t = String(e.text || '').toUpperCase();
-    const w = textWidth(x, t, size, 0.16) + 2 * pad;
-    card(x, e.x, e.y, w, h, h / 2);
-    x.save(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; spaced(x, t, e.x + pad, e.y + h / 2 + 1, size, 0.16); x.restore();
+    const w = textWidth(x, t, size, 0.16, e.filled) + 2 * pad;
+    if (e.filled) { x.save(); x.fillStyle = '#fff'; rrect(x, e.x, e.y, w, h, h / 2); x.fill(); x.restore(); } else card(x, e.x, e.y, w, h, h / 2);
+    x.save(); x.fillStyle = e.filled ? '#000' : '#fff'; x.textBaseline = 'middle'; spaced(x, t, e.x + pad, e.y + h / 2 + 1, size, 0.16, false, e.filled); x.restore();
     return { x: e.x, y: e.y, w, h };
   },
   price(x, e) {
@@ -232,7 +242,11 @@ const DRAW = {
     x.restore();
     return { x: e.x, y: e.y, w: e.w, h };
   },
-  line(x, e) { x.save(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(e.x, e.y, e.w, 2); x.restore(); return { x: e.x, y: e.y - 12, w: e.w, h: 26 }; },
+  line(x, e) {
+    x.save(); x.strokeStyle = e.tone === 'black' ? '#000' : `rgba(255,255,255,${e.strong ? 1 : 0.35})`; x.lineWidth = 2; if (e.dashed) x.setLineDash([16, 12]);
+    x.beginPath(); if (e.v) { x.moveTo(e.x + 1, e.y); x.lineTo(e.x + 1, e.y + (e.h || 600)); } else { x.moveTo(e.x, e.y + 1); x.lineTo(e.x + e.w, e.y + 1); } x.stroke(); x.restore();
+    return e.v ? { x: e.x - 12, y: e.y, w: 26, h: e.h || 600 } : { x: e.x, y: e.y - 12, w: e.w, h: 26 };
+  },
   arrow(x, e) {
     const len = e.w, t = 3, hd = 26, vert = e.dir === 'down' || e.dir === 'up';
     x.save(); x.strokeStyle = '#fff'; x.lineWidth = t; x.lineCap = 'round'; x.lineJoin = 'round';
@@ -245,9 +259,218 @@ const DRAW = {
     return vert ? { x: e.x, y: e.y, w: 2 * hd, h: len } : { x: e.x, y: e.y, w: len, h: 2 * hd };
   },
   box(x, e) { card(x, e.x, e.y, e.w, e.h || 400, e.radius ?? 32); return { x: e.x, y: e.y, w: e.w, h: e.h || 400 }; },
-  circle(x, e) { x.save(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(e.x + e.w / 2, e.y + e.w / 2, e.w / 2 - 1, 0, Math.PI * 2); x.stroke(); x.restore(); return { x: e.x, y: e.y, w: e.w, h: e.w }; },
+  circle(x, e) { x.save(); x.strokeStyle = e.tone === 'black' ? '#000' : '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(e.x + e.w / 2, e.y + e.w / 2, e.w / 2 - 1, 0, Math.PI * 2); x.stroke(); x.restore(); return { x: e.x, y: e.y, w: e.w, h: e.w }; },
+  // Forme pleine (aussi utilisée comme fond de page)
+  rect(x, e) {
+    const h = e.h || e.w;
+    x.save(); x.fillStyle = FILLS[e.fill] || '#fff'; rrect(x, e.x, e.y, e.w, h, e.radius || 0); x.fill(); x.restore();
+    return { x: e.x, y: e.y, w: e.w, h };
+  },
+  // Dégradé ou voile sombre sur une photo
+  shade(x, e) {
+    const h = e.h || 600, a = e.a ?? 0.9;
+    x.save();
+    if (e.flat) x.fillStyle = `rgba(0,0,0,${a})`;
+    else { const g = x.createLinearGradient(0, e.y, 0, e.y + h); g.addColorStop(e.up ? 1 : 0, 'rgba(0,0,0,0)'); g.addColorStop(e.up ? 0 : 1, `rgba(0,0,0,${a})`); x.fillStyle = g; }
+    x.fillRect(e.x, e.y, e.w, h); x.restore();
+    return { x: e.x, y: e.y, w: e.w, h };
+  },
+  // Texte qui se répète en biais sur toute une zone
+  ticker(x, e) {
+    const h = e.h || H, size = e.size || 150, t = `${String(e.text || 'NEW DROP').toUpperCase()} · `;
+    x.save(); rrect(x, e.x, e.y, e.w, h, 0); x.clip();
+    x.translate(e.x + e.w / 2, e.y + h / 2); x.rotate((e.angle ?? -8) * Math.PI / 180);
+    const D = Math.hypot(e.w, h), step = size * 1.25, line = t.repeat(Math.ceil(D * 2 / Math.max(1, textWidth(x, t, size, 0, true))) + 2);
+    x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, size * 0.02); x.textBaseline = 'middle';
+    for (let i = -Math.ceil(D / step / 2) - 1, n = 0; i <= Math.ceil(D / step / 2) + 1; i++, n++) {
+      x.globalAlpha = e.alt === false ? 1 : (n % 2 ? 0.9 : 1);
+      spaced(x, line, -D - (n % 2) * size * 1.1, i * step, size, 0, e.alt !== false && n % 2 === 1, true);
+    }
+    x.restore();
+    return { x: e.x, y: e.y, w: e.w, h };
+  },
+  // Ruban en biais (« SOLD OUT · SOLD OUT »), x / y = centre
+  tape(x, e) {
+    const L = e.w || 1900, th = e.h || 140, a = (e.angle ?? -15) * Math.PI / 180, size = th * 0.5;
+    const t = `${String(e.text || 'SOLD OUT').toUpperCase()} · `;
+    x.save(); x.translate(e.x, e.y); x.rotate(a);
+    x.fillStyle = e.dark ? '#000' : '#fff'; x.fillRect(-L / 2, -th / 2, L, th);
+    if (e.dark) { x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(-L / 2, -th / 2, L, th); }
+    x.beginPath(); x.rect(-L / 2, -th / 2, L, th); x.clip();
+    x.fillStyle = e.dark ? '#fff' : '#000'; x.textBaseline = 'middle';
+    spaced(x, t.repeat(Math.ceil(L / Math.max(1, textWidth(x, t, size, 0.02, true))) + 1), -L / 2 + 20, 4, size, 0.02, false, true);
+    x.restore();
+    const c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), bw = L * c + th * sn, bh = L * sn + th * c;
+    return { x: e.x - bw / 2, y: e.y - bh / 2, w: bw, h: bh };
+  },
+  // Photo découpée dans l'étoile LOCO Clothings
+  starphoto(x, e) {
+    const h = e.w * SH / SW, src = mediaSrc(e.src), im = src ? getImg(src) : null;
+    x.save(); x.translate(e.x, e.y); x.scale(e.w / SW, e.w / SW);
+    const clip = new Path2D(); STAR_P.forEach((p) => clip.addPath(p));
+    x.save(); x.clip(clip);
+    if (im) {
+      const k = Math.max(SW / im.naturalWidth, SH / im.naturalHeight) * (e.zoom || 1);
+      x.drawImage(im, (SW - im.naturalWidth * k) / 2, (SH - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+    } else { x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(0, 0, SW, SH); }
+    x.restore();
+    if (e.outline !== false) { x.strokeStyle = '#fff'; x.lineWidth = 2.5 * SW / e.w; STAR_P.forEach((p) => x.stroke(p)); }
+    x.restore();
+    return { x: e.x, y: e.y, w: e.w, h };
+  },
+  // Étiquette reliée par un trait à un point (x / y = le point)
+  tag(x, e) {
+    const dx = e.dx ?? 220, dy = e.dy ?? -140, size = 26, t = String(e.text || '');
+    const tw0 = textWidth(x, t, size, 0) + 40, lx = e.x + dx, ly = e.y + dy, right = dx >= 0;
+    const bx = right ? lx + 50 : lx - 50 - tw0;
+    x.save(); x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(e.x, e.y); x.lineTo(lx, ly); x.lineTo(right ? bx : bx + tw0, ly); x.stroke();
+    x.beginPath(); x.arc(e.x, e.y, 9, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#000'; x.fillRect(bx, ly - 30, tw0, 60); x.strokeRect(bx, ly - 30, tw0, 60);
+    x.fillStyle = '#fff'; x.textBaseline = 'middle'; spaced(x, t, bx + 20, ly + 1, size, 0);
+    x.restore();
+    const x0 = Math.min(e.x - 10, bx), x1 = Math.max(e.x + 10, bx + tw0), y0 = Math.min(e.y - 10, ly - 30), y1 = Math.max(e.y + 10, ly + 30);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  },
+  // Étapes reliées par un trait vertical
+  steps(x, e) {
+    const items = e.items || [], gap = e.gap || 250, done = e.done ?? items.length - 1;
+    x.save(); x.fillStyle = 'rgba(255,255,255,.35)'; if (items.length > 1) x.fillRect(e.x + 21, e.y + 22, 2, (items.length - 1) * gap);
+    items.forEach((it, i) => {
+      const y = e.y + i * gap;
+      x.beginPath(); x.arc(e.x + 22, y + 22, 22, 0, Math.PI * 2); x.fillStyle = i < done ? '#fff' : '#000'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke();
+      x.fillStyle = '#fff'; x.textBaseline = 'middle'; spaced(x, String(it.t || ''), e.x + 90, y + 22, 46, -0.02);
+      x.globalAlpha = 0.55; spaced(x, String(it.s || ''), e.x + 90, y + 84, 27, 0); x.globalAlpha = 1;
+    });
+    x.restore();
+    return { x: e.x, y: e.y, w: e.w, h: Math.max(1, items.length - 1) * gap + 110 };
+  },
+  // Photo façon polaroïd (cadre blanc)
+  polaroid(x, e) {
+    const h = Math.round(e.w * 1.28), m = e.w * 0.045, src = mediaSrc(e.src), im = src ? (e.invert ? inverted(src) : getImg(src)) : null;
+    x.save(); x.fillStyle = '#fff'; x.fillRect(e.x, e.y, e.w, h);
+    const iw = e.w - 2 * m, ih = e.w * 1.04;
+    x.fillStyle = '#1a1a1a'; x.fillRect(e.x + m, e.y + m, iw, ih);
+    if (im) {
+      const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, k = Math.max(iw / nw, ih / nh);
+      x.beginPath(); x.rect(e.x + m, e.y + m, iw, ih); x.clip();
+      x.drawImage(im, e.x + m + (iw - nw * k) / 2, e.y + m + (ih - nh * k) / 2, nw * k, nh * k);
+    } else { x.globalAlpha *= 0.25; star(x, e.x + e.w * 0.3, e.y + m + ih * 0.35, e.w * 0.4); }
+    x.restore();
+    if (e.caption) { x.save(); x.fillStyle = '#000'; x.textBaseline = 'middle'; const cs = e.w * 0.055; spaced(x, String(e.caption), e.x + (e.w - textWidth(x, String(e.caption), cs, 0)) / 2, e.y + m + ih + (h - m - ih) / 2, cs, 0); x.restore(); }
+    return { x: e.x, y: e.y, w: e.w, h };
+  },
+  // Rond plein avec un mot (« or », « NEW »)
+  badge(x, e) {
+    const r = e.w / 2, t = String(e.text || ''), size = e.w * (t.length > 3 ? 0.18 : 0.3);
+    x.save(); x.beginPath(); x.arc(e.x + r, e.y + r, r - 2, 0, Math.PI * 2);
+    x.fillStyle = e.dark ? '#000' : '#fff'; x.fill(); x.strokeStyle = e.dark ? '#fff' : '#000'; x.lineWidth = 3; x.stroke();
+    x.fillStyle = e.dark ? '#fff' : '#000'; x.textBaseline = 'middle';
+    spaced(x, t, e.x + r - textWidth(x, t, size, 0, e.bold) / 2, e.y + r + 2, size, 0, false, e.bold);
+    x.restore();
+    return { x: e.x, y: e.y, w: e.w, h: e.w };
+  },
+  // Tampon rond : texte qui tourne autour d'une étoile
+  stamp(x, e) {
+    const r = e.w / 2, cx = e.x + r, cy = e.y + r, t = `${String(e.text || 'NEW DROP').toUpperCase()} · `, size = e.w * 0.075;
+    x.save(); x.strokeStyle = '#fff'; x.lineWidth = 2;
+    x.beginPath(); x.arc(cx, cy, r - 2, 0, Math.PI * 2); x.stroke();
+    x.beginPath(); x.arc(cx, cy, r - size * 2.3, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.font = `700 ${size}px ${FONTB}, monospace`;
+    const unit = textWidth(x, t, size, 0.1, true), rr = r - size * 1.15, n = Math.max(1, Math.floor((2 * Math.PI * rr) / unit));
+    const full = t.repeat(n), chars = [...full], step = (2 * Math.PI) / chars.length;
+    chars.forEach((ch, i) => { x.save(); x.translate(cx, cy); x.rotate(i * step - Math.PI / 2); x.translate(0, -rr); x.fillText(ch, -size * 0.3, 0); x.restore(); });
+    star(x, cx - r * 0.38, cy - r * 0.38 * SH / SW, r * 0.76);
+    x.restore();
+    return { x: e.x, y: e.y, w: e.w, h: e.w };
+  },
+  // Pictogramme au trait
+  icon(x, e) {
+    const col = e.tone === 'black' ? '#000' : '#fff', im = picto(e.name, col, e.sw || 1.5), w = e.w;
+    if (e.ring) { x.save(); x.strokeStyle = col; x.lineWidth = 2.5; x.beginPath(); x.arc(e.x + w / 2, e.y + w / 2, w / 2 - 2, 0, Math.PI * 2); x.stroke(); x.restore(); }
+    const k = e.ring ? 0.56 : 1;
+    if (im) x.drawImage(im, e.x + w * (1 - k) / 2, e.y + w * (1 - k) / 2, w * k, w * k);
+    return { x: e.x, y: e.y, w, h: w };
+  },
 };
-const NAMES = { text: 'Texte', star: 'Étoile', ring: 'Cercle Europe', image: 'Photo', rows: 'Dimensions', button: 'Bouton', pill: 'Pastille', price: 'Prix', partner: 'Transporteur', logos: 'Logos', lockup: 'Étoile × logo', line: 'Trait', arrow: 'Flèche', box: 'Cadre', circle: 'Cercle' };
+const FILLS = { white: '#fff', black: '#000', grey: '#8f8f8f', light: '#f2f2f2' };
+
+// ---------- Pictogrammes (dessins au trait, 24 × 24) ----------
+const PICTOS = {
+  heart: ['Cœur', '<path d="M12 20s-7-4.4-9.2-8.6C1.3 8.4 3 5 6.4 5c2 0 3.6 1.2 4.6 2.8C12 6.2 13.6 5 15.6 5 19 5 20.7 8.4 19.2 11.4 17 15.6 12 20 12 20z"/>'],
+  sparkle: ['Éclat', '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/><path d="M19 15c.3 1.7.8 2.2 2.5 2.5-1.7.3-2.2.8-2.5 2.5-.3-1.7-.8-2.2-2.5-2.5 1.7-.3 2.2-.8 2.5-2.5z"/>'],
+  star5: ['Étoile', '<path d="m12 3 2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.4l-5.3 2.9 1.1-5.9L3.4 9.3l6-.8z"/>'],
+  diamond: ['Diamant', '<path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3 7.5 9 12 21l4.5-12L15 3"/>'],
+  necklace: ['Collier', '<path d="M4 3c0 7 3.5 11 8 11s8-4 8-11"/><path d="M12 14v2"/><path d="m12 16 2.5 2.5L12 21l-2.5-2.5z"/>'],
+  ring: ['Bague', '<circle cx="12" cy="14.5" r="6.5"/><path d="m9 6.5 3-3.5 3 3.5-3 2z"/>'],
+  tshirt: ['T-shirt', '<path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z"/>'],
+  hanger: ['Cintre', '<path d="M12 7.5a2 2 0 1 0-2-2"/><path d="M12 7.5V9l-8.6 6.6A1 1 0 0 0 4 17.4h16a1 1 0 0 0 .6-1.8L12 9"/>'],
+  crown: ['Couronne', '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'],
+  bag: ['Sac', '<path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>'],
+  cart: ['Panier', '<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>'],
+  gift: ['Cadeau', '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.5h14V12M12 8v12.5"/><path d="M12 8c-1.5-3.5-5.5-4-5.5-1.5S10 8 12 8zM12 8c1.5-3.5 5.5-4 5.5-1.5S14 8 12 8z"/>'],
+  tag: ['Étiquette', '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'],
+  percent: ['Pourcentage', '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'],
+  card: ['Carte bancaire', '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>'],
+  lock: ['Cadenas', '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'],
+  shield: ['Protection', '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="m9 12 2 2 4-4"/>'],
+  box: ['Colis', '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>'],
+  truck: ['Camion', '<path d="M2 6h12v10H2zM14 9h4l3 3.5V16h-7"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>'],
+  pin: ['Lieu', '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'],
+  globe: ['Monde', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
+  home: ['Maison', '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],
+  returns: ['Retour', '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'],
+  clock: ['Horloge', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+  hourglass: ['Sablier', '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>'],
+  calendar: ['Calendrier', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+  bell: ['Cloche', '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>'],
+  bolt: ['Éclair', '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
+  fire: ['Flamme', '<path d="M12 21c-4 0-7-2.8-7-6.5 0-4 3.5-6 4-10 2.5 1.5 3.5 4 3.5 5.5 1-1 1.5-2.5 1.5-3.5 2.5 2 5 5 5 8 0 3.7-3 6.5-7 6.5z"/>'],
+  ruler: ['Règle', '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4M13.5 8v3M17 8v4"/>'],
+  scissors: ['Ciseaux', '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 19M8.5 15.5 20 5"/>'],
+  drop: ['Goutte', '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'],
+  wash: ['Lavage', '<path d="M3 6l2 13h14l2-13"/><path d="M3 10c2 0 2 1.5 4.5 1.5S10 10 12 10s2 1.5 4.5 1.5S19 10 21 10"/>'],
+  leaf: ['Feuille', '<path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15z"/><path d="M5 19 13 11"/>'],
+  sun: ['Soleil', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  moon: ['Lune', '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],
+  eye: ['Œil', '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+  camera: ['Appareil photo', '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>'],
+  play: ['Vidéo', '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>'],
+  music: ['Musique', '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
+  chat: ['Message', '<path d="M4 5h16v11H9l-5 4z"/>'],
+  mail: ['E-mail', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'],
+  phone: ['Téléphone', '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>'],
+  at: ['Arobase', '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'],
+  hashtag: ['Hashtag', '<path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/>'],
+  link: ['Lien', '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'],
+  search: ['Loupe', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'],
+  smile: ['Sourire', '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>'],
+  check: ['Validé', '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>'],
+  question: ['Question', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5M12 17h.01"/>'],
+  info: ['Info', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>'],
+  plus: ['Plus', '<path d="M12 5v14M5 12h14"/>'],
+  close: ['Croix', '<path d="M6 6l12 12M18 6 6 18"/>'],
+  arrowr: ['Flèche droite', '<path d="M4 12h16M14 6l6 6-6 6"/>'],
+  arrowd: ['Flèche bas', '<path d="M12 4v16M6 14l6 6 6-6"/>'],
+  arrowur: ['Flèche diagonale', '<path d="M7 17 17 7M8 7h9v9"/>'],
+};
+const pictoCache = new Map();
+function picto(name, col, sw) {
+  const p = PICTOS[name]; if (!p) return null;
+  const key = `${name}|${col}|${sw}`;
+  let e = pictoCache.get(key);
+  if (!e) {
+    e = { img: new Image(), ok: false };
+    e.img.onload = () => { e.ok = true; assetHooks.forEach((f) => f()); };
+    e.img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="480" height="480" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p[1]}</svg>`)}`;
+    pictoCache.set(key, e);
+  }
+  return e.ok ? e.img : null;
+}
+const NAMES = { text: 'Texte', star: 'Étoile', ring: 'Cercle Europe', image: 'Photo', rows: 'Dimensions', button: 'Bouton', pill: 'Pastille', price: 'Prix', partner: 'Transporteur', logos: 'Logos', lockup: 'Étoile × logo', line: 'Trait', arrow: 'Flèche', box: 'Cadre', circle: 'Cercle', rect: 'Forme', shade: 'Dégradé', ticker: 'Texte répété', tape: 'Ruban', starphoto: 'Photo dans l\'étoile', tag: 'Étiquette fléchée', steps: 'Étapes', polaroid: 'Polaroïd', badge: 'Badge', stamp: 'Tampon', icon: 'Pictogramme' };
+// Photos d'exemple (premières photos des articles en ligne), pour que les modèles ne soient pas vides
+const SAMPLES = (() => { try { return JSON.parse(document.querySelector('[data-at-samples]')?.textContent || '[]'); } catch { return []; } })();
+const ph = (i) => SAMPLES.length ? SAMPLES[i % SAMPLES.length] : '';
 
 // ---------- Modèles validés : ce sont des éléments ordinaires (rôles pour « Remplir avec un article ») ----------
 const TITLE_Y = 362;
@@ -302,7 +525,126 @@ const TEMPLATES = {
     },
   },
   free: { name: 'Page vide', sub: 'Juste le petit titre et le titre', defaults: { label: 'Label', title: 'Your title.' }, build: (f) => head(f) },
+  poster: {
+    name: 'Drop en affiche', sub: 'Photo pleine page, date et numéro du drop', group: 'Drops',
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(0), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false },
+      { t: 'shade', x: 0, y: 700, w: W, h: H - 700, a: 0.95 },
+      { t: 'text', style: 'bold', scale: 0.42, x: 70, y: 110, w: 400, text: '12.12' },
+      { t: 'text', style: 'body', scale: 1.06, tone: 'white', align: 'right', x: 610, y: 106, w: 400, text: '18:00 CET' },
+      { t: 'text', style: 'heavy', x: 50, y: 1245, w: 1000, text: 'DROP' },
+      { t: 'text', style: 'heavyline', x: 50, y: 1525, w: 600, text: '02' },
+      { t: 'text', style: 'body', scale: 1.06, tone: 'white', align: 'right', x: 610, y: 1640, w: 400, text: 'The Silver\nCollection' },
+    ],
+  },
+  ticker: {
+    name: 'Bandeaux new drop', sub: 'Texte répété en biais, photo encadrée', group: 'Drops',
+    build: () => [
+      { t: 'ticker', x: 0, y: 0, w: W, h: H, text: 'NEW DROP', size: 150, angle: -8 },
+      { t: 'rect', fill: 'black', x: 190, y: 560, w: 700, h: 800 },
+      { t: 'image', role: 'photo', src: ph(0), x: 210, y: 580, w: 660, h: 760, fit: 'cover', round: false },
+      { t: 'box', x: 190, y: 560, w: 700, h: 800, radius: 0 },
+      { t: 'button', filled: true, x: 290, y: 1440, w: 500, h: 110, text: 'FRIDAY 6 PM' },
+    ],
+  },
+  starframe: {
+    name: 'Photo dans l\'étoile', sub: 'La photo découpée dans la grande étoile', group: 'Produit',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: 210, w: W - 2 * M, text: 'The Silver Collection' },
+      { t: 'starphoto', src: ph(0), x: -35, y: 470, w: 1150 },
+      { t: 'text', role: 'title', style: 'title', scale: 1.1, x: M, y: 1540, w: W - 2 * M, text: 'Shine\nevery day.' },
+    ],
+  },
+  anatomy: {
+    name: 'Anatomie', sub: 'Les détails d\'un article, fléchés sur la photo', group: 'Produit',
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(0), x: 0, y: 0, w: W, h: 1150, fit: 'cover', round: false },
+      { t: 'shade', x: 0, y: 850, w: W, h: 300, a: 1 },
+      { t: 'tag', x: 190, y: 470, dx: 210, dy: -140, text: '925 silver' },
+      { t: 'tag', x: 848, y: 700, dx: -208, dy: -140, text: '4 mm curb' },
+      { t: 'tag', x: 560, y: 1045, dx: 180, dy: 65, text: '50 cm' },
+      { t: 'text', role: 'label', style: 'label', x: M, y: 1290, w: W - 2 * M, text: 'Anatomy' },
+      { t: 'text', role: 'title', style: 'title', x: M, y: 1352, w: W - 2 * M, text: 'Every detail,\non purpose.' },
+      { t: 'rows', role: 'dims', plain: true, x: M, y: 1600, w: W - 2 * M, rows: [{ k: 'Silver Basic Necklace', v: '€29.90' }] },
+    ],
+  },
+  white: {
+    name: 'Version blanche', sub: 'Fond blanc, grand titre gras, photo fondue', group: 'Produit',
+    build: () => [
+      { t: 'rect', fill: 'white', x: 0, y: 0, w: W, h: H, locked: true },
+      { t: 'text', role: 'title', style: 'bold', scale: 2, tone: 'black', x: 90, y: 250, w: 900, text: 'Less,\nbut\nsilver.' },
+      { t: 'image', role: 'photo', src: ph(1), white: true, x: 330, y: 980, w: 700, h: 760 },
+      { t: 'text', role: 'label', style: 'label', tone: 'black', x: 90, y: 1774, w: 600, text: 'Silver Basic Necklace' },
+      { t: 'text', style: 'label', tone: 'black', align: 'right', x: 590, y: 1774, w: 400, text: '€29.90' },
+    ],
+  },
+  countdown: {
+    name: 'Compte à rebours', sub: 'Grand compteur vertical, infos du drop', group: 'Drops',
+    build: () => [
+      { t: 'text', style: 'heavyline', scale: 0.8, rot: -90, x: -400, y: 845, w: 1110, text: '72:00:00' },
+      { t: 'line', v: true, x: 320, y: 120, h: H - 240 },
+      { t: 'text', role: 'label', style: 'label', x: 380, y: 232, w: 600, text: 'Drop 02' },
+      { t: 'text', role: 'title', style: 'title', x: 380, y: 300, w: 600, text: 'Until\nthe drop.' },
+      { t: 'star', x: 720, y: 640, w: 260 },
+      { t: 'rows', plain: true, x: 380, y: 1200, w: 600, rows: [{ k: 'Friday', v: '12.12' }, { k: 'Time', v: '18:00' }, { k: 'Pieces', v: '3' }] },
+    ],
+  },
+  soldout: {
+    name: 'Sold out', sub: 'Deux rubans sur la photo', group: 'Drops',
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(0), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false },
+      { t: 'shade', flat: true, x: 0, y: 0, w: W, h: H, a: 0.35 },
+      { t: 'tape', x: 540, y: 820, w: 2000, h: 140, angle: -18, text: 'Sold out' },
+      { t: 'tape', x: 540, y: 1080, w: 2000, h: 140, angle: 15, text: 'Sold out' },
+      { t: 'text', style: 'body', scale: 1.25, tone: 'white', x: M, y: 1620, w: W - 2 * M, text: 'Want a restock?\nReply to this story.' },
+    ],
+  },
+  poll: {
+    name: 'Sondage', sub: 'Moitié blanche, moitié noire : argent ou or ?', group: 'Communauté',
+    build: () => [
+      { t: 'rect', fill: 'white', x: 0, y: 0, w: W, h: H / 2 },
+      { t: 'text', style: 'label', tone: 'black', align: 'center', x: M, y: 170, w: W - 2 * M, text: 'Next drop' },
+      { t: 'text', style: 'heavy', scale: 0.67, tone: 'black', align: 'center', x: 40, y: 440, w: W - 80, text: 'Silver' },
+      { t: 'star', tone: 'black', x: 430, y: 700, w: 220 },
+      { t: 'badge', x: 460, y: 880, w: 160, text: 'or' },
+      { t: 'star', stroke: true, x: 430, y: 1060, w: 220 },
+      { t: 'text', style: 'heavy', scale: 0.67, align: 'center', x: 40, y: 1385, w: W - 80, text: 'Gold?' },
+      { t: 'text', style: 'body', align: 'center', x: M, y: 1740, w: W - 2 * M, text: 'Vote below.' },
+    ],
+  },
+  manifesto: {
+    name: 'Manifeste', sub: 'Très grands mots, plein et contour', group: 'Communauté',
+    build: () => [
+      { t: 'text', style: 'heavy', scale: 1.1, x: 70, y: 260, w: 1000, text: 'Made' },
+      { t: 'text', style: 'body', scale: 1.6, tone: 'white', x: 90, y: 585, w: 900, text: 'for every day.' },
+      { t: 'text', style: 'heavyline', scale: 1.1, x: 70, y: 800, w: 1000, text: 'Not' },
+      { t: 'text', style: 'body', scale: 1.6, tone: 'white', x: 90, y: 1125, w: 900, text: 'for one day.' },
+      { t: 'star', x: 640, y: 1420, w: 360 },
+      { t: 'text', style: 'label', x: 90, y: 1770, w: 600, text: 'LOCO Clothings' },
+    ],
+  },
+  timeline: {
+    name: 'Suivi de commande', sub: 'Les étapes, de la commande au colis', group: 'Infos boutique',
+    build: () => [
+      ...head({ label: 'Your order', title: 'From our hands\nto yours.' }),
+      { t: 'steps', x: 118, y: 740, w: 860, done: 3, items: [{ t: 'Ordered', s: 'Day 0' }, { t: 'Packed by hand', s: 'within 48 h' }, { t: 'Shipped', s: 'Mondial Relay or Colissimo' }, { t: 'In your hands', s: '2-4 days later' }] },
+    ],
+  },
+  repost: {
+    name: 'Vos photos', sub: 'Trois polaroïds, « tag us »', group: 'Communauté',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: 230, w: W - 2 * M, text: 'You wore it' },
+      { t: 'polaroid', src: ph(0), rot: -7, x: 80, y: 440, w: 500 },
+      { t: 'polaroid', src: ph(1), rot: 6, x: 510, y: 580, w: 500 },
+      { t: 'polaroid', src: ph(2), rot: -2, x: 220, y: 920, w: 500 },
+      { t: 'text', role: 'title', style: 'title', x: M, y: 1610, w: W - 2 * M, text: 'Tag us.\nWe repost.' },
+    ],
+  },
 };
+TEMPLATES.product.group = TEMPLATES.shipping.group = TEMPLATES.payment.group = TEMPLATES.europe.group = TEMPLATES.free.group = 'Infos boutique';
+TEMPLATES.product.group = 'Produit';
+const TPL_GROUPS = ['Drops', 'Produit', 'Infos boutique', 'Communauté'];
+Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; });
 
 // Ancien format (champs de modèle ou page libre) → liste d'éléments
 function upgrade(d) {
@@ -332,7 +674,12 @@ function render(x, story, opt = {}) {
     const f = DRAW[e.t];
     if (!f || (e.hidden && !opt.ghost)) { e._box = null; return; }
     x.save(); x.globalAlpha = opt.skip === e ? 0 : (e.opacity ?? 1) * (e.hidden ? 0.25 : 1);
-    e._box = f(x, e);
+    if (e.rot) {
+      const b = measure(e), cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = e.rot * Math.PI / 180;
+      x.translate(cx, cy); x.rotate(a); x.translate(-cx, -cy); f(x, e);
+      const c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), bw = b.w * c + b.h * sn, bh = b.w * sn + b.h * c;
+      e._raw = b; e._box = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+    } else { e._raw = null; e._box = f(x, e); }
     x.restore();
   });
   x.restore();
@@ -370,7 +717,7 @@ function h(tag, attrs = {}, ...kids) {
 const clone = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k.startsWith('_') ? undefined : v)));
 const slug = (s) => String(s || 'story').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'story';
 const elName = (e) => (e.t === 'text' ? st(e).name : NAMES[e.t] || 'Élément');
-const LEFT_TYPES = new Set(['text', 'rows', 'partner', 'button', 'pill', 'price', 'logos', 'lockup', 'line', 'box']);
+const LEFT_TYPES = new Set(['text', 'rows', 'partner', 'button', 'pill', 'price', 'logos', 'lockup', 'line', 'box', 'steps']);
 
 // Mesure d'un élément sans le dessiner
 const measureCtx = document.createElement('canvas').getContext('2d');
@@ -403,63 +750,125 @@ function drawTile(c, item) {
 }
 
 const rows = (...r) => r.map(([k, v]) => ({ k, v }));
+const pills = (...t) => t.map((x) => ({ n: `Pastille ${x}`, make: () => ({ t: 'pill', text: x }) }));
+const RING_ICONS = ['truck', 'box', 'pin', 'gift', 'lock', 'card', 'returns', 'clock', 'heart', 'sparkle', 'globe', 'chat', 'camera', 'bell', 'shield', 'ruler'];
+// Galerie rangée par catégories (une rangée par catégorie, « Tout voir » pour la liste complète)
 const GALLERY = {
   el: [
-    ['Dimensions et prix', [
+    ['Pictogrammes', Object.entries(PICTOS).map(([k, [n]]) => ({ n, small: true, make: () => ({ t: 'icon', name: k, w: 200 }) }))],
+    ['Pictogrammes en cercle', RING_ICONS.map((k) => ({ n: `${PICTOS[k][0]} en cercle`, small: true, make: () => ({ t: 'icon', name: k, ring: true, w: 220 }) }))],
+    ['Étoiles LOCO Clothings', [
+      { n: 'Grande étoile à droite', page: true, make: () => ({ t: 'star', x: 400, y: 1279, w: 1000 }) },
+      { n: 'Grande étoile à gauche', page: true, make: () => ({ t: 'star', x: -215, y: 1279, w: 1000 }) },
+      { n: 'Étoile', make: () => ({ t: 'star', w: 260 }) },
+      { n: 'Étoile contour', make: () => ({ t: 'star', w: 260, stroke: true }) },
+      { n: 'Photo dans l\'étoile', make: () => ({ t: 'starphoto', src: ph(0), w: 760 }) },
+      { n: 'Tampon étoile', make: () => ({ t: 'stamp', w: 360, text: 'LOCO Clothings' }) },
+      { n: 'Cercle Europe coupé', page: true, make: () => ({ t: 'ring', x: 790, y: 1105, r: 290, s: 72 }) },
+      { n: 'Cercle Europe centré', page: true, make: () => ({ t: 'ring', x: 540, y: 1090, r: 255, s: 72 }) },
+    ]],
+    ['Badges et tampons', [
+      { n: 'Badge NEW', make: () => ({ t: 'badge', w: 220, text: 'NEW', bold: true }) },
+      { n: 'Badge noir -20%', make: () => ({ t: 'badge', w: 240, text: '-20%', dark: true, bold: true }) },
+      { n: 'Badge « or »', make: () => ({ t: 'badge', w: 160, text: 'or' }) },
+      { n: 'Badge 01', make: () => ({ t: 'badge', w: 200, text: '01', dark: true }) },
+      { n: 'Tampon New drop', make: () => ({ t: 'stamp', w: 360, text: 'New drop' }) },
+      { n: 'Tampon Limited edition', make: () => ({ t: 'stamp', w: 360, text: 'Limited edition' }) },
+      { n: 'Tampon Packed by hand', make: () => ({ t: 'stamp', w: 360, text: 'Packed by hand' }) },
+      { n: 'Pastille pleine New', make: () => ({ t: 'pill', text: 'New', filled: true }) },
+      ...pills('New drop', 'Limited edition', 'Sold out', 'Back in stock', 'Last pieces'),
+    ]],
+    ['Rubans et bandeaux', [
+      { n: 'Ruban Sold out', make: () => ({ t: 'tape', w: 1300, h: 120, angle: -12, text: 'Sold out' }) },
+      { n: 'Ruban noir New drop', make: () => ({ t: 'tape', w: 1300, h: 120, angle: 10, text: 'New drop', dark: true }) },
+      { n: 'Ruban Last pieces', make: () => ({ t: 'tape', w: 1300, h: 120, angle: -6, text: 'Last pieces' }) },
+      { n: 'Ruban droit Back in stock', make: () => ({ t: 'tape', w: W, h: 110, angle: 0, text: 'Back in stock' }) },
+      { n: 'Fond New drop en biais', page: true, back: true, make: () => ({ t: 'ticker', x: 0, y: 0, w: W, h: H, text: 'NEW DROP', size: 150, angle: -8 }) },
+      { n: 'Fond LOCO Clothings', page: true, back: true, make: () => ({ t: 'ticker', x: 0, y: 0, w: W, h: H, text: 'LOCO CLOTHINGS', size: 110, angle: 0, opacity: 0.25 }) },
+      { n: 'Bande de texte', make: () => ({ t: 'ticker', w: W, h: 200, text: 'NEW DROP', size: 120, angle: 0, alt: false }) },
+    ]],
+    ['Photos', [
+      { n: 'Photo', make: () => ({ t: 'image', src: ph(0), w: 760, h: 900 }) },
+      { n: 'Photo pleine page', page: true, back: true, make: () => ({ t: 'image', src: ph(0), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false }) },
+      { n: 'Photo ronde', make: () => ({ t: 'image', src: ph(0), w: 600, h: 600, fit: 'cover', shape: 'circle' }) },
+      { n: 'Photo encadrée', make: () => ({ t: 'image', src: ph(0), w: 700, h: 800, fit: 'cover', round: false, frame: true }) },
+      { n: 'Polaroïd', make: () => ({ t: 'polaroid', src: ph(0), w: 500, rot: -4 }) },
+      { n: 'Polaroïd avec légende', make: () => ({ t: 'polaroid', src: ph(1), w: 500, rot: 3, caption: 'Silver, always.' }) },
+      { n: 'Photo dans l\'étoile', make: () => ({ t: 'starphoto', src: ph(0), w: 760 }) },
+      { n: 'Étiquette fléchée', make: () => ({ t: 'tag', dx: 200, dy: -120, text: '925 silver' }) },
+      { n: 'Étiquette fléchée à gauche', make: () => ({ t: 'tag', dx: -200, dy: -120, text: '50 cm' }) },
+    ]],
+    ['Infos produit', [
       { n: 'Dimensions · 2 lignes', make: () => ({ t: 'rows', w: W - 2 * M, rows: rows(['Length', '50 cm'], ['Width', '4 mm']) }) },
       { n: 'Dimensions · 3 lignes', make: () => ({ t: 'rows', w: W - 2 * M, rows: rows(['Length', '50 cm'], ['Width', '4 mm'], ['Weight', '6 g']) }) },
+      { n: 'Liste sans cadre', make: () => ({ t: 'rows', plain: true, w: W - 2 * M, rows: rows(['Friday', '12.12'], ['Time', '18:00'], ['Pieces', '3']) }) },
+      { n: 'Nom et prix', make: () => ({ t: 'rows', plain: true, w: W - 2 * M, rows: rows(['Silver Basic Necklace', '€29.90']) }) },
       { n: 'Prix', make: () => ({ t: 'price', w: 700, now: '€29.90', was: '' }) },
       { n: 'Prix barré', make: () => ({ t: 'price', w: 700, now: '€29.90', was: '€39.90' }) },
+      { n: 'Étapes', make: () => ({ t: 'steps', w: 860, done: 2, items: [{ t: 'Ordered', s: 'Day 0' }, { t: 'Packed', s: 'within 48 h' }, { t: 'Shipped', s: 'Mondial Relay or Colissimo' }] }) },
     ]],
-    ['Transporteurs', [
+    ['Transporteurs et paiement', [
       { n: 'Mondial Relay', make: () => ({ t: 'partner', w: W - 2 * M, logo: 'mr', title: LOGOS.mr.title, sub: LOGOS.mr.sub }) },
       { n: 'Colissimo', make: () => ({ t: 'partner', w: W - 2 * M, logo: 'col', title: LOGOS.col.title, sub: LOGOS.col.sub }) },
       { n: 'Logos des transporteurs', make: () => ({ t: 'logos', w: W - 2 * M, h: 160, items: ['mr', 'col'] }) },
       { n: 'Étoile × Mondial Relay', make: () => ({ t: 'lockup', w: W - 2 * M, h: 250, logo: 'mr' }) },
       { n: 'Étoile × Colissimo', make: () => ({ t: 'lockup', w: W - 2 * M, h: 250, logo: 'col' }) },
-    ]],
-    ['Paiement', [
       { n: 'Étoile × Stripe', make: () => ({ t: 'lockup', w: W - 2 * M, h: 250, logo: 'stripe' }) },
       { n: 'Moyens de paiement', make: () => ({ t: 'logos', w: W - 2 * M, h: 130, items: ['pay'] }) },
     ]],
-    ['Boutons et pastilles', [
+    ['Boutons', [
       { n: 'Bouton', make: () => ({ t: 'button', w: W - 2 * M, h: 110, text: 'Shop now' }) },
+      { n: 'Bouton plein', make: () => ({ t: 'button', w: 600, h: 110, text: 'Shop now', filled: true }) },
       { n: 'Bouton avec flèche', make: () => ({ t: 'button', w: W - 2 * M, h: 110, text: 'Link in bio', arrow: true }) },
-      { n: 'Pastille', make: () => ({ t: 'pill', text: 'New drop' }) },
-      { n: 'Pastille', make: () => ({ t: 'pill', text: 'Limited edition' }) },
-      { n: 'Pastille', make: () => ({ t: 'pill', text: 'Sold out' }) },
-      { n: 'Pastille', make: () => ({ t: 'pill', text: 'Back in stock' }) },
+      { n: 'Bouton plein avec flèche', make: () => ({ t: 'button', w: 600, h: 110, text: 'Link in bio', arrow: true, filled: true }) },
+      { n: 'Petit bouton', make: () => ({ t: 'button', w: 420, h: 90, text: 'Vote below' }) },
     ]],
-    ['Étoiles et formes', [
-      { n: 'Grande étoile à droite', page: true, make: () => ({ t: 'star', x: 400, y: 1279, w: 1000 }) },
-      { n: 'Grande étoile à gauche', page: true, make: () => ({ t: 'star', x: -215, y: 1279, w: 1000 }) },
-      { n: 'Étoile', make: () => ({ t: 'star', w: 260 }) },
-      { n: 'Étoile contour', make: () => ({ t: 'star', w: 260, stroke: true }) },
-      { n: 'Cercle Europe coupé', page: true, make: () => ({ t: 'ring', x: 790, y: 1105, r: 290, s: 72 }) },
-      { n: 'Cercle Europe centré', page: true, make: () => ({ t: 'ring', x: 540, y: 1090, r: 255, s: 72 }) },
+    ['Formes', [
+      { n: 'Carré blanc', make: () => ({ t: 'rect', w: 400, h: 400, fill: 'white' }) },
+      { n: 'Rectangle arrondi', make: () => ({ t: 'rect', w: W - 2 * M, h: 300, fill: 'white', radius: 40 }) },
+      { n: 'Rond blanc', make: () => ({ t: 'rect', w: 400, h: 400, fill: 'white', radius: 200 }) },
+      { n: 'Rectangle gris', make: () => ({ t: 'rect', w: W - 2 * M, h: 300, fill: 'grey', radius: 32 }) },
+      { n: 'Cadre', make: () => ({ t: 'box', w: W - 2 * M, h: 500, radius: 32 }) },
+      { n: 'Cadre carré', make: () => ({ t: 'box', w: 600, h: 600, radius: 0 }) },
+      { n: 'Cercle', make: () => ({ t: 'circle', w: 400 }) },
+    ]],
+    ['Lignes et flèches', [
       { n: 'Trait', make: () => ({ t: 'line', w: W - 2 * M }) },
+      { n: 'Trait blanc', make: () => ({ t: 'line', w: W - 2 * M, strong: true }) },
+      { n: 'Pointillés', make: () => ({ t: 'line', w: W - 2 * M, dashed: true, strong: true }) },
+      { n: 'Trait vertical', make: () => ({ t: 'line', v: true, h: 800 }) },
       { n: 'Flèche', make: () => ({ t: 'arrow', w: 260, dir: 'right' }) },
       { n: 'Flèche vers le bas', make: () => ({ t: 'arrow', w: 200, dir: 'down' }) },
-      { n: 'Cadre', make: () => ({ t: 'box', w: W - 2 * M, h: 500, radius: 32 }) },
-      { n: 'Cercle', make: () => ({ t: 'circle', w: 400 }) },
+      { n: 'Flèche vers le haut', make: () => ({ t: 'arrow', w: 200, dir: 'up' }) },
+      { n: 'Flèche diagonale', small: true, make: () => ({ t: 'icon', name: 'arrowur', w: 200 }) },
+    ]],
+    ['Fonds et effets', [
+      { n: 'Fond blanc', page: true, back: true, make: () => ({ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'white', locked: true }) },
+      { n: 'Fond gris clair', page: true, back: true, make: () => ({ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'light', locked: true }) },
+      { n: 'Moitié blanche', page: true, back: true, make: () => ({ t: 'rect', x: 0, y: 0, w: W, h: H / 2, fill: 'white' }) },
+      { n: 'Dégradé en bas', page: true, make: () => ({ t: 'shade', x: 0, y: 900, w: W, h: H - 900, a: 0.95 }) },
+      { n: 'Dégradé en haut', page: true, make: () => ({ t: 'shade', x: 0, y: 0, w: W, h: 700, a: 0.85, up: true }) },
+      { n: 'Voile sombre', page: true, make: () => ({ t: 'shade', flat: true, x: 0, y: 0, w: W, h: H, a: 0.4 }) },
     ]],
   ],
   txt: [
-    ['Styles de texte', Object.entries(STYLES).map(([k, s]) => ({ n: s.name, make: () => ({ t: 'text', style: k, text: s.sample, w: k === 'outline' || k === 'big' ? 700 : W - 2 * M }) }))],
     ['Ensembles', [
       { n: 'Petit titre + titre', page: true, fit: true, make: () => head({ label: 'Label', title: 'Your title.' }) },
       { n: 'Titre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: 'Your title.' }, { t: 'text', style: 'body', x: M, y: TITLE_Y + 140, w: W - 2 * M, text: 'A short sentence to explain.' }] },
       { n: 'Grand chiffre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'outline', x: M, y: 300, w: 700, text: '01' }, { t: 'text', style: 'title', x: M, y: 580, w: W - 2 * M, text: 'Choose your\npickup point.' }] },
+      { n: 'DROP 02', page: true, fit: true, make: () => [{ t: 'text', style: 'heavy', x: 50, y: 300, w: 1000, text: 'DROP' }, { t: 'text', style: 'heavyline', x: 50, y: 580, w: 600, text: '02' }] },
+      { n: 'Plein et contour', page: true, fit: true, make: () => [{ t: 'text', style: 'heavy', scale: 0.8, x: 70, y: 300, w: 1000, text: 'Made' }, { t: 'text', style: 'body', scale: 1.4, tone: 'white', x: 80, y: 560, w: 900, text: 'for every day.' }, { t: 'text', style: 'heavyline', scale: 0.8, x: 70, y: 680, w: 1000, text: 'Not' }, { t: 'text', style: 'body', scale: 1.4, tone: 'white', x: 80, y: 940, w: 900, text: 'for one day.' }] },
+      { n: 'Date du drop', page: true, fit: true, make: () => [{ t: 'text', style: 'bold', scale: 1.4, x: M, y: 300, w: 900, text: '12.12' }, { t: 'text', style: 'label', x: M, y: 440, w: 900, text: 'Friday · 18:00 CET' }] },
     ]],
   ],
 };
-
 // ---------- Éditeur ----------
 function editor(root) {
   const id = root.dataset.id;
   const titleIn = document.querySelector('[data-at-title]'), stateEl = document.querySelector('[data-at-state]');
   let story; try { story = upgrade(JSON.parse(document.querySelector('[data-at-data]').textContent || '{}')); } catch { story = upgrade({}); }
   if (story.tpl === 'free' && !story.els.length && !story.touched) story.els = TEMPLATES.free.build(TEMPLATES.free.defaults);
+  const fresh = !story.touched;
 
   // ----- Interface -----
   const rail = h('nav', { class: 'at-rail' });
@@ -484,7 +893,7 @@ function editor(root) {
   root.append(rail, drawer, center);
 
   let sel = -1, hover = -1, guides = [], drag = null, editing = null, products = null, uploads = null;
-  let tab = 'el', panel = null, posTab = 'arrange', dirty = false, saving = false, zoom = 'fit', dragItem = null, prodView = null, query = '';
+  let tab = 'el', panel = null, posTab = 'arrange', dirty = false, saving = false, zoom = 'fit', dragItem = null, prodView = null, query = '', seeAll = null;
 
   // ----- Dessin -----
   let raf = 0;
@@ -505,10 +914,10 @@ function editor(root) {
     if (e?._box && !editing) {
       Object.assign(selBox.style, pct(e._box)); selBox.hidden = false;
       selBox.classList.toggle('locked', Boolean(e.locked));
-      const rs = RS[e.t] || {};
+      const rs = rsOf(e);
       selBox.querySelectorAll('.at-hd').forEach((d) => {
         const hd = d.dataset.h, corner = hd.length === 2;
-        d.hidden = e.locked || (corner ? !rs.corners : (hd === 'e' || hd === 'w') ? !rs.sides : rs.sides !== 'xy');
+        d.hidden = e.locked || (corner ? !rs.corners : (hd === 'e' || hd === 'w') ? !rs.sides || rs.sides === 'y' : rs.sides !== 'xy' && rs.sides !== 'y');
       });
     } else selBox.hidden = true;
     if (e?._box && !editing && !drag) {
@@ -602,10 +1011,11 @@ function editor(root) {
     if (!item.page) {
       const e = made[0];
       e.x = 0; e.y = 0; const b = measure(e);
-      if (at) { e.x = Math.round(at[0] - b.w / 2); e.y = Math.round(at[1] - b.h / 2); }
+      if (at) { e.x = Math.round(at[0] - b.w / 2 - b.x); e.y = Math.round(at[1] - b.h / 2 - b.y); }
       else {
-        e.x = Math.round(LEFT_TYPES.has(e.t) || b.w >= W - 2 * M ? M : (W - b.w) / 2);
-        const y = freeSpot({ x: e.x + b.x, w: b.w, h: b.h });
+        const left = b.w >= W ? (W - b.w) / 2 : LEFT_TYPES.has(e.t) || b.w >= W - 2 * M ? M : (W - b.w) / 2;
+        e.x = Math.round(left - b.x);
+        const y = freeSpot({ x: left, w: b.w, h: b.h });
         if (y != null) e.y = Math.round(y - b.y);
         else {
           e.y = Math.round(H / 2 - b.h / 2);
@@ -614,13 +1024,14 @@ function editor(root) {
       }
     }
     if (made.some((e) => e.t === 'image' && e.src)) made.forEach((e) => e.t === 'image' && autoInvert(e));
-    story.els.push(...made); sel = story.els.length - 1; story.touched = true;
+    if (item.back) { story.els.unshift(...made); sel = made.length - 1; } else { story.els.push(...made); sel = story.els.length - 1; }
+    story.touched = true;
     commit(); refresh();
   }
   // Première place libre de la page (de haut en bas, entre les marges), sans chevaucher un autre élément
   function freeSpot(r) {
     render(x, story);
-    const obst = story.els.filter((o) => o._box && !o.hidden && !(o.t === 'star' && o.w > 500) && o.t !== 'ring').map((o) => o._box);
+    const obst = story.els.filter((o) => o._box && !o.hidden && !(o.t === 'star' && o.w > 500) && o.t !== 'ring' && !(o._box.w >= W - 1 && o._box.h >= H / 2 - 1) && o.t !== 'shade').map((o) => o._box);
     const G = 40;
     for (let y = 300; y + r.h <= 1620; y += 4) {
       if (!obst.some((o) => r.x < o.x + o.w && r.x + r.w > o.x && y < o.y + o.h + G && y + r.h + G > o.y)) return y;
@@ -672,7 +1083,11 @@ function editor(root) {
     circle: { corners: 'ratio' }, pill: { corners: 'ratio' }, price: { sides: 'x', corners: 'ratio' }, arrow: { corners: 'ratio' },
     rows: { sides: 'x' }, partner: { sides: 'x' }, line: { sides: 'x' },
     button: { sides: 'xy' }, logos: { sides: 'xy' }, lockup: { sides: 'xy' }, box: { sides: 'xy', corners: 'free' },
+    rect: { sides: 'xy', corners: 'free' }, shade: { sides: 'xy', corners: 'free' }, ticker: { sides: 'xy', corners: 'free' },
+    starphoto: { corners: 'ratio' }, badge: { corners: 'ratio' }, stamp: { corners: 'ratio' }, icon: { corners: 'ratio' }, polaroid: { corners: 'ratio' },
+    steps: { sides: 'x' }, tape: {}, tag: {},
   };
+  const rsOf = (e) => (e.rot ? (RS[e.t]?.corners === 'ratio' ? { corners: 'ratio' } : {}) : e.t === 'line' && e.v ? { sides: 'y' } : RS[e.t] || {});
   function snapLines() {
     const xs = [M, W / 2, W - M], ys = [300, H / 2, 1620];
     story.els.forEach((o, j) => { if (j === sel || !o._box || o.hidden) return; const b = o._box; xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h); });
@@ -700,7 +1115,7 @@ function editor(root) {
     const hd = ev.target.closest('.at-hd'); if (!hd) return;
     const e = cur(); if (!e || e.locked) return;
     ev.preventDefault(); ev.stopPropagation();
-    drag = { mode: 'resize', h: hd.dataset.h, p: toStory(ev), start: clone(e), box: { ...e._box }, moved: false, lines: snapLines() };
+    drag = { mode: 'resize', h: hd.dataset.h, p: toStory(ev), start: clone(e), box: { ...(e._raw || e._box) }, moved: false, lines: snapLines() };
   });
   window.addEventListener('pointermove', (ev) => {
     if (!drag) {
@@ -730,7 +1145,7 @@ function editor(root) {
     redraw();
   });
   function resizeTo(e, s, b, hd, dx, dy, T) {
-    const rs = RS[e.t] || {}, sx = hd.includes('w') ? -1 : hd.includes('e') ? 1 : 0, sy = hd.includes('n') ? -1 : hd.includes('s') ? 1 : 0;
+    const rs = rsOf(e), sx = hd.includes('w') ? -1 : hd.includes('e') ? 1 : 0, sy = hd.includes('n') ? -1 : hd.includes('s') ? 1 : 0;
     const corner = sx && sy;
     let nb = { ...b }, f = 1;
     if (corner && rs.corners === 'ratio') {
@@ -750,7 +1165,9 @@ function editor(root) {
     const ox = nb.x - b.x, oy = nb.y - b.y;
     switch (e.t) {
       case 'text': if (corner) { e.scale = +(((s.scale || 1) * f).toFixed(3)); e.w = Math.round(s.w * f); } else e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
-      case 'image': case 'box': Object.assign(e, { x: Math.round(nb.x), y: Math.round(nb.y), w: Math.round(nb.w), h: Math.round(nb.h) }); break;
+      case 'line': if (e.v) { e.h = Math.round(nb.h); e.y = Math.round(s.y + oy); } else { e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); } break;
+      case 'starphoto': case 'badge': case 'stamp': case 'icon': case 'polaroid': e.w = Math.round(s.w * f); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
+      case 'image': case 'box': case 'rect': case 'shade': case 'ticker': Object.assign(e, { x: Math.round(nb.x), y: Math.round(nb.y), w: Math.round(nb.w), h: Math.round(nb.h) }); break;
       case 'star': case 'circle': e.w = Math.round(s.w * f); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'arrow': e.w = Math.max(60, Math.round(s.w * f)); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'ring': e.r = Math.round(s.r * f); e.s = Math.round(s.s * f); e.x = Math.round(nb.x + nb.w / 2); e.y = Math.round(nb.y + nb.h / 2); break;
@@ -776,6 +1193,7 @@ function editor(root) {
   });
   function startEdit(e, p) {
     if (!e?._box || e.locked) return;
+    if (e.rot) { openPanel('edit'); return; }
     const b = e._box, kk = k();
     let target = e, key = 'text', multi = false, rect = b, font = 30, align = 'left', exact = false;
     if (e.t === 'text') { multi = true; exact = true; }
@@ -797,8 +1215,10 @@ function editor(root) {
     const css = { left: `${rect.x * kk}px`, top: `${rect.y * kk}px`, width: `${rect.w * kk}px`, fontSize: `${font * kk}px`, textAlign: align };
     if (exact) {
       const s = st(e), size = tsize(e);
-      Object.assign(css, { fontSize: `${size * kk}px`, lineHeight: String(s.lh), letterSpacing: `${s.ls * size * kk}px`, textAlign: e.align || 'left', textTransform: (e.upper ?? s.upper) ? 'uppercase' : 'none', opacity: e.tone === 'grey' ? 0.6 : e.tone === 'white' ? 1 : s.alpha });
-      if (s.outline) Object.assign(css, { color: 'transparent', webkitTextStroke: `${Math.max(1, size * 0.018 * kk)}px #fff`, caretColor: '#fff' });
+      if (s.bold) Object.assign(css, { fontFamily: `${FONTB}, ui-monospace, monospace`, fontWeight: '700' });
+      if (e.tone === 'black') Object.assign(css, { color: '#000', caretColor: '#000' });
+      Object.assign(css, { fontSize: `${size * kk}px`, lineHeight: String(s.lh), letterSpacing: `${s.ls * size * kk}px`, textAlign: e.align || 'left', textTransform: (e.upper ?? s.upper) ? 'uppercase' : 'none', opacity: e.tone === 'grey' ? 0.6 : e.tone === 'white' || e.tone === 'black' ? 1 : s.alpha });
+      if (s.outline) Object.assign(css, { color: 'transparent', webkitTextStroke: `${Math.max(1, size * (s.bold ? 0.012 : 0.018) * kk)}px ${e.tone === 'black' ? '#000' : '#fff'}`, caretColor: e.tone === 'black' ? '#000' : '#fff' });
     } else css.height = `${rect.h * kk}px`;
     Object.assign(ta.style, css);
     overlay.append(ta);
@@ -861,14 +1281,14 @@ function editor(root) {
   function renderRail() {
     rail.replaceChildren(...TABS.map(([key, ic, label]) => h('button', { type: 'button', class: !panel && tab === key ? 'on' : '', onclick: () => {
       if (!panel && tab === key && key === 'prod' && prodView) prodView = null;
-      tab = key; panel = null; query = ''; renderDrawer(); renderCtx();
+      tab = key; panel = null; query = ''; seeAll = null; renderDrawer(); renderCtx();
     } }, ICON(ic), h('span', {}, label))));
   }
   const tileCanvases = [];
   let tileT;
   assetHooks.add(() => { clearTimeout(tileT); tileT = setTimeout(() => tileCanvases.forEach(([c, it]) => c.isConnected && (it.raw ? it.raw() : drawTile(c, it))), 80); });
   function tile(item) {
-    const c = h('canvas', { width: 320, height: 240 });
+    const c = h('canvas', { width: item.small ? 240 : 320, height: 240 });
     const b = h('button', { type: 'button', class: 'at-tile', draggable: 'true', title: `${item.n} · clique ou glisse sur la story`, tabindex: '-1', onmousedown: (ev) => ev.preventDefault(), onclick: () => addItem(item) }, h('span', { class: 'at-tbox' }, c), h('span', { class: 'at-tn' }, item.n));
     b.addEventListener('dragstart', (ev) => { dragItem = item; ev.dataTransfer.setData('text/plain', item.n); ev.dataTransfer.effectAllowed = 'copy'; });
     b.addEventListener('dragend', () => { dragItem = null; });
@@ -876,16 +1296,25 @@ function editor(root) {
     return b;
   }
   const drawerHead = (t, sub) => h('div', { class: 'at-dh' }, h('b', {}, t), sub ? h('small', {}, sub) : null);
-  function gallery(groups) {
-    const q = query.trim().toLowerCase();
-    const out = [];
-    groups.forEach(([g, items]) => {
-      const list = items.filter((it) => !q || `${it.n} ${g}`.toLowerCase().includes(q));
-      if (!list.length) return;
-      out.push(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tiles' }, list.map(tile)));
+  const tiles = (list) => h('div', { class: `at-tiles${list.every((it) => it.small) ? ' small' : ''}` }, list.map(tile));
+  function gallery(groups, refill) {
+    const q = query.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (q) {
+      const list = groups.flatMap(([g, items]) => items.filter((it) => norm(`${it.n} ${g}`).includes(q)));
+      return list.length ? [h('p', { class: 'at-g' }, `${list.length} résultat${list.length > 1 ? 's' : ''}`), tiles(list)] : [h('p', { class: 'at-empty' }, 'Aucun élément ne correspond.')];
+    }
+    const open = groups.find(([g]) => g === seeAll);
+    if (open) {
+      return [h('button', { type: 'button', class: 'at-backlink', onclick: () => { seeAll = null; refill(); } }, ICON('back'), open[0]), tiles(open[1])];
+    }
+    return groups.map(([g, items]) => {
+      const strip = h('div', { class: `at-strip${items.every((it) => it.small) ? ' small' : ''}` }, items.slice(0, 12).map(tile));
+      const more = items.length > (items.every((it) => it.small) ? 4 : 2);
+      return h('section', { class: 'at-cat' },
+        h('div', { class: 'at-cath' }, h('b', {}, g), more ? h('button', { type: 'button', onclick: () => { seeAll = g; refill(); drawer.scrollTop = 0; } }, 'Tout voir') : null),
+        strip);
     });
-    if (!out.length) out.push(h('p', { class: 'at-empty' }, 'Aucun élément ne correspond.'));
-    return out;
   }
   function searchBox(ph, onInput) {
     const inp = h('input', { type: 'search', class: 'at-search', placeholder: ph, value: query });
@@ -905,7 +1334,7 @@ function editor(root) {
     panel = null;
     if (tab === 'tpl') {
       drawer.append(drawerHead('Modèles', 'Les mises en page validées. Tout reste modifiable.'));
-      drawer.append(h('div', { class: 'at-tpl-grid' }, Object.entries(TEMPLATES).map(([key, T]) => {
+      TPL_GROUPS.forEach((g) => drawer.append(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tpl-grid' }, Object.entries(TEMPLATES).filter(([, T]) => T.group === g).map(([key, T]) => {
         const c = h('canvas', { width: 270, height: 480 });
         const tc = c.getContext('2d'); tc.setTransform(270 / W, 0, 0, 480 / H, 0, 0);
         const doDraw = () => render(tc, { els: T.build(T.defaults) });
@@ -913,20 +1342,23 @@ function editor(root) {
         return h('button', { type: 'button', class: `at-tplb${story.tpl === key ? ' on' : ''}`, onclick: () => {
           if (story.els.length && !confirm(`Remplacer la page par le modèle « ${T.name} » ? (⌘Z pour revenir en arrière)`)) return;
           story.tpl = key; story.els = T.build(T.defaults); sel = -1; story.touched = true;
+          story.els.forEach((e) => e.src && (e.t === 'image' || e.t === 'polaroid') && autoInvert(e));
           if (autoTitle()) titleIn.value = T.name;
           commit(); refresh(); renderDrawer();
         } }, h('span', { class: 'at-tbox' }, c), h('b', {}, T.name));
-      })));
+      }))));
     }
     if (tab === 'el') {
       const box = h('div', {});
-      const fill = () => { tileCanvases.length = 0; box.replaceChildren(...gallery(GALLERY.el)); };
+      const fill = () => { tileCanvases.length = 0; box.replaceChildren(...gallery(GALLERY.el, fill)); };
       drawer.append(h('div', { class: 'at-dtop' }, searchBox('Rechercher un élément', fill)), box); fill();
     }
     if (tab === 'txt') {
       drawer.append(h('div', { class: 'at-dtop' }, drawerHead('Textes', 'Clique pour ajouter, puis double-clique pour écrire.')),
         h('div', { class: 'at-qts' }, quickText('title', 'Ajouter un titre', 'q-title'), quickText('label', 'AJOUTER UN PETIT TITRE', 'q-label'), quickText('body', 'Ajouter du texte', 'q-body')),
-        ...gallery([['Grands chiffres', GALLERY.txt[0][1].filter((it) => /Très grand|Contour/.test(it.n))], GALLERY.txt[1]]));
+        h('p', { class: 'at-g' }, 'Styles'),
+        h('div', { class: 'at-tiles' }, Object.entries(STYLES).map(([kk, v]) => tile({ n: v.name, make: () => ({ t: 'text', style: kk, text: v.sample, w: ['outline', 'big', 'heavy', 'heavyline'].includes(kk) ? 900 : W - 2 * M }) }))),
+        h('p', { class: 'at-g' }, 'Ensembles'), tiles(GALLERY.txt[0][1]));
     }
     if (tab === 'prod') productsDrawer();
     if (tab === 'up') uploadsDrawer();
@@ -937,7 +1369,7 @@ function editor(root) {
   const panelHead = (title) => h('div', { class: 'at-ph' },
     h('b', {}, title),
     h('button', { type: 'button', class: 'at-ib dark', title: 'Fermer', onclick: () => { panel = null; renderDrawer(); renderCtx(); } }, ICON('x')));
-  const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text'].includes(e.t);
+  const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text', 'rect', 'shade', 'ticker', 'tape', 'starphoto', 'tag', 'steps', 'polaroid', 'badge', 'stamp', 'icon'].includes(e.t);
   function editPanel(e) { drawer.append(panelHead(elName(e)), contentSection(e)); }
   function posPanel(e) {
     drawer.append(panelHead('Position'),
@@ -988,6 +1420,7 @@ function editor(root) {
   function useImage(key) {
     const e = cur();
     if (e?.t === 'image' && !e.locked) { e.src = key; e.invert = false; autoInvert(e); commit(); refresh(); return; }
+    if ((e?.t === 'starphoto' || e?.t === 'polaroid') && !e.locked) { e.src = key; e.invert = false; if (e.t === 'polaroid') autoInvert(e); commit(); refresh(); return; }
     addItem({ make: () => ({ t: 'image', src: key, w: 760 }) });
   }
   async function productsDrawer() {
@@ -1013,7 +1446,7 @@ function editor(root) {
     drawer.append(q, box);
   }
   function productDetail(p) {
-    const imgSel = cur()?.t === 'image';
+    const imgSel = ['image', 'starphoto', 'polaroid'].includes(cur()?.t);
     const hasRoles = true;
     drawer.append(h('button', { type: 'button', class: 'at-backlink', onclick: () => { prodView = null; renderDrawer(); } }, ICON('back'), 'Tous les articles'),
       drawerHead(p.name, p.hidden ? 'Article masqué sur le site' : ''));
@@ -1074,7 +1507,7 @@ function editor(root) {
     drawer.append(drawerHead('Importer', 'Tes propres images (JPG ou PNG).'), drop, inp);
     if (!uploads) uploads = await fetch('/admin/atelier/uploads').then((r) => r.json()).catch(() => []);
     if (tab !== 'up') return;
-    if (uploads.length) drawer.append(h('p', { class: 'at-g' }, cur()?.t === 'image' ? 'Tes images · clique pour remplacer la photo choisie' : 'Tes images'),
+    if (uploads.length) drawer.append(h('p', { class: 'at-g' }, ['image', 'starphoto', 'polaroid'].includes(cur()?.t) ? 'Tes images · clique pour remplacer la photo choisie' : 'Tes images'),
       h('div', { class: 'at-photos' }, uploads.map((key) => h('button', { type: 'button', onclick: () => useImage(key) }, h('img', { src: mediaSrc(key), alt: '', loading: 'lazy' })))));
   }
   // Fichier glissé depuis le Finder directement sur la story
@@ -1135,7 +1568,7 @@ function editor(root) {
       const tone = e.tone || 'auto';
       const colBtn = h('button', { type: 'button', class: 'at-tb', title: 'Couleur du texte', onclick: () => pop(colBtn, (p) => {
         p.append(h('b', { class: 'at-pt' }, 'Couleur'));
-        [[undefined, 'Selon le style', 'auto'], ['white', 'Blanc', 'white'], ['grey', 'Gris', 'grey']].forEach(([v, l, c]) => p.append(popItem(l, (e.tone || undefined) === v, () => apply(() => { e.tone = v; }), h('i', { class: `at-sw sw-${c}` }))));
+        [[undefined, 'Selon le style', 'auto'], ['white', 'Blanc', 'white'], ['grey', 'Gris', 'grey'], ['black', 'Noir (sur fond blanc)', 'black']].forEach(([v, l, c]) => p.append(popItem(l, (e.tone || undefined) === v, () => apply(() => { e.tone = v; }), h('i', { class: `at-sw sw-${c}` }))));
       }) }, h('i', { class: `at-sw sw-${tone}` }));
       items.push(styleBtn, stepper(String(tsize(e)), 'Taille du texte', () => scaleBy(e, -0.1), () => scaleBy(e, 0.1)), tdiv(),
         colBtn,
@@ -1178,9 +1611,43 @@ function editor(root) {
       const rb = tb(null, 'Arrondi des coins', () => pop(rb, (p) => p.append(h('b', { class: 'at-pt' }, 'Arrondi des coins'), slider(() => e.radius ?? 32, (v) => { e.radius = v; }, 0, 200, 2))), { label: 'Arrondi' });
       items.push(rb);
     }
+    const editBtn = (label, ic = 'edit') => tb(ic, label, () => openPanel('edit'), { label, on: panel === 'edit' });
+    const colorPop = (title, opts, get, set) => {
+      const b = h('button', { type: 'button', class: 'at-tb', title, onclick: () => pop(b, (p) => {
+        p.append(h('b', { class: 'at-pt' }, title));
+        opts.forEach(([v, l, c]) => p.append(popItem(l, get() === v, () => apply(() => set(v)), h('i', { class: `at-sw sw-${c}` }))));
+      }) }, h('i', { class: `at-sw sw-${(opts.find(([v]) => v === get()) || opts[0])[2]}` }));
+      return b;
+    };
+    const sliderPop = (label, get, set, min, max, stp, fmt) => { const b = tb(null, label, () => pop(b, (p) => p.append(h('b', { class: 'at-pt' }, label), slider(get, set, min, max, stp, fmt))), { label }); return b; };
+    const replacePhoto = () => tb('image', 'Remplacer la photo', () => { tab = 'prod'; panel = null; renderDrawer(); }, { label: 'Remplacer' });
+    if (e.t === 'rect') items.push(colorPop('Couleur', [['white', 'Blanc', 'white'], ['light', 'Gris clair', 'light'], ['grey', 'Gris', 'grey'], ['black', 'Noir', 'black']], () => e.fill || 'white', (v) => { e.fill = v; }),
+      sliderPop('Arrondi', () => e.radius || 0, (v) => { e.radius = v; }, 0, 400, 2));
+    if (e.t === 'shade') items.push(toggle('Dégradé', !e.flat, () => { e.flat = false; }), toggle('Voile', Boolean(e.flat), () => { e.flat = true; }),
+      e.flat ? null : toggle('Vers le haut', Boolean(e.up), () => { e.up = !e.up; }), sliderPop('Intensité', () => Math.round((e.a ?? 0.9) * 100), (v) => { e.a = v / 100; }, 5, 100, 1, (v) => `${v} %`));
+    if (e.t === 'ticker') items.push(editBtn('Texte'), stepper(String(e.size || 150), 'Taille du texte', () => apply(() => { e.size = Math.max(40, (e.size || 150) - 10); }), () => apply(() => { e.size = Math.min(400, (e.size || 150) + 10); })),
+      sliderPop('Inclinaison', () => e.angle ?? -8, (v) => { e.angle = v; }, -45, 45, 1, (v) => `${v}°`), toggle('Plein et contour', e.alt !== false, () => { e.alt = e.alt === false; }));
+    if (e.t === 'tape') items.push(editBtn('Texte'), toggle('Noir', Boolean(e.dark), () => { e.dark = !e.dark; }),
+      sliderPop('Inclinaison', () => e.angle ?? -15, (v) => { e.angle = v; }, -45, 45, 1, (v) => `${v}°`), sliderPop('Épaisseur', () => e.h || 140, (v) => { e.h = v; }, 60, 300, 2));
+    if (e.t === 'starphoto') items.push(replacePhoto(), tdiv(), sliderPop('Zoom', () => Math.round((e.zoom || 1) * 100), (v) => { e.zoom = v / 100; }, 50, 300, 5, (v) => `${v} %`), toggle('Contour', e.outline !== false, () => { e.outline = e.outline === false; }));
+    if (e.t === 'polaroid') items.push(replacePhoto(), editBtn('Légende'), toggle('Fond noir', Boolean(e.invert), () => { e.invert = !e.invert; }, 'Photo sur fond blanc : la passer sur fond noir'));
+    if (e.t === 'tag') items.push(editBtn('Texte'), toggle('À gauche', (e.dx ?? 220) < 0, () => { e.dx = -(e.dx ?? 220); }));
+    if (e.t === 'steps') items.push(editBtn('Modifier les étapes', 'list'));
+    if (e.t === 'badge') items.push(editBtn('Texte'), toggle('Noir', Boolean(e.dark), () => { e.dark = !e.dark; }), toggle('Gras', Boolean(e.bold), () => { e.bold = !e.bold; }));
+    if (e.t === 'stamp') items.push(editBtn('Texte'));
+    if (e.t === 'icon') {
+      const pb = h('button', { type: 'button', class: 'at-tdrop', title: 'Changer de pictogramme', onclick: () => pop(pb, (p) => {
+        p.classList.add('wide'); p.append(h('b', { class: 'at-pt' }, 'Pictogramme'), pictoGrid(e));
+      }) }, h('span', {}, PICTOS[e.name]?.[0] || 'Pictogramme'), ICON('down'));
+      items.push(pb, colorPop('Couleur', [[undefined, 'Blanc', 'white'], ['black', 'Noir', 'black']], () => e.tone, (v) => { e.tone = v; }),
+        toggle('Cercle', Boolean(e.ring), () => { e.ring = !e.ring; }),
+        stepper(String(e.sw || 1.5), 'Épaisseur du trait', () => apply(() => { e.sw = Math.max(0.75, +((e.sw || 1.5) - 0.25).toFixed(2)); }), () => apply(() => { e.sw = Math.min(3, +((e.sw || 1.5) + 0.25).toFixed(2)); })));
+    }
+    if (e.t === 'star') items.push(colorPop('Couleur', [[undefined, 'Blanc', 'white'], ['black', 'Noir', 'black']], () => e.tone, (v) => { e.tone = v; }));
+    if (e.t === 'image') items.push(toggle('Rond', e.shape === 'circle', () => { e.shape = e.shape === 'circle' ? undefined : 'circle'; if (e.shape) e.fit = 'cover'; }));
     if (items.length) items.push(tdiv());
     items.push(opacityBtn(e), tb('position', 'Position, alignement et calques', () => openPanel('pos'), { label: 'Position', on: panel === 'pos' }));
-    ctxBar.append(...items);
+    ctxBar.append(...items.filter(Boolean));
   }
   // Petite barre au-dessus de l'élément choisi
   function renderAct() {
@@ -1195,6 +1662,13 @@ function editor(root) {
         h('hr'), popItem('Copier  ⌘C', false, () => { closePop(); copy(); }, ICON('copy')), popItem('Coller  ⌘V', false, () => { closePop(); paste(); }, ICON('clear')));
     }));
     actBar.append(ab('copy', 'Dupliquer (⌘D)', duplicate), ab('lock', 'Verrouiller', () => apply(() => { e.locked = true; })), ab('trash', 'Supprimer (Suppr)', remove), more);
+  }
+  function pictoGrid(e) {
+    return h('div', { class: 'at-pgrid' }, Object.entries(PICTOS).map(([kk, [n, path]]) => {
+      const b = h('button', { type: 'button', class: e.name === kk ? 'on' : '', title: n, onclick: () => apply(() => { e.name = kk; }) });
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+      return b;
+    }));
   }
   function setCarrier(e, v) {
     const old = LOGOS[e.logo];
@@ -1255,7 +1729,7 @@ function editor(root) {
           field('Style', h('div', { class: 'at-styles' }, Object.entries(STYLES).map(([kk, v]) => h('button', { type: 'button', class: `at-style st-${kk}${e.style === kk ? ' on' : ''}`, onclick: () => { e.style = kk; e.scale = 1; commit(); refresh(); } }, h('span', {}, v.sample), h('small', {}, v.name))))),
           field('Taille', slider(() => Math.round((e.scale || 1) * 100), (v) => { e.scale = v / 100; }, 30, 300, 5, (v) => `${v} %`)),
           field('Alignement', seg([['left', 'Gauche'], ['center', 'Centre'], ['right', 'Droite']], e.align || 'left', (v) => { e.align = v; })),
-          field('Couleur', seg([[undefined, 'Auto'], ['white', 'Blanc'], ['grey', 'Gris']], e.tone, (v) => { e.tone = v; })),
+          field('Couleur', seg([[undefined, 'Auto'], ['white', 'Blanc'], ['grey', 'Gris'], ['black', 'Noir']], e.tone, (v) => { e.tone = v; })),
           check(e, 'upper', 'Tout en majuscules', st(e).upper || false));
         break;
       case 'image': {
@@ -1294,6 +1768,47 @@ function editor(root) {
         field('Taille des étoiles', slider(() => e.s || 72, (v) => { e.s = v; }, 24, 160, 2))); break;
       case 'arrow': s.append(field('Direction', seg([['right', 'Droite'], ['down', 'Bas'], ['left', 'Gauche'], ['up', 'Haut']], e.dir || 'right', (v) => { e.dir = v; }))); break;
       case 'box': s.append(field('Arrondi des coins', slider(() => e.radius ?? 32, (v) => { e.radius = v; }, 0, 200, 2))); break;
+      case 'rect': s.append(field('Couleur', seg([['white', 'Blanc'], ['light', 'Gris clair'], ['grey', 'Gris'], ['black', 'Noir']], e.fill || 'white', (v) => { e.fill = v; })),
+        field('Arrondi des coins', slider(() => e.radius || 0, (v) => { e.radius = v; }, 0, 400, 2))); break;
+      case 'shade': s.append(field('Type', seg([[false, 'Dégradé'], [true, 'Voile uni']], Boolean(e.flat), (v) => { e.flat = v; })),
+        ...(e.flat ? [] : [check(e, 'up', 'Sombre en haut (au lieu d\'en bas)')]),
+        field('Intensité', slider(() => Math.round((e.a ?? 0.9) * 100), (v) => { e.a = v / 100; }, 5, 100, 1, (v) => `${v} %`))); break;
+      case 'ticker': s.append(field('Texte répété', textIn(e, 'text', { max: 40 })),
+        field('Taille', slider(() => e.size || 150, (v) => { e.size = v; }, 40, 400, 5)),
+        field('Inclinaison', slider(() => e.angle ?? -8, (v) => { e.angle = v; }, -45, 45, 1, (v) => `${v}°`)),
+        check(e, 'alt', 'Une ligne sur deux en contour', true)); break;
+      case 'tape': s.append(field('Texte répété', textIn(e, 'text', { max: 40 })), check(e, 'dark', 'Ruban noir'),
+        field('Inclinaison', slider(() => e.angle ?? -15, (v) => { e.angle = v; }, -45, 45, 1, (v) => `${v}°`)),
+        field('Épaisseur', slider(() => e.h || 140, (v) => { e.h = v; }, 60, 300, 2)),
+        field('Longueur', slider(() => e.w || 1900, (v) => { e.w = v; }, 300, 2400, 10))); break;
+      case 'starphoto': case 'polaroid': {
+        const src = mediaSrc(e.src);
+        s.append(src ? h('div', { class: 'at-imgprev' }, h('img', { src, alt: '' })) : h('p', { class: 'hint' }, 'Aucune photo pour l\'instant.'),
+          h('div', { class: 'at-btns' },
+            h('button', { type: 'button', class: 'btn small', onclick: () => { tab = 'prod'; panel = null; renderDrawer(); } }, ICON('products'), 'Photo d\'un article'),
+            h('button', { type: 'button', class: 'btn small', onclick: () => { tab = 'up'; panel = null; renderDrawer(); } }, ICON('upload'), 'Importer')));
+        if (e.t === 'starphoto') s.append(field('Zoom', slider(() => Math.round((e.zoom || 1) * 100), (v) => { e.zoom = v / 100; }, 50, 300, 5, (v) => `${v} %`)), check(e, 'outline', 'Contour de l\'étoile', true));
+        else s.append(field('Légende sous la photo', textIn(e, 'caption', { max: 30, placeholder: 'Facultatif' })), check(e, 'invert', 'Photo sur fond blanc : la passer sur fond noir'));
+        break;
+      }
+      case 'tag': s.append(field('Texte', textIn(e, 'text', { max: 24 })), field('Côté', seg([[1, 'Droite'], [-1, 'Gauche']], Math.sign(e.dx ?? 220) || 1, (v) => { e.dx = v * Math.abs(e.dx ?? 220); })),
+        field('Longueur du trait', slider(() => Math.abs(e.dx ?? 220), (v) => { e.dx = Math.sign(e.dx ?? 220) * v; }, 40, 500, 5)),
+        field('Hauteur du trait', slider(() => e.dy ?? -140, (v) => { e.dy = v; }, -400, 400, 5)),
+        h('small', { class: 'hint' }, 'Place le point blanc sur le détail de la photo.')); break;
+      case 'steps': {
+        const box = h('div', { class: 'at-rows' });
+        box.append(h('div', { class: 'at-row at-rowh' }, h('span', {}, 'Étape'), h('span', {}, 'Détail'), h('span', {})));
+        e.items.forEach((it, i) => box.append(h('div', { class: 'at-row' }, textIn(it, 't', { max: 30, placeholder: 'Shipped' }), textIn(it, 's', { max: 40, placeholder: 'within 48 h' }),
+          h('div', { class: 'at-rowact' }, h('button', { type: 'button', class: 'iconbtn', title: 'Retirer', disabled: e.items.length < 2, onclick: () => { e.items.splice(i, 1); commit(); refresh(); } }, ICON('x'))))));
+        if (e.items.length < 6) box.append(h('button', { type: 'button', class: 'btn small', onclick: () => { e.items.push({ t: '', s: '' }); commit(); refresh(); } }, ICON('plus'), 'Ajouter une étape'));
+        s.append(box, field('Étapes faites (rond plein)', slider(() => e.done ?? e.items.length - 1, (v) => { e.done = v; }, 0, e.items.length, 1)),
+          field('Espace entre les étapes', slider(() => e.gap || 250, (v) => { e.gap = v; }, 140, 400, 5)));
+        break;
+      }
+      case 'badge': s.append(field('Texte', textIn(e, 'text', { max: 8 })), check(e, 'dark', 'Badge noir'), check(e, 'bold', 'Texte en gras')); break;
+      case 'stamp': s.append(field('Texte qui tourne', textIn(e, 'text', { max: 30 }))); break;
+      case 'icon': s.append(field('Pictogramme', pictoGrid(e)), field('Couleur', seg([[undefined, 'Blanc'], ['black', 'Noir']], e.tone, (v) => { e.tone = v; })),
+        check(e, 'ring', 'Dans un cercle'), field('Épaisseur du trait', slider(() => e.sw || 1.5, (v) => { e.sw = v; }, 0.75, 3, 0.25))); break;
       default: s.append(h('p', { class: 'hint' }, 'Utilise les poignées autour de l\'élément pour changer sa taille.'));
     }
     return s;
@@ -1314,6 +1829,8 @@ function editor(root) {
         h('button', { type: 'button', class: 'at-albtn', disabled: sel <= 0, onclick: () => order(-1) }, ICON('back2'), h('span', {}, 'Reculer'))),
       h('p', { class: 'at-g' }, 'Taille et position'),
       h('div', { class: 'at-nums' }, num('x', 'X'), num('y', 'Y'), e.w != null && e.t !== 'ring' ? num('w', 'L') : null),
+      h('p', { class: 'at-g' }, 'Rotation'),
+      slider(() => e.rot || 0, (v) => { e.rot = v || undefined; }, -180, 180, 1, (v) => `${v}°`),
       h('p', { class: 'at-g' }, 'Transparence'),
       slider(() => Math.round((e.opacity ?? 1) * 100), (v) => { e.opacity = v / 100; }, 5, 100, 1, (v) => `${v} %`));
   }
@@ -1322,9 +1839,9 @@ function editor(root) {
     const list = h('div', { class: 'at-layers' });
     let from = -1;
     story.els.map((e, i) => [e, i]).reverse().forEach(([e, i]) => {
-      const label = e.t === 'text' ? String(e.text || '').split('\n')[0].slice(0, 28) : e.t === 'partner' ? e.title : e.t === 'pill' || e.t === 'button' ? e.text : e.t === 'price' ? e.now : '';
+      const label = e.t === 'text' ? String(e.text || '').split('\n')[0].slice(0, 28) : e.t === 'partner' ? e.title : ['pill', 'button', 'tape', 'ticker', 'tag', 'badge', 'stamp'].includes(e.t) ? e.text : e.t === 'price' ? e.now : e.t === 'icon' ? PICTOS[e.name]?.[0] : '';
       const th = h('canvas', { width: 96, height: 64 });
-      const big = (e.t === 'star' && e.w > 500) || e.t === 'ring';
+      const big = (e.t === 'star' && e.w > 500) || e.t === 'ring' || (['rect', 'shade', 'ticker'].includes(e.t) && e.w >= W) || (e.t === 'image' && e.w >= W);
       try { drawTile(th, { page: big, make: () => clone(e) }); } catch { /* vignette vide */ }
       const row = h('div', { class: `at-layer${i === sel ? ' on' : ''}${e.hidden ? ' off' : ''}`, draggable: 'true' },
         h('span', { class: 'at-lgrip' }, ICON('grip')),
@@ -1350,6 +1867,7 @@ function editor(root) {
   setState('Enregistré', 'ok');
   setZoom('fit');
   syncHist(); renderDrawer(); renderCtx();
+  if (fresh) story.els.forEach((e) => e.src && (e.t === 'image' || e.t === 'polaroid') && autoInvert(e));
   fontReady.then(() => { redraw(); tileCanvases.forEach(([c, it]) => (it.raw ? it.raw() : drawTile(c, it))); });
 }
 
