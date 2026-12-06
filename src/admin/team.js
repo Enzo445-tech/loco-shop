@@ -3,7 +3,7 @@ import { html, raw } from 'hono/html';
 import { icon } from './views.js';
 import { readDevice, startSession } from './auth.js';
 import {
-  AREAS, AVATARS, COLORS, LEVEL_NAMES, avatarHtml, checkPin, cleanPerms, fullName, initialsOf, loadTeam, logAction, parsePerms,
+  AREAS, AVATARS, COLORS, avatarSvg, LEVEL_NAMES, avatarHtml, checkPin, cleanPerms, fullName, initialsOf, loadTeam, logAction, parsePerms,
   pinFields, pinProblem,
 } from '../team.js';
 
@@ -57,7 +57,7 @@ const avatarPicker = (p) => {
         </div>
         <div class="avp-icons" data-av-icons ${mode === 'ini' ? raw('hidden') : ''}>
           ${Object.keys(AVATARS).map((k) => html`<label class="avp-ic" title="${k}"><input type="radio" name="avatar" value="${k}" ${p.avatar === k ? raw('checked') : ''}>
-            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${raw(AVATARS[k])}</svg></span></label>`)}
+            <span>${raw(avatarSvg(k))}</span></label>`)}
         </div>
         <label class="fld avp-ini" data-av-ini ${mode === 'icon' ? raw('hidden') : ''}><span>2 lettres</span>
           <input name="initials" value="${p.initials || ''}" maxlength="2" placeholder="${initialsOf(p.first_name ? p : { first_name: 'A', last_name: 'B' })}" autocomplete="off" data-av-initials></label>

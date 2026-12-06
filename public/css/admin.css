@@ -1595,8 +1595,8 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 @media (max-width: 900px) { .wr-arch { grid-template-columns: 1fr 1fr; gap: 10px; } .wr-card { padding: 12px; } .wr-card-y { font-size: 44px; } .wr-card-y.wr-y2 { font-size: 54px; } .wr-card-k { font-size: 9px; } .wr-card-s { font-size: 11px; } }
 
 /* ---------- Équipe : profils, rôles, appareils, historique ---------- */
-.av { border-radius: 50%; display: inline-grid; place-items: center; flex: none; border: 1.5px solid transparent; font-weight: 650; letter-spacing: .02em; line-height: 1; vertical-align: middle; }
-.av svg { width: 54%; height: 54%; }
+.av { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; border: 1.5px solid transparent; font-weight: 650; letter-spacing: .02em; line-height: 1; vertical-align: middle; }
+.av svg { width: 54%; height: 54%; display: block; flex: none; }
 .av-xs { width: 22px; height: 22px; font-size: 9px; border-width: 1px; }
 .av-sm { width: 28px; height: 28px; font-size: 11px; }
 .av-md { width: 40px; height: 40px; font-size: 14px; }
@@ -1639,8 +1639,8 @@ tr.is-off td { opacity: .55; }
 .avp-icons[hidden], .avp-ini[hidden] { display: none; }
 .avp-ic { cursor: pointer; display: block; position: relative; width: 44px; height: 44px; flex: none; }
 .avp-ic input { position: absolute; opacity: 0; pointer-events: none; }
-.avp-ic span { display: grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: #f1f1f1; color: #303030; border: 1.5px solid transparent; transition: border-color .1s; }
-.avp-ic span svg { width: 22px; height: 22px; }
+.avp-ic span { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: #f1f1f1; color: #303030; border: 1.5px solid transparent; transition: border-color .1s; }
+.avp-ic span svg { width: 22px; height: 22px; display: block; flex: none; }
 .avp-ic:hover span { border-color: #bbb; }
 .avp-ic input:checked + span { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
 .avp-ic input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }

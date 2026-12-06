@@ -390,8 +390,8 @@ body:not(.test-mode) .test-only{display:none!important}
 .login-card a.primary-button{text-decoration:none}
 .home-me{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 4px;margin-right:8px;border-radius:999px;border:1px solid var(--border);background:var(--panel);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .home-me[hidden]{display:none}
-.av{border-radius:50%;display:grid;place-items:center;flex:none;border:1.5px solid transparent;font-weight:650;line-height:1}
-.av svg{width:56%;height:56%}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;border:1.5px solid transparent;font-weight:650;line-height:1}
+.av svg{width:56%;height:56%;display:block;flex:none}
 .av-sm{width:28px;height:28px;font-size:11px}
 .av-dark{background:#1f1f1f;color:#fff;border-color:#3a3a3a}.av-light{background:#fff;color:#1a1a1a;border-color:#d4d4d4}
 .av-grey{background:#5c5c5c;color:#fff;border-color:#5c5c5c}.av-pale{background:#d9d9d9;color:#1a1a1a;border-color:#d9d9d9}
@@ -2104,7 +2104,7 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.3.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.3.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
     ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
     ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],

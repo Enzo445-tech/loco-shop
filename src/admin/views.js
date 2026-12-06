@@ -126,7 +126,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=68">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=69">
 <script src="/admin-assets/admin.js?v=35" defer></script>
 </head>
 <body>
