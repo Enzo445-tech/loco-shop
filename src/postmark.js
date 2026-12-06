@@ -115,7 +115,7 @@ api.get('/data', async (c) => {
   const ids = orders.map((o) => o.id);
   let items = [];
   if (ids.length) {
-    items = (await db.prepare(`SELECT i.*, coalesce(v.barcode, '') barcode FROM order_items i LEFT JOIN variants v ON v.id = i.variant_id
+    items = (await db.prepare(`SELECT i.*, coalesce(v.barcode, '') barcode, coalesce(v.sku, '') cur_sku FROM order_items i LEFT JOIN variants v ON v.id = i.variant_id
                                WHERE i.order_id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id`).bind(...ids).all()).results;
   }
   const prods = await productWeights(db, items);
@@ -150,7 +150,7 @@ api.get('/data', async (c) => {
         canLabel: !!service && (ready || o.source === 'demo') && !o.label_id && ['paid', 'preparing'].includes(o.status),
         shippedAt: iso(o.shipped_at),
         items: its.map((i) => ({
-          id: i.id, vid: i.variant_id, pid: i.product_id, name: i.name, variant: i.variant_label || '', sku: i.sku || '', barcode: i.barcode || '',
+          id: i.id, vid: i.variant_id, pid: i.product_id, name: i.name, variant: i.variant_label || '', sku: i.cur_sku || i.sku || '', oldSku: i.cur_sku && i.sku && i.cur_sku !== i.sku ? i.sku : '', barcode: i.barcode || '',
           quantity: i.quantity, gift: !!i.is_gift, weight: (prods.has(i.product_id) ? prods.get(i.product_id).weight_g : i.weight_g) || null, imageUrl: media(i.image_key) || null,
         })),
       };

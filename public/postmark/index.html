@@ -1732,6 +1732,9 @@ body:not(.test-mode) .test-only{display:none!important}
   const productBySku = (code) => { const v = lc(code); return v ? state.products.find((p) => lc(p.sku) === v || lc(p.barcode) === v) : null; };
   const productOf = (it) => (it && it.vid ? state.products.find((p) => p.id === it.vid) || null : null);
   const itemBarcode = (it) => ((productOf(it) || {}).barcode || it.barcode || '');
+  // Référence actuelle du catalogue (modifiable après la commande), sinon celle copiée dans la commande
+  const itemSku = (it) => ((productOf(it) || {}).sku || it.sku || '');
+  const skuMatch = (it, k) => [itemSku(it), it.sku, it.oldSku].some((x) => x && lc(x) === k);
 
   /* ---------- Boutique : catalogue et commandes viennent de l'admin du site ----------
      Même mot de passe que l'admin. Le site garde les commandes, les statuts, les étiquettes Sendcloud et les codes-barres. */
@@ -2092,8 +2095,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.2.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.2.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
     ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],
     ['2.1.1', 'Paramètres › Étiquettes : plus de chevauchement, boutons sur une seule ligne.'],
     ['2.1.0', 'Connexion propre à Postmark (n’ouvre plus l’admin), protections renforcées, commandes de démonstration avec étiquettes simulées, une seule étiquette achetée même en cas de double appui.'],
@@ -2256,9 +2260,9 @@ body:not(.test-mode) .test-only{display:none!important}
   function verifyRow(it, n) {
     const done = n >= it.quantity;
     const pr = productOf(it);
-    const known = !!(pr || it.barcode || it.sku);
+    const known = !!(pr || it.barcode || itemSku(it));
     const img = (pr && pr.imageUrl) || it.imageUrl;
-    return `<li class="v-row${done ? ' done' : ''}" data-item="${esc(it.id)}"><span class="v-check">${CHECK}</span><span class="v-thumb">${img ? `<img src="${esc(img)}" alt="">` : ICO('image')}</span><span class="v-main"><strong>${esc(it.name)}</strong><small>${it.variant ? esc(it.variant) + (it.sku ? ' · ' : '') : ''}${esc(it.sku)}${it.gift ? ' · cadeau' : ''}${known ? '' : '<span class="v-unknown">Hors catalogue</span>'}</small></span><button class="text-button" type="button" data-act="minus" aria-label="Retirer une validation"${n ? '' : ' hidden'}>Retirer 1</button>${done ? '' : '<button class="text-button" type="button" data-act="plus" aria-label="Valider un exemplaire sans scanner">Valider à la main</button>'}<span class="v-qty"><b>${n}</b> <small>/ ${it.quantity}</small></span></li>`;
+    return `<li class="v-row${done ? ' done' : ''}" data-item="${esc(it.id)}"><span class="v-check">${CHECK}</span><span class="v-thumb">${img ? `<img src="${esc(img)}" alt="">` : ICO('image')}</span><span class="v-main"><strong>${esc(it.name)}</strong><small>${it.variant ? esc(it.variant) + (itemSku(it) ? ' · ' : '') : ''}${esc(itemSku(it))}${it.gift ? ' · cadeau' : ''}${known ? '' : '<span class="v-unknown">Hors catalogue</span>'}</small></span><button class="text-button" type="button" data-act="minus" aria-label="Retirer une validation"${n ? '' : ' hidden'}>Retirer 1</button>${done ? '' : '<button class="text-button" type="button" data-act="plus" aria-label="Valider un exemplaire sans scanner">Valider à la main</button>'}<span class="v-qty"><b>${n}</b> <small>/ ${it.quantity}</small></span></li>`;
   }
   function stepVerify(o, p) {
     const total = qtyTotal(o);
@@ -2398,7 +2402,7 @@ body:not(.test-mode) .test-only{display:none!important}
     for (const v of scanVariants(value)) {
       const k = lc(v);
       // plusieurs lignes peuvent avoir le même code (article acheté + même article offert) : la première pas encore complète d'abord
-      const hits = o.items.filter((i) => (i.sku && lc(i.sku) === k) || (itemBarcode(i) && lc(itemBarcode(i)) === k));
+      const hits = o.items.filter((i) => skuMatch(i, k) || (itemBarcode(i) && lc(itemBarcode(i)) === k));
       item = hits.find((i) => (p.verified[i.id] || 0) < i.quantity) || hits[0] || null;
       if (item) break;
     }
