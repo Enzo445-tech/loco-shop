@@ -99,7 +99,7 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   const ogImage = image ? url.origin + media(image) : logo ? url.origin + logo : '';
   // Prolongation des retours des fêtes désactivée ou terminée : la page Holiday Returns et ses liens disparaissent
   const holidayOff = !holidayActive(s);
-  const giftHidden = s.gift_cards_on !== '1' && !c.get('preview');
+  const giftHidden = s.gift_cards_on !== '1';
   const keepLink = (l) => !(holidayOff && isHolidayLink(l.href, s)) && !(giftHidden && /^\/gift-card(?:[?#]|$)/.test(l.href || ''));
   const banner = s.banner_enabled === '1'
     ? bannerMessages(s).filter((m) => m.text && keepLink({ href: m.link })).map((m) => ({ ...m, text: fillHolidayDates(m.text, s) }))
@@ -114,7 +114,8 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
   if (!bare && !FX_SKIP.test(url.pathname)) {
     if (c.get('preview')) {
       const all = getSeasons(s);
-      fx = { preview: 1, ...all, birthday: { ...all.birthday, ...birthdayPreview(all.birthday, parisToday().y) } };
+      // live = effets du jour, joués comme chez les clients tant qu'aucun panneau d'effet n'est ouvert
+      fx = { preview: 1, ...all, birthday: { ...all.birthday, ...birthdayPreview(all.birthday, parisToday().y) }, live: activeEffects(s) };
     } else {
       const a = activeEffects(s);
       if (Object.keys(a).length) fx = a;
@@ -147,7 +148,7 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=35" defer></script>
-${fx ? html`<script src="/js/seasons.js?v=10" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
+${fx ? html`<script src="/js/seasons.js?v=11" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
 ${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=8" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">

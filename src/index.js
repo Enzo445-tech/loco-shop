@@ -538,7 +538,8 @@ app.post('/api/stripe/webhook', async (c) => {
 });
 
 // ---------- Cartes cadeaux ----------
-const giftOn = async (c, st = c.get('settings')) => giftSettings(st).on || c.get('preview');
+// Aperçu de l'éditeur : comme les clients (rien si désactivées), sauf la page /gift-card elle-même (bouton « Voir la page »)
+const giftOn = async (c, st = c.get('settings')) => giftSettings(st).on || Boolean(c.get('preview') && c.req.path.startsWith('/gift-card'));
 app.get('/gift-card', async (c) => {
   if (!await giftOn(c)) return c.notFound();
   const settings = c.get('settings');
