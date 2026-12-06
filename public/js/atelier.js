@@ -881,16 +881,34 @@ function editor(root) {
   const overlay = h('div', { class: 'at-ov' }, hoverBox, selBox);
   const actBar = h('div', { class: 'at-act', hidden: true });
   const wrapEl = h('div', { class: 'at-canvas-wrap' }, canvas, overlay, actBar);
-  const pad = h('div', { class: 'at-pad' }, wrapEl);
+  // En-tête au-dessus de la page (comme « Page 1 » sur Canva)
+  const pageHead = h('div', { class: 'at-phead' },
+    h('span', {}, h('b', {}, 'Story Instagram'), ' · 1080 × 1920'),
+    h('span', { class: 'at-phbtns' },
+      h('button', { type: 'button', title: 'Tout afficher dans les calques', onclick: () => { tab = 'layers'; panel = null; setDrawer(true); renderDrawer(); renderCtx(); } }, ICON('layers')),
+      h('button', { type: 'button', title: 'Télécharger l\'image', onclick: () => document.querySelector('[data-at-download]').click() }, ICON('download'))));
+  const page = h('div', { class: 'at-page' }, pageHead, wrapEl);
+  const pad = h('div', { class: 'at-pad' }, page);
   const stage = h('div', { class: 'at-stage' }, pad);
-  const zoomLbl = h('span', { class: 'at-zl' });
-  const zoomBar = h('div', { class: 'at-zoom' },
-    h('button', { type: 'button', title: 'Dézoomer (⌘−)', onclick: () => setZoom(k() / 1.25) }, ICON('minus')), zoomLbl,
-    h('button', { type: 'button', title: 'Zoomer (⌘+)', onclick: () => setZoom(k() * 1.25) }, ICON('plus')),
+  // Barre du bas : astuce à gauche, zoom à droite
+  const zoomLbl = h('button', { type: 'button', class: 'at-zl', title: 'Ajuster à l\'écran (⌘0)', onclick: () => setZoom('fit') });
+  const zoomRange = h('input', { type: 'range', min: 15, max: 200, step: 1, class: 'at-zr', 'aria-label': 'Zoom' });
+  zoomRange.addEventListener('input', () => setZoom(Number(zoomRange.value) / 100));
+  const tipEl = h('span', { class: 'at-ftip' });
+  const footBar = h('div', { class: 'at-foot' }, tipEl, h('div', { class: 'at-fz' },
+    h('button', { type: 'button', title: 'Dézoomer (⌘−)', onclick: () => setZoom(k() / 1.25) }, ICON('minus')), zoomRange,
+    h('button', { type: 'button', title: 'Zoomer (⌘+)', onclick: () => setZoom(k() * 1.25) }, ICON('plus')), zoomLbl,
     h('span', { class: 'at-zdiv' }),
-    h('button', { type: 'button', class: 'at-zfit', title: 'Ajuster à l\'écran (⌘0)', onclick: () => setZoom('fit') }, ICON('expand')));
-  const center = h('div', { class: 'at-center' }, ctxBar, stage, zoomBar);
+    h('button', { type: 'button', title: 'Ajuster à l\'écran (⌘0)', onclick: () => setZoom('fit') }, ICON('expand'))));
+  // Poignée pour replier le panneau de gauche
+  const collapse = h('button', { type: 'button', class: 'at-collapse', title: 'Replier le panneau', onclick: () => setDrawer(root.classList.contains('nodrawer')) }, ICON('left'));
+  const center = h('div', { class: 'at-center' }, ctxBar, stage, footBar, collapse);
   root.append(rail, drawer, center);
+  function setDrawer(open) {
+    root.classList.toggle('nodrawer', !open);
+    collapse.title = open ? 'Replier le panneau' : 'Ouvrir le panneau';
+    renderRail();
+  }
 
   let sel = -1, hover = -1, guides = [], drag = null, editing = null, products = null, uploads = null;
   let tab = 'el', panel = null, posTab = 'arrange', dirty = false, saving = false, zoom = 'fit', dragItem = null, prodView = null, query = '', seeAll = null;
@@ -929,13 +947,13 @@ function editor(root) {
   }
 
   // ----- Zoom -----
-  const fitK = () => { const r = stage.getBoundingClientRect(); return Math.max(0.1, Math.min((r.width - 96) / W, (r.height - 150) / H)); };
+  const fitK = () => { const r = stage.getBoundingClientRect(); return Math.max(0.1, Math.min((r.width - 96) / W, (r.height - 176) / H)); };
   const k = () => (zoom === 'fit' ? fitK() : zoom);
   function setZoom(z) {
     zoom = z === 'fit' ? 'fit' : Math.min(2, Math.max(0.15, z));
     const kk = k();
     wrapEl.style.width = `${Math.round(W * kk)}px`; wrapEl.style.height = `${Math.round(H * kk)}px`;
-    zoomLbl.textContent = `${Math.round(kk * 100)} %`;
+    zoomLbl.textContent = `${Math.round(kk * 100)} %`; zoomRange.value = Math.round(kk * 100);
     stage.classList.toggle('fit', zoom === 'fit');
     if (editing) finishEdit(true);
   }
@@ -1279,10 +1297,13 @@ function editor(root) {
   // ----- Colonne de gauche : onglets + galerie -----
   const TABS = [['tpl', 'slides', 'Modèles'], ['el', 'grid', 'Éléments'], ['txt', 'text', 'Textes'], ['prod', 'products', 'Articles'], ['up', 'upload', 'Importer'], ['layers', 'layers', 'Calques']];
   function renderRail() {
-    rail.replaceChildren(...TABS.map(([key, ic, label]) => h('button', { type: 'button', class: !panel && tab === key ? 'on' : '', onclick: () => {
+    const shut = root.classList.contains('nodrawer');
+    rail.replaceChildren(...TABS.map(([key, ic, label]) => h('button', { type: 'button', class: !shut && !panel && tab === key ? 'on' : '', onclick: () => {
+      // Comme sur Canva : recliquer sur l'onglet ouvert replie le panneau
+      if (!shut && !panel && tab === key && !(key === 'prod' && prodView)) { setDrawer(false); return; }
       if (!panel && tab === key && key === 'prod' && prodView) prodView = null;
-      tab = key; panel = null; query = ''; seeAll = null; renderDrawer(); renderCtx();
-    } }, ICON(ic), h('span', {}, label))));
+      tab = key; panel = null; query = ''; seeAll = null; root.classList.remove('nodrawer'); renderDrawer(); renderCtx();
+    } }, h('span', { class: 'at-ri' }, ICON(ic)), h('span', {}, label))));
   }
   const tileCanvases = [];
   let tileT;
@@ -1354,7 +1375,8 @@ function editor(root) {
       drawer.append(h('div', { class: 'at-dtop' }, searchBox('Rechercher un élément', fill)), box); fill();
     }
     if (tab === 'txt') {
-      drawer.append(h('div', { class: 'at-dtop' }, drawerHead('Textes', 'Clique pour ajouter, puis double-clique pour écrire.')),
+      drawer.append(h('div', { class: 'at-dtop' }, h('button', { type: 'button', class: 'at-addtext', onclick: () => addItem({ make: () => ({ t: 'text', style: 'body', text: 'Your text.', w: W - 2 * M }) }) }, ICON('text'), 'Ajouter une zone de texte')),
+        h('p', { class: 'at-g' }, 'Styles par défaut'),
         h('div', { class: 'at-qts' }, quickText('title', 'Ajouter un titre', 'q-title'), quickText('label', 'AJOUTER UN PETIT TITRE', 'q-label'), quickText('body', 'Ajouter du texte', 'q-body')),
         h('p', { class: 'at-g' }, 'Styles'),
         h('div', { class: 'at-tiles' }, Object.entries(STYLES).map(([kk, v]) => tile({ n: v.name, make: () => ({ t: 'text', style: kk, text: v.sample, w: ['outline', 'big', 'heavy', 'heavyline'].includes(kk) ? 900 : W - 2 * M }) }))),
@@ -1552,7 +1574,8 @@ function editor(root) {
     closePop(); renderAct();
     ctxBar.replaceChildren();
     ctxBar.classList.toggle('idle', !e);
-    if (!e) { ctxBar.append(h('span', { class: 'at-tip' }, 'Clique sur un élément pour le modifier · double-clic pour écrire')); return; }
+    tipEl.textContent = !e ? 'Clique sur un élément pour le modifier · double-clic pour écrire' : e.locked ? 'Élément verrouillé' : `${elName(e)} · glisse pour déplacer, poignées pour la taille, double-clic pour écrire`;
+    if (!e) return;
     if (e.locked) {
       ctxBar.append(h('span', { class: 'at-tip' }, ICON('lock'), 'Élément verrouillé'), tdiv(), tb('unlock', 'Déverrouiller', () => apply(() => { e.locked = false; }), { label: 'Déverrouiller' }));
       return;
