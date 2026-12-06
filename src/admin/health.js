@@ -11,25 +11,16 @@ import { emailSettings, getTemplate, isEmailConfigured } from '../email.js';
 import { getWelcome } from '../welcome.js';
 import { shippingProfile } from '../shipping.js';
 import { turnstileKey } from '../turnstile.js';
-import { demoCounts } from '../demo.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 const names = (rows) => rows.slice(0, 4).map((r) => r.name).join(', ') + (rows.length > 4 ? ` et ${rows.length - 4} autre${rows.length > 5 ? 's' : ''}` : '');
-
-// Points de la liste de mise en ligne à cocher soi-même
-const MANUAL = {
-  legal_identity: ['Identité vendeur dans les CGV', 'Nom, statut, SIRET et adresse ajoutés dans les conditions de vente et les mentions légales.'],
-  search_console: ['Google Search Console', 'Domaine ajouté dans Google Search Console et plan du site /sitemap.xml envoyé.'],
-  real_label: ['Première vraie étiquette', 'Une étiquette Sendcloud achetée puis annulée pour vérifier que tout passe.'],
-};
-const manualDone = (s) => { try { return JSON.parse(s.launch_done || '{}') || {}; } catch { return {}; } };
 
 export async function healthData(c) {
   const env = c.env; const db = env.DB;
   const s = c.get('settings') || {};
   const es = emailSettings(s);
   const testOk = s.payment_test_mode === '1';
-  const [noPhoto, noWeight, noPack, noDesc, soldOut, mailFail, push, sec, backups, testOrders, demo] = await Promise.all([
+  const [noPhoto, noWeight, noPack, noDesc, soldOut, mailFail, push, sec, backups] = await Promise.all([
     db.prepare('SELECT p.name FROM products p WHERE p.active = 1 AND NOT EXISTS (SELECT 1 FROM product_images i WHERE i.product_id = p.id) ORDER BY p.name').all(),
     db.prepare('SELECT name FROM products WHERE active = 1 AND coalesce(weight_g, 0) = 0 ORDER BY name').all(),
     db.prepare('SELECT name FROM products WHERE active = 1 AND coalesce(ship_pack_g, 0) = 0 ORDER BY name').all(),
@@ -39,16 +30,12 @@ export async function healthData(c) {
     db.prepare('SELECT count(*) n FROM push_subscriptions').first().catch(() => ({ n: 0 })),
     securityInfo(c),
     listBackups(env).catch(() => null),
-    db.prepare("SELECT count(*) n FROM orders WHERE test_mode = 1 AND source != 'demo'").first(),
-    demoCounts(db),
   ]);
   const profile = shippingProfile(s);
   const carriers = new Set(profile.zones.flatMap((z) => z.rates.map((r) => `${z.id}|${r.name}`))).size;
   const freeOnly = profile.zones.every((z) => z.rates.every((r) => !r.auto && !r.price_cents));
   const lastBackup = backups?.find((b) => b.key.includes('auto')) || backups?.[0];
   const backupAge = lastBackup ? (Date.now() - new Date(lastBackup.uploaded).getTime()) / 3600e3 : null;
-  const host = new URL(c.req.url).hostname;
-  const onDomain = !host.endsWith('.workers.dev') && host !== 'localhost' && host !== '127.0.0.1';
 
   const item = (state, label, detail = '', href = '') => ({ state, label, detail, href });
   const groups = [
@@ -58,6 +45,7 @@ export async function healthData(c) {
       keyMode(env) === 'live' && testOk ? item('warn', 'Clé réelle en place mais mode test encore actif', 'Les vrais paiements arrivent, mais les commandes sont marquées « test ». Supprime le mode test (Paramètres, en bas).', '/admin/shop/general')
         : keyMode(env) === 'test' && !testOk ? item('bad', 'Clé de test alors que le mode test est supprimé', 'Les clients ne peuvent pas vraiment payer : mets la clé réelle (sk_live_…) dans Cloudflare.')
           : testOk ? item('info', 'Mode test actif', 'Les paiements passent par la clé de test Stripe : aucun argent réel. Normal tant que la boutique n\'est pas lancée.') : item('ok', 'Paiements réels activés'),
+      sellerMissing(s).length ? item('warn', 'Identité du vendeur incomplète', `Elle figure sur tes factures. Manque : ${sellerMissing(s).join(', ')}.`, '/admin/shop/general#seller') : item('ok', 'Identité du vendeur sur les factures'),
     ] },
     { title: 'E-mails', items: [
       isEmailConfigured(env) ? item('ok', 'Brevo est relié') : item('bad', 'Les e-mails ne partent pas', 'La clé Brevo manque dans Cloudflare.', '/admin/notifications/settings'),
@@ -95,21 +83,8 @@ export async function healthData(c) {
       push?.n ? item('ok', `${plural(push.n, 'appareil reçoit', 'appareils reçoivent')} les notifications`, '', '/admin/notifications/devices') : item('info', 'Aucun appareil ne reçoit de notification', 'Active-les sur ton téléphone pour être prévenue à chaque commande.', '/admin/notifications/devices'),
     ] },
   ];
-  const done = manualDone(s);
-  const launch = [
-    { key: 'stripe_live', auto: true, ok: keyMode(env) === 'live', label: 'Clé Stripe réelle', detail: keyMode(env) === 'live' ? '' : 'La clé « live » de Stripe (sk_live_… et pk_live_…) remplace la clé de test dans Cloudflare, avec le webhook réel. À faire juste avant de supprimer le mode test.' },
-    { key: 'test', auto: true, ok: !testOk, label: 'Mode test supprimé', detail: 'Une fois la clé Stripe réelle en place (Paramètres, Zone de danger).' },
-    { key: 'testorders', auto: true, ok: !testOrders?.n, label: 'Commandes de test supprimées', detail: testOrders?.n ? `Il en reste ${testOrders.n}. Puis la numérotation repart de #100.` : '' },
-    { key: 'demo', auto: true, ok: !demo.orders && !demo.products, label: 'Données de démonstration supprimées', detail: demo.orders || demo.products ? 'Bouton dans Postmark → Réglages.' : '', href: '/admin/postmark/settings' },
-    { key: 'carriers', auto: true, ok: carriers > 0 && !freeOnly, label: 'Vrais prix de livraison', detail: '', href: '/admin/shop/shipping' },
-    { key: 'real_label', ok: Boolean(done.real_label), label: MANUAL.real_label[0], detail: MANUAL.real_label[1] },
-    { key: 'seller', auto: true, ok: !sellerMissing(s).length, label: 'Identité du vendeur pour les factures', detail: sellerMissing(s).length ? `Manque : ${sellerMissing(s).join(', ')}.` : '', href: '/admin/shop/general#seller' },
-    { key: 'legal_identity', ok: Boolean(done.legal_identity), label: MANUAL.legal_identity[0], detail: MANUAL.legal_identity[1] },
-    { key: 'domain', auto: true, ok: onDomain, label: 'Boutique sur ton nom de domaine', detail: onDomain ? '' : 'Menu Domaine (le jour de la bascule).', href: '/admin/domain' },
-    { key: 'search_console', ok: Boolean(done.search_console), label: MANUAL.search_console[0], detail: MANUAL.search_console[1] },
-  ];
   const all = groups.flatMap((g) => g.items);
-  return { groups, launch, bad: all.filter((i) => i.state === 'bad').length, warn: all.filter((i) => i.state === 'warn').length };
+  return { groups, bad: all.filter((i) => i.state === 'bad').length, warn: all.filter((i) => i.state === 'warn').length };
 }
 
 // Nombre de points à vérifier (pour la cloche), gardé 10 min en mémoire
@@ -135,33 +110,13 @@ export const healthView = (d) => html`
   </section>
   <div class="hl-grid">
     ${d.groups.map((g) => html`<section class="card"><h2>${g.title}</h2><ul class="hl-list">${g.items.map(row)}</ul></section>`)}
-  </div>
-  <section class="card">
-    <h2>Avant la vraie mise en ligne</h2>
-    <p class="hint">Les points marqués « automatique » se cochent tout seuls. Coche les autres quand c'est fait.</p>
-    <ul class="hl-list hl-launch">
-      ${d.launch.map((l) => html`<li class="hl-row ${l.ok ? 'hl-ok' : 'hl-todo'}">
-        ${l.auto ? html`<span class="hl-ic">${icon(l.ok ? 'check' : 'clock')}</span>`
-          : html`<form method="post" action="/admin/health/launch"><input type="hidden" name="key" value="${l.key}">
-            <button type="submit" class="hl-tick ${l.ok ? 'on' : ''}" aria-pressed="${l.ok ? 'true' : 'false'}" title="${l.ok ? 'Décocher' : 'Cocher'}">${icon('check')}</button></form>`}
-        <div><span class="hl-t"><b>${l.label}</b>${l.auto ? html`<span class="badge b-grey">automatique</span>` : ''}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}</div>
-        ${l.href && !l.ok ? html`<a class="btn small" href="${l.href}">Voir</a>` : ''}</li>`)}
-    </ul>
-  </section>`;
+  </div>`;
 
 export function healthRoutes(admin, page) {
   admin.get('/health', async (c) => {
     const d = await healthData(c);
     cache = { at: Date.now(), n: d.bad + d.warn };
     return page(c, { title: 'Santé de la boutique', active: 'pulse', body: healthView(d) });
-  });
-  admin.post('/health/launch', async (c) => {
-    const key = String((await c.req.parseBody()).key || '');
-    if (!MANUAL[key]) return c.redirect('/admin/health', 303);
-    const done = manualDone(c.get('settings') || {});
-    if (done[key]) delete done[key]; else done[key] = new Date().toISOString().slice(0, 10);
-    await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('launch_done', ?)").bind(JSON.stringify(done)).run();
-    return c.redirect('/admin/health', 303);
   });
 }
 
