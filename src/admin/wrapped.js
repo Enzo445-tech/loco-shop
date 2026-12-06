@@ -28,13 +28,19 @@ function parisParts(s) {
 }
 const longDay = (day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1].toLowerCase()}`;
 
-// Année proposée sur l'accueil : en janvier, l'année qui vient de finir
+// Encart de l'accueil :
+// - décembre : aperçu de l'année en cours (masquable tout de suite)
+// - janvier : bilan complet de l'année finie (impossible à masquer avant le 8 : au moins une semaine)
 export function wrappedNotice(settings, today = parisDay()) {
-  if (today.slice(5, 7) !== '01') return null;
-  const year = Number(today.slice(0, 4)) - 1;
-  const canHide = Number(today.slice(8, 10)) >= 8; // reste affiché au moins une semaine
-  if (canHide && settings.wrapped_hidden === String(year)) return null;
-  return { year, canHide };
+  const m = today.slice(5, 7); const day = Number(today.slice(8, 10)); const y = Number(today.slice(0, 4));
+  if (m === '12') {
+    if (settings.wrapped_hidden_preview === String(y)) return null;
+    return { year: y, mode: 'preview', canHide: true, daysLeft: 32 - day, progress: Math.round(((334 + day) / 365) * 100) };
+  }
+  if (m !== '01') return null;
+  const canHide = day >= 8;
+  if (canHide && settings.wrapped_hidden === String(y - 1)) return null;
+  return { year: y - 1, mode: 'full', canHide };
 }
 
 // ---------- Les chiffres de l'année ----------
@@ -181,19 +187,49 @@ function persona(d) {
 const hoursText = (h) => (h < 24 ? `${Math.max(1, Math.round(h))} h` : `${Math.round((h / 24) * 10) / 10} jours`.replace('.', ','));
 
 // ---------- Encart de l'accueil ----------
-export const wrappedBanner = (n) => (!n ? '' : html`
-  <section class="wr-banner">
-    <div class="wr-b-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+// Le décor et la phrase changent tout seuls chaque année (même année = même résultat)
+const BANNER_TITLES = [
+  (y) => `Ton LOCO Clothings Wrapped ${y} est là`, (y) => `${y}, l'année LOCO Clothings en story`,
+  (y) => `Ton année ${y} t'attend`, (y) => `LOCO Clothings Wrapped ${y} : le bilan complet`, (y) => `Rembobine ton année ${y}`,
+];
+const BANNER_TEXTS = [
+  'Ventes, produits stars, clients, pays, colis… toute ton année en une histoire animée.',
+  'Ton produit star, ton meilleur mois, tes clients les plus fidèles et ton profil de l\'année.',
+  'Chaque commande, chaque colis, chaque pays : ton année racontée en plein écran.',
+];
+export const wrappedBanner = (n) => {
+  if (!n) return '';
+  const v = n.year % 4; // décor de l'année
+  if (n.mode === 'preview') {
+    return html`
+  <section class="wr-banner wr-preview wr-v${v}">
     <div class="wr-b-txt">
-      <span class="wr-b-kicker">Disponible maintenant</span>
-      <h2>Ton LOCO Clothings Wrapped ${n.year}</h2>
-      <p>Ventes, produits stars, clients, pays, colis… toute ton année en une histoire animée.</p>
+      <span class="wr-b-kicker">Aperçu · bilan complet le 1er janvier</span>
+      <h2>Ton Wrapped ${n.year} se prépare</h2>
+      <p>Jette un œil à ton année jusqu'ici. La version complète arrive dans ${n.daysLeft} jour${n.daysLeft > 1 ? 's' : ''}, avec une notification sur ton téléphone.</p>
+      <div class="wr-b-prog" aria-label="Année écoulée à ${n.progress} %"><i style="width:${n.progress}%"></i></div>
+    </div>
+    <div class="wr-b-act">
+      <span class="wr-b-count"><b>J-${n.daysLeft}</b><small>avant le bilan</small></span>
+      <a class="wr-b-go" href="/admin/wrapped?year=${n.year}">Voir l'aperçu ${icon('next')}</a>
+      <form method="post" action="/admin/wrapped/hide"><input type="hidden" name="year" value="${n.year}"><input type="hidden" name="mode" value="preview"><button class="wr-b-hide" type="submit">Masquer</button></form>
+    </div>
+  </section>`;
+  }
+  return html`
+  <section class="wr-banner wr-full wr-v${v}">
+    <div class="wr-b-bg" aria-hidden="true"><i></i><i></i><i></i><span class="wr-b-year">${n.year}</span></div>
+    <div class="wr-b-txt">
+      <span class="wr-b-kicker">Bilan complet · disponible maintenant</span>
+      <h2>${BANNER_TITLES[n.year % BANNER_TITLES.length](n.year)}</h2>
+      <p>${BANNER_TEXTS[n.year % BANNER_TEXTS.length]}</p>
     </div>
     <div class="wr-b-act">
       <a class="wr-b-go" href="/admin/wrapped?year=${n.year}">Voir mon Wrapped ${icon('next')}</a>
       ${n.canHide ? html`<form method="post" action="/admin/wrapped/hide"><input type="hidden" name="year" value="${n.year}"><button class="wr-b-hide" type="submit">Masquer</button></form>` : ''}
     </div>
-  </section>`);
+  </section>`;
+};
 
 // ---------- Page plein écran ----------
 const wrappedPage = (d, logo) => html`<!doctype html>
@@ -204,7 +240,7 @@ const wrappedPage = (d, logo) => html`<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#000000">
 <title>LOCO Clothings Wrapped ${d.year}</title>
-<link rel="stylesheet" href="/admin-assets/wrapped.css?v=1">
+<link rel="stylesheet" href="/admin-assets/wrapped.css?v=2">
 </head>
 <body>
 <main class="wr" data-wrapped>
@@ -221,7 +257,7 @@ const wrappedPage = (d, logo) => html`<!doctype html>
   </div>
 </main>
 <script type="application/json" id="wr-data">${raw(JSON.stringify(d).replace(/</g, '\\u003c'))}</script>
-<script src="/admin-assets/wrapped.js?v=1" defer></script>
+<script src="/admin-assets/wrapped.js?v=2" defer></script>
 </body>
 </html>`;
 
@@ -237,7 +273,8 @@ export function wrappedRoutes(admin) {
   admin.post('/wrapped/hide', async (c) => {
     const f = await c.req.parseBody();
     const y = parseInt(String(f.year || ''), 10);
-    if (y >= 2020 && y <= 2100) await c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('wrapped_hidden', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(y)).run();
+    const key = f.mode === 'preview' ? 'wrapped_hidden_preview' : 'wrapped_hidden';
+    if (y >= 2020 && y <= 2100) await c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, String(y)).run();
     return c.redirect('/admin');
   });
 }

@@ -29,6 +29,46 @@
   };
   const yr = String(D.year);
   const sofar = D.current;
+  const daysLeft = sofar ? Math.max(0, Math.ceil((Date.parse(`${D.year + 1}-01-01T00:00:00+01:00`) - Date.now()) / 864e5)) : 0;
+
+  // ---------- Design automatique de l'année ----------
+  // Tout est tiré au sort à partir de l'année : la même année donne toujours le même Wrapped,
+  // une autre année donne d'autres couleurs, fonds, emplacements, phrases et éléments graphiques.
+  const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const R = rng(Math.imul(D.year ^ 0x9e3779b9, 0x85ebca6b)); for (let i = 0; i < 12; i++) R(); // années voisines bien différentes
+  const pick = (arr) => arr[Math.floor(R() * arr.length)];
+  const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const PALETTES = [
+    { name: 'noir', dk: '#000000', lt: '#ffffff', mid: '#8a8a8a' },
+    { name: 'creme', dk: '#0e0d0b', lt: '#f3efe6', mid: '#9b9487' },
+    { name: 'graphite', dk: '#1b1c1e', lt: '#e9eaeb', mid: '#7d8186' },
+    { name: 'argent', dk: '#050505', lt: '#d9dbde', mid: '#a4a8ad' },
+    { name: 'encre', dk: '#0a0b10', lt: '#fbfbfb', mid: '#6f7383' },
+  ];
+  const T = {
+    pal: PALETTES[D.year % PALETTES.length], // change chaque année, sans répétition sur 5 ans
+    numbers: pick(['solid', 'outline', 'shadow']),
+    display: pick(['sans', 'sans', 'mono']),
+    intro: ['stack', 'split', 'side'][D.year % 3], // tourne chaque année
+    deco: shuffle(['cross', 'dots', 'spark', 'circle', 'bars']).slice(0, 2),
+    trans: ['slide', 'zoom', 'fade'][(D.year + Math.floor(D.year / 3)) % 3],
+    confetti: pick(['rect', 'round', 'line']),
+    invStart: R() < 0.5 ? 0 : 1,
+    bgs: shuffle(['blobs', 'rings', 'grid', 'rays', 'blobs', 'rings']),
+  };
+  const rootEl = document.documentElement;
+  rootEl.style.setProperty('--dk', T.pal.dk); rootEl.style.setProperty('--lt', T.pal.lt); rootEl.style.setProperty('--mid', T.pal.mid);
+  if (sofar) { const b = root.querySelector('.wr-brand b'); if (b) b.textContent += ' · Aperçu'; }
+  root.classList.add(`num-${T.numbers}`, `disp-${T.display}`, `tr-${T.trans}`, `pal-${T.pal.name}`);
+  // Phrases : une variante par année (clé + année)
+  const say = (key, ...variants) => { let h = D.year; for (const c of key) h = (h * 31 + c.charCodeAt(0)) | 0; return variants[Math.abs(h) % variants.length]; };
+  const decoHtml = () => {
+    const type = pick(T.deco); const n = 4 + Math.floor(R() * 4);
+    return `<div class="deco deco-${type}">${Array.from({ length: n }, () => {
+      const edge = R() < 0.5; const x = edge ? (R() < 0.5 ? 3 + R() * 14 : 83 + R() * 14) : R() * 96; const y = edge ? 8 + R() * 84 : (R() < 0.5 ? 9 + R() * 10 : 84 + R() * 12);
+      return `<i style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--s:${(0.6 + R() * 1.2).toFixed(2)};--t:${(4 + R() * 6).toFixed(1)}s;--r:${Math.floor(R() * 90)}deg"></i>`;
+    }).join('')}</div>`;
+  };
 
   // ---------- Les diapositives ----------
   const S = [];
@@ -37,8 +77,8 @@
   add({ bg: BG.marquee('LOCO CLOTHINGS WRAPPED'), cls: 'intro', confetti: true, time: 6000, html: `
     ${logo ? `<div class="logo in blur" ${d(0.1)}><img src="${esc(logo)}" alt=""></div>` : ''}
     <p class="k in" ${d(0.3)}>LOCO Clothings Wrapped</p>
-    <h1 class="yr intro-y">${[...yr].map((c, i) => `<span style="animation-delay:${0.45 + i * 0.12}s">${c}</span>`).join('')}</h1>
-    <p class="p in" ${d(1.1)}>${sofar ? 'Ton année jusqu\'ici, en chiffres et en souvenirs.' : 'Ton année, en chiffres et en souvenirs.'}</p>`, after: '<div class="tap">Touche pour continuer</div>' });
+    <h1 class="yr intro-y intro-${T.intro}">${T.intro === 'split' ? `<span style="animation-delay:.45s">${yr.slice(0, 2)}</span><span class="o" style="animation-delay:.7s">${yr.slice(2)}</span>` : [...yr].map((c, i) => `<span style="animation-delay:${0.45 + i * 0.12}s">${c}</span>`).join('')}</h1>
+    <p class="p in" ${d(1.1)}>${sofar ? say('intro-p', 'Aperçu de ton année jusqu\'ici. Le bilan complet arrive le 1er janvier.', 'Ton année n\'est pas finie, mais on peut déjà jeter un œil.') : say('intro', 'Ton année, en chiffres et en souvenirs.', 'Douze mois de LOCO Clothings, rembobinés.', 'Une année entière. Une seule histoire.', 'Prends deux minutes. C\'est ton année.')}</p>`, after: '<div class="tap">Touche pour continuer</div>' });
 
   if (!D.orders) {
     add({ bg: BG.rings, inv: true, html: `
@@ -47,13 +87,13 @@
       <p class="p in" ${d(0.6)}>Chaque grande marque commence par une page blanche. La tienne se remplit maintenant.</p>` });
   } else {
     if (D.first) add({ bg: BG.grid, html: `
-      <p class="k in" ${d(0.1)}>Tout a commencé le</p>
+      <p class="k in" ${d(0.1)}>${say('first', 'Tout a commencé le', 'Le coup d\'envoi', 'Première vente de l\'année', 'Le jour où tout est reparti')}</p>
       <p class="big mid in pop" ${d(0.35)}>${esc(D.first.label)}</p>
       <p class="p in" ${d(0.9)}>Première commande de l'année : <b>${esc(D.first.number)}</b>${D.first.name ? `, passée par <b>${esc(D.first.name)}</b>` : ''}${D.first.country ? ` (${esc(D.first.country)})` : ''}.</p>
-      <p class="p in" ${d(1.3)}>La suite, tu la connais. Ou pas encore. On regarde ?</p>` });
+      <p class="p in" ${d(1.3)}>${say('first2', 'La suite, tu la connais. Ou pas encore. On regarde ?', 'Le premier colis d\'une longue série.', 'Et ce n\'était que le début.')}</p>` });
 
     add({ bg: BG.blobs, inv: true, confetti: true, html: `
-      <p class="k in" ${d(0.1)}>${sofar ? 'Cette année, tu as déjà encaissé' : 'En ' + yr + ', tu as encaissé'}</p>
+      <p class="k in" ${d(0.1)}>${sofar ? 'Cette année, tu as déjà encaissé' : say('rev', 'En ' + yr + ', tu as encaissé', 'Le compteur de l\'année affiche', 'Ton chiffre ' + yr, 'Au total, ' + yr + ' t\'a rapporté')}</p>
       <p class="big in pop" ${d(0.3)}>${count(D.revenue, 'eur')}</p>
       <p class="p in" ${d(1.4)}><b>${plural(D.orders, 'commande', 'commandes')}</b> · <b>${plural(D.items, 'article vendu', 'articles vendus')}</b></p>
       <p class="p in" ${d(1.8)}>Panier moyen : <b>${eur(D.avg)}</b>.</p>` });
@@ -61,22 +101,22 @@
     if (D.bestMonth) {
       const max = Math.max(1, ...D.months.map((m) => m.cents));
       add({ bg: BG.grid, time: 8000, html: `
-        <p class="k in" ${d(0.1)}>Ton meilleur mois</p>
+        <p class="k in" ${d(0.1)}>${say('month', 'Ton meilleur mois', 'Le mois qui a tout cassé', 'Le mois le plus chargé')}</p>
         <h2 class="h in" ${d(0.3)}>${esc(D.bestMonth.name)}</h2>
         <p class="p in" ${d(0.5)}><b>${eur(D.bestMonth.cents)}</b> en ${plural(D.bestMonth.n, 'commande', 'commandes')}.</p>
         <div class="months">${D.months.map((m, i) => `<div class="${m.name === D.bestMonth.name ? 'best' : ''}"><i style="--h:${Math.max(2, Math.round((m.cents / max) * 100))}%;--d:${0.6 + i * 0.07}s"></i><span>${esc(m.label)}</span></div>`).join('')}</div>` });
     }
 
     if (D.record) add({ bg: BG.rays, inv: true, html: `
-      <p class="k in" ${d(0.1)}>Ta journée record</p>
+      <p class="k in" ${d(0.1)}>${say('rec', 'Ta journée record', 'Le jour de tous les records', 'Une journée à part')}</p>
       <p class="big mid in pop" ${d(0.3)}>${esc(D.record.label)}</p>
       <p class="p in" ${d(0.9)}><b>${eur(D.record.cents)}</b> en une seule journée, ${plural(D.record.n, 'commande', 'commandes')}.</p>
-      <p class="p in" ${d(1.3)}>Ce jour-là, le site a chauffé.</p>` });
+      <p class="p in" ${d(1.3)}>${say('rec2', 'Ce jour-là, le site a chauffé.', 'Les notifications n\'ont pas arrêté de sonner.', 'Un jour à marquer d\'une croix.')}</p>` });
 
     if (D.peakHour !== null) {
       const hrs = Array.from({ length: 24 }, (_, h) => h);
       add({ bg: BG.rings, html: `
-        <p class="k in" ${d(0.1)}>Le moment préféré de tes clients</p>
+        <p class="k in" ${d(0.1)}>${say('peak', 'Le moment préféré de tes clients', 'L\'heure de pointe', 'Quand tes clients craquent')}</p>
         <div class="clock in" ${d(0.2)}>${hrs.map((h) => `<i class="${h === D.peakHour ? 'peak' : ''}" style="--h:${h === D.peakHour ? 44 : 10 + ((h * 37) % 22)}px;--d:${0.4 + h * 0.03}s;transform:rotate(${h * 15 + 180}deg) translateY(58px)"></i>`).join('')}<b>${String(D.peakHour).padStart(2, '0')} h</b></div>
         <h2 class="h in center" ${d(1)}>Le ${esc(D.peakDay)}, vers ${D.peakHour} h</h2>
         <p class="p in center" ${d(1.3)}>${D.peakHour >= 22 || D.peakHour < 6 ? 'Tes clients font leur shopping au lit. Respect.' : D.peakHour < 12 ? 'Le matin, avant tout le monde. Tes clients sont matinaux.' : D.peakHour < 18 ? 'En pleine journée. Pause déjeuner ou pause travail ? On ne dira rien.' : 'En soirée, une fois la journée terminée.'}</p>` });
@@ -86,7 +126,7 @@
       const p = D.products[0];
       const ring = `${p.name} · Produit star ${yr} · `.toUpperCase();
       add({ bg: BG.blobs, inv: true, confetti: true, html: `
-        <p class="k in center" ${d(0.1)}>Ton produit star</p>
+        <p class="k in center" ${d(0.1)}>${say('star', 'Ton produit star', 'L\'incontournable de l\'année', 'Le préféré de tes clients', 'Numéro un, sans discussion')}</p>
         <div class="hero-wrap in pop" ${d(0.25)}>
           <div class="hero-photo">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}</div>
           <svg class="spin-text" viewBox="0 0 100 100"><defs><path id="wr-c" d="M50,50 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs><text><textPath href="#wr-c" textLength="287" lengthAdjust="spacing">${esc(ring.length < 30 ? ring + ring : ring.slice(0, 60))}</textPath></text></svg>
@@ -99,12 +139,12 @@
       const max = D.products[0].qty || 1;
       add({ bg: BG.grid, time: 8000, html: `
         <p class="k in" ${d(0.1)}>Ton top ${D.products.length}</p>
-        <h2 class="h in" ${d(0.25)}>Les plus vendus</h2>
+        <h2 class="h in" ${d(0.25)}>${say('top', 'Les plus vendus', 'Le podium (et un peu plus)', 'Ceux qui partaient le plus vite')}</h2>
         <ol class="rank">${D.products.map((p, i) => `<li class="in left" ${d(0.5 + (D.products.length - 1 - i) * 0.35)}><span class="n">${i + 1}</span>${p.image ? `<img src="${esc(p.image)}" alt="">` : '<img alt="">'}<span class="t"><b>${esc(p.name)}</b><small>${plural(p.qty, 'vendu', 'vendus')} · ${eur(p.cents)}</small><i class="bar" style="--w:${Math.round((p.qty / max) * 100)}%;--d:${1.2 + i * 0.1}s"></i></span></li>`).join('')}</ol>` });
     }
 
     if (D.customers) add({ bg: BG.rings, inv: true, html: `
-      <p class="k in" ${d(0.1)}>Ta communauté</p>
+      <p class="k in" ${d(0.1)}>${say('comm', 'Ta communauté', 'Ceux qui portent LOCO Clothings', 'La famille s\'agrandit')}</p>
       <p class="big in pop" ${d(0.3)}>${count(D.customers)}</p>
       <h2 class="h in" ${d(0.8)}>${D.customers > 1 ? 'clients ont craqué' : 'client a craqué'}</h2>
       <div class="grid2">
@@ -115,8 +155,8 @@
 
     if (D.countries.length) {
       const max = D.countries[0].n || 1;
-      add({ bg: BG.marquee(D.countries.map((c) => c.name).join(' · ')), time: 8000, html: `
-        <p class="k in" ${d(0.1)}>La marque a voyagé</p>
+      add({ bg: BG.marquee(D.countries.map((c) => c.name).join(' · ')), keepBg: true, time: 8000, html: `
+        <p class="k in" ${d(0.1)}>${say('ctry', 'La marque a voyagé', 'Passeport tamponné', 'LOCO Clothings dans le monde')}</p>
         <p class="big in pop" ${d(0.3)}>${count(D.countryCount)}</p>
         <h2 class="h in" ${d(0.7)}>${D.countryCount > 1 ? 'pays livrés' : 'pays livré'}</h2>
         <ol class="rank">${D.countries.map((c, i) => `<li class="in left" ${d(1 + i * 0.2)}><span class="n">${i + 1}</span>${flag(c.code)}<span class="t"><b>${esc(c.name)}</b><small>${plural(c.n, 'commande', 'commandes')}</small><i class="bar" style="--w:${Math.round((c.n / max) * 100)}%;--d:${1.4 + i * 0.15}s"></i></span></li>`).join('')}</ol>` });
@@ -124,7 +164,7 @@
   }
 
   if (D.visits) add({ bg: BG.blobs, inv: true, html: `
-    <p class="k in" ${d(0.1)}>Ta vitrine en ligne</p>
+    <p class="k in" ${d(0.1)}>${say('vis', 'Ta vitrine en ligne', 'Ils sont passés voir', 'Côté site')}</p>
     <p class="big in pop" ${d(0.3)}>${count(D.visits)}</p>
     <h2 class="h in" ${d(0.8)}>visites sur le site</h2>
     <p class="p in" ${d(1.1)}><b>${num(D.views)}</b> pages vues${D.visitorCountries > 1 ? `, depuis <b>${D.visitorCountries} pays</b>` : ''}.${D.conversion !== null && D.orders ? ` <b>${D.conversion.toLocaleString('fr-FR')} %</b> des visites ont fini en commande.` : ''}</p>
@@ -135,7 +175,7 @@
   if (D.shipped) {
     const c = D.carriers; const tot = c.mr + c.col;
     add({ bg: BG.rays, html: `
-      <p class="k in" ${d(0.1)}>Côté préparation</p>
+      <p class="k in" ${d(0.1)}>${say('ship', 'Côté préparation', 'Scotch, cartons, étiquettes', 'Dans les coulisses de l\'expédition')}</p>
       <p class="big in pop" ${d(0.3)}>${count(D.shipped)}</p>
       <h2 class="h in" ${d(0.7)}>${D.shipped > 1 ? 'colis emballés et envoyés' : 'colis emballé et envoyé'}</h2>
       ${D.avgShipH !== null ? `<p class="p in" ${d(1)}>Délai moyen entre le paiement et l'envoi : <b>${hours(D.avgShipH)}</b>. ${D.fast ? `<b>${Math.round((D.fast / Math.max(1, D.shipped)) * 100)} %</b> sont partis en moins de 48 h.` : ''}</p>` : ''}
@@ -151,7 +191,7 @@
   if (D.orders) extras.push([num(D.returns), D.returns > 1 ? 'demandes de retour' : 'demande de retour']);
   if (extras.length >= 2) add({ bg: BG.grid, inv: true, html: `
     <p class="k in" ${d(0.1)}>Les coulisses</p>
-    <h2 class="h in" ${d(0.25)}>Tout ce qu'on ne voit pas</h2>
+    <h2 class="h in" ${d(0.25)}>${say('back', 'Tout ce qu\'on ne voit pas', 'Les petits chiffres qui comptent', 'Ce que personne ne voit')}</h2>
     <div class="grid2">${extras.slice(0, 6).map(([v, l], i) => `<div class="cell in pop" ${d(0.5 + i * 0.18)}><b>${v}</b><span>${l}</span></div>`).join('')}</div>` });
 
   add({ bg: BG.rings, cls: 'persona', confetti: true, html: `
@@ -172,11 +212,22 @@
       <p class="rbig">${esc(D.persona.name)}</p>
       <dl>${recap.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </div>
-    <p class="p in" ${d(0.8)} style="margin-top:16px">${sofar ? 'L\'année n\'est pas finie. Le vrai bilan arrive le 1er janvier.' : 'Merci pour cette année. On fait encore mieux en ' + (D.year + 1) + ' ?'}</p>
+    <p class="p in" ${d(0.8)} style="margin-top:16px">${sofar ? `Ce n\'est qu\'un aperçu : le bilan complet arrive le 1er janvier${daysLeft ? `, dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}` : ''}.` : say('end', 'Merci pour cette année. On fait encore mieux en ' + (D.year + 1) + ' ?', 'Rendez-vous l\'année prochaine pour le prochain chapitre.', (D.year + 1) + ' commence maintenant. À toi de jouer.')}</p>
     <div class="btns in" ${d(1.1)}><button type="button" data-replay>Revoir</button><a class="solid" href="/admin">Retour à l'admin</a></div>` });
 
+  // ---------- Construction : fonds, couleurs inversées, emplacements et décor tirés selon l'année ----------
+  S.forEach((sl, i) => {
+    if (i === 0) { sl.bg = R() < 0.5 ? sl.bg : BG[pick(['rings', 'rays', 'blobs'])]; return; }
+    if (i === S.length - 1) return;
+    if (!sl.keepBg) sl.bg = BG[T.bgs[i % T.bgs.length]];
+    sl.inv = (i + T.invStart) % 2 === 0;
+    const al = sl.cls && /persona|intro/.test(sl.cls) ? '' : pick(['', '', 'al-top', 'al-bottom', 'al-center']);
+    sl.cls = `${sl.cls || ''} ${al}`.trim();
+    sl.deco = R() < 0.75;
+  });
+
   // ---------- Construction ----------
-  stage.innerHTML = S.map((s) => `<section class="sl ${s.inv ? 'inv' : ''}">${s.bg || ''}<div class="grain"></div>${s.confetti ? '<canvas class="confetti"></canvas>' : ''}<div class="${s.cls || ''}" style="position:relative;z-index:2">${s.html}</div>${s.after || ''}</section>`).join('');
+  stage.innerHTML = S.map((s) => `<section class="sl ${s.inv ? 'inv' : ''} ${(s.cls || '').split(' ').filter((c) => c.startsWith('al-')).join(' ')}">${s.bg || ''}${s.deco ? decoHtml() : ''}<div class="grain"></div>${s.confetti ? '<canvas class="confetti"></canvas>' : ''}<div class="${s.cls || ''}" style="position:relative;z-index:2">${s.html}</div>${s.after || ''}</section>`).join('');
   barsEl.innerHTML = S.map(() => '<span><i></i></span>').join('');
   const slides = [...stage.children];
   const bars = [...barsEl.children];
@@ -207,13 +258,15 @@
     const P = Array.from({ length: 110 }, () => ({
       x: r.width / 2 + (Math.random() - 0.5) * 60, y: r.height * 0.55,
       vx: (Math.random() - 0.5) * 11, vy: -6 - Math.random() * 11, s: 4 + Math.random() * 6,
-      a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, c: Math.random() < 0.5 ? (dark ? '#000' : '#fff') : '#888',
+      a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, c: Math.random() < 0.5 ? (dark ? T.pal.dk : T.pal.lt) : T.pal.mid,
     }));
     const t0 = performance.now();
     const frame = (t) => {
       ctx.clearRect(0, 0, r.width, r.height);
       for (const p of P) { p.vy += 0.28; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); }
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+        if (T.confetti === 'round') { ctx.beginPath(); ctx.arc(0, 0, p.s / 2.6, 0, 7); ctx.fill(); } else if (T.confetti === 'line') ctx.fillRect(-p.s, -0.8, p.s * 2, 1.6); else ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+        ctx.restore(); }
       if (t - t0 < 3500 && sl.classList.contains('on')) requestAnimationFrame(frame); else ctx.clearRect(0, 0, r.width, r.height);
     };
     setTimeout(() => requestAnimationFrame(frame), 250);

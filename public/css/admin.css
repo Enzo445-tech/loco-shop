@@ -1531,20 +1531,49 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .gcs-where .hint { margin: 4px 0 0; }
 .label-card .label-cancel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line, #e3e3e3)}.label-card .label-cancel .hint{margin:8px 0 0}
 
-/* Encart « LOCO Clothings Wrapped » de l'accueil (janvier) */
-.wr-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; background: #000; color: #fff; border-radius: 14px; padding: 22px 24px; margin: 0 0 18px; }
+/* Encart « LOCO Clothings Wrapped » de l'accueil : aperçu (décembre) et bilan complet (janvier) */
+.wr-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-radius: 14px; padding: 22px 24px; margin: 0 0 18px; }
 .wr-banner > div { position: relative; z-index: 1; }
+.wr-b-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+.wr-banner h2 { margin: 6px 0 6px; font-size: 22px; color: inherit; }
+.wr-banner p { margin: 0; opacity: .8; font-size: 14px; max-width: 520px; }
+.wr-b-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wr-b-go { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 11px 18px; font-weight: 600; text-decoration: none; }
+.wr-b-go svg { width: 16px; height: 16px; }
+.wr-b-hide { background: transparent; border: 1px solid currentColor; color: inherit; opacity: .7; border-radius: 999px; padding: 10px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+
+/* Aperçu de décembre : carte claire, barre de l'année, compte à rebours */
+.wr-preview { background: #fff; color: #111; border: 1px solid #111; }
+.wr-preview .wr-b-go { background: #111; color: #fff; }
+.wr-b-prog { height: 4px; background: #e5e5e5; border-radius: 4px; margin-top: 14px; max-width: 420px; overflow: hidden; }
+.wr-b-prog i { display: block; height: 100%; background: #111; border-radius: 4px; animation: wr-b-grow 1.6s cubic-bezier(.2,.8,.2,1); }
+@keyframes wr-b-grow { from { width: 0 !important; } }
+.wr-b-count { display: flex; flex-direction: column; align-items: center; padding: 0 10px; }
+.wr-b-count b { font-size: 26px; letter-spacing: -.03em; line-height: 1; }
+.wr-b-count small { font-size: 11px; opacity: .6; }
+.wr-preview.wr-v1 { border-style: dashed; }
+.wr-preview.wr-v2 { background: #f4f4f2; border-color: #d8d8d4; }
+.wr-preview.wr-v3 { border-width: 2px; }
+
+/* Bilan complet de janvier : fond noir animé, décor différent selon l'année */
+.wr-full { background: #000; color: #fff; }
+.wr-full .wr-b-go { background: #fff; color: #000; }
 .wr-b-bg { position: absolute !important; inset: 0; z-index: 0 !important; pointer-events: none; }
 .wr-b-bg i { position: absolute; width: 260px; height: 260px; border-radius: 50%; filter: blur(40px); background: #fff; opacity: .14; animation: wr-b-float 8s ease-in-out infinite alternate; }
 .wr-b-bg i:nth-child(1) { left: -60px; top: -120px; }
 .wr-b-bg i:nth-child(2) { right: 10%; top: -60px; background: #999; opacity: .22; animation-duration: 10s; }
 .wr-b-bg i:nth-child(3) { left: 40%; bottom: -160px; animation-duration: 12s; }
+.wr-b-year { position: absolute; right: -10px; bottom: -38px; font-size: 150px; font-weight: 800; letter-spacing: -.06em; line-height: 1; color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,.16); }
 @keyframes wr-b-float { to { transform: translate(60px, 30px) scale(1.2); } }
-.wr-b-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
-.wr-banner h2 { margin: 6px 0 6px; font-size: 22px; color: #fff; }
-.wr-banner p { margin: 0; opacity: .8; font-size: 14px; max-width: 520px; }
-.wr-b-act { display: flex; align-items: center; gap: 10px; }
-.wr-b-go { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #000; border-radius: 999px; padding: 11px 18px; font-weight: 600; text-decoration: none; }
-.wr-b-go svg { width: 16px; height: 16px; }
-.wr-b-hide { background: transparent; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 999px; padding: 10px 14px; cursor: pointer; font: inherit; font-size: 13px; }
-@media (prefers-reduced-motion: reduce) { .wr-b-bg i { animation: none; } }
+/* v1 : anneaux */
+.wr-full.wr-v1 .wr-b-bg i { filter: none; background: transparent; border: 1px solid rgba(255,255,255,.25); opacity: 1; animation-name: wr-b-pulse; }
+@keyframes wr-b-pulse { from { transform: scale(.7); opacity: .2; } to { transform: scale(1.3); opacity: .8; } }
+/* v2 : rayures en mouvement */
+.wr-full.wr-v2 .wr-b-bg { background: repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 14px, transparent 14px 34px); background-size: 200% 200%; animation: wr-b-stripes 12s linear infinite; }
+.wr-full.wr-v2 .wr-b-bg i { opacity: .08; }
+@keyframes wr-b-stripes { to { background-position: 100% 0; } }
+/* v3 : grille + année pleine */
+.wr-full.wr-v3 .wr-b-bg { background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); background-size: 28px 28px; }
+.wr-full.wr-v3 .wr-b-year { color: rgba(255,255,255,.08); -webkit-text-stroke: 0; left: 50%; right: auto; transform: translateX(-50%); }
+@media (max-width: 900px) { .wr-b-year { font-size: 110px; } .wr-b-count { display: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-b-bg, .wr-b-bg i, .wr-b-prog i { animation: none !important; } }
