@@ -122,7 +122,7 @@ export function domainRoutes(admin, page) {
   }));
 
   admin.post('/domain/forget', run(async (c) => {
-    await save(c.env.DB, { domain_name: null, domain_backup: null });
+    await save(c.env.DB, { domain_name: null, domain_backup: null, domain_live: null });
     return back(c);
   }));
 
@@ -133,7 +133,7 @@ export function domainRoutes(admin, page) {
     if (zone.status !== 'active') return back(c, "Cloudflare n'a pas encore vu les nouveaux serveurs de noms (étape 3). Réessaie un peu plus tard.");
     const backup = await connectSite(c.env, zone);
     // On garde la copie la plus ancienne (celle de l'ancien site), même si on bascule plusieurs fois
-    await save(c.env.DB, { domain_backup: s.domain_backup && s.domain_backup !== '[]' ? s.domain_backup : JSON.stringify(backup) });
+    await save(c.env.DB, { domain_backup: s.domain_backup && s.domain_backup !== '[]' ? s.domain_backup : JSON.stringify(backup), domain_live: '1' });
     return c.redirect('/admin/domain?ok=domain_connected', 303);
   }));
 
@@ -144,7 +144,7 @@ export function domainRoutes(admin, page) {
     let backup = [];
     try { backup = JSON.parse(s.domain_backup || '[]'); } catch { /* vide */ }
     await disconnectSite(c.env, zone, backup);
-    await save(c.env.DB, { domain_backup: null });
+    await save(c.env.DB, { domain_backup: null, domain_live: null });
     return c.redirect('/admin/domain?ok=domain_disconnected', 303);
   }));
 }

@@ -104,6 +104,14 @@ app.use('*', async (c, next) => {
     const u = new URL(c.req.url);
     return c.redirect(`https://${settings.domain_name}${u.pathname}${u.search}`, 301);
   }
+  // Domaine basculé : les pages publiques de l'ancienne adresse *.workers.dev renvoient vers le vrai domaine
+  // (admin, Postmark, API (webhook Stripe), fichiers et aperçu de l'éditeur restent servis aux deux adresses)
+  if (settings.domain_live === '1' && settings.domain_name && ['GET', 'HEAD'].includes(c.req.method) && !c.req.query('_preview')) {
+    const u = new URL(c.req.url);
+    if (u.hostname.endsWith('.workers.dev') && !/^\/(admin|admin-assets|postmark|api|media|js|css|fonts|vendor|img)(\/|$)/.test(u.pathname)) {
+      return c.redirect(`https://${settings.domain_name}${u.pathname}${u.search}`, 301);
+    }
+  }
   // Aperçu de la page « boutique fermée » dans l'éditeur
   if (p === '/__closed' && c.get('preview')) {
     return c.html(layout(c, { title: getClosed(settings).title, bare: true, bodyClass: 'is-closed', body: closedView(getClosed(settings), settings) }));

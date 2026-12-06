@@ -70,8 +70,9 @@ admin.use('*', async (c, next) => {
   if (!(await isLoggedIn(c))) return c.redirect('/admin/login', 303);
   if (c.req.method !== 'GET' && !sameOrigin(c)) return c.text('Forbidden', 403);
   // Adresse du site utilisée dans les e-mails (liens, logo) : celle où l'admin est ouverte (après la bascule : lococlothings.com)
-  const origin = new URL(c.req.url).origin;
   const s = c.get('settings') || {};
+  // Domaine basculé : toujours le vrai domaine, même si l'admin est ouverte sur l'ancienne adresse *.workers.dev
+  const origin = s.domain_live === '1' && s.domain_name ? `https://${s.domain_name}` : new URL(c.req.url).origin;
   if (origin.startsWith('https://') && s.site_url !== origin) {
     await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('site_url', ?)").bind(origin).run();
     s.site_url = origin;
