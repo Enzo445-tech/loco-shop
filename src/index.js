@@ -527,7 +527,7 @@ app.post('/api/sumup/webhook', async (c) => {
 });
 
 // ---------- Cartes cadeaux ----------
-const giftOn = async (c, st = c.get('settings')) => giftSettings(st).on || c.get('preview') || await isLoggedIn(c);
+const giftOn = async (c, st = c.get('settings')) => giftSettings(st).on || c.get('preview');
 app.get('/gift-card', async (c) => {
   if (!await giftOn(c)) return c.notFound();
   const settings = c.get('settings');

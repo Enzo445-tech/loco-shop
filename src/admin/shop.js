@@ -4,7 +4,7 @@ import { SELLER_KEYS } from '../invoices.js';
 import { holidayActive, RETURN_WINDOW_DAYS, TRANSIT_DAYS, returnExtension, usDate } from '../legal.js';
 import { html, raw } from 'hono/html';
 import { GRID_WEIGHTS, quote, quoteGrid, sendcloudConfigured, sendcloudReasonFr } from '../sendcloud.js';
-import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, ZONES } from '../shipping.js';
+import { cleanProfile, COUNTRIES, countriesOfZone, shippingProfile, testShippingOn, ZONES } from '../shipping.js';
 import { cleanCode } from '../promos.js';
 import { offersTabs } from './offers.js';
 import { createBackup, listBackups } from '../backup.js';
@@ -32,6 +32,7 @@ const shippingView = (s, { api }) => {
   return html`
   <header class="ph"><div><h1>Livraison</h1><p class="muted">Les transporteurs que tes clients peuvent choisir au paiement.</p></div>
     <button type="button" class="btn primary" data-ship-add>${icon('plus')}Ajouter un transporteur</button></header>
+  ${testShippingOn(s) ? html`<div class="flash warn ship-test">${icon('info')}<span><b>Livraison de test (sans étiquette)</b> : tant que le mode test est actif, tes clients voient aussi « Test delivery (no label) » à 0 € au paiement. Parfait pour passer des commandes d'essai sans acheter d'étiquette : tu les expédies à la main (« Marquer expédiée »). Elle disparaîtra toute seule quand tu cliqueras sur « Supprimer le mode test ».</span></div>` : ''}
   <form method="post" action="/admin/shop/settings" class="settings" data-ship-form>
     <input type="hidden" name="section" value="shipping">
     <input type="hidden" name="shipping_profile" value="${JSON.stringify(profile)}">

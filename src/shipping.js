@@ -182,8 +182,17 @@ export async function methodsFor(settings, country, weightG, subtotalCents, free
     }
     return { id: optionId(r.name), name: r.name, description: r.description, days: r.days, price_cents: free ? 0 : price, carrier: r.carrier, pickup: r.pickup };
   }));
-  return out.filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
+  const list = out.filter(Boolean).sort((a, b) => a.price_cents - b.price_cents);
+  if (testShippingOn(settings)) list.push(TEST_METHOD);
+  return list;
 }
+
+// Livraison de test : proposée seulement tant que le mode test est actif (paiements SumUp de test).
+// Elle disparaît d'elle-même avec « Supprimer le mode test » (payment_test_mode passe à 0).
+// Pas de transporteur : aucune étiquette, la commande s'expédie à la main (« Marquer expédiée »).
+export const TEST_METHOD_ID = 'test-delivery-no-label';
+const TEST_METHOD = { id: TEST_METHOD_ID, name: 'Test delivery (no label)', description: 'Test mode only. No parcel is sent.', days: '', price_cents: 0, carrier: '', pickup: false };
+export const testShippingOn = (settings) => settings?.payment_test_mode === '1' && !settings?.test_mode_removed;
 
 // Prix Sendcloud en direct : nombre (centimes), ou null (offre absente, Sendcloud injoignable ou non réglé)
 async function livePrice(settings, profile, r, country, weightG, env) {

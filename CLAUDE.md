@@ -375,10 +375,15 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Calendrier « Send on »** maison (à sa demande, celui du navigateur n'était pas beau) : champ caché `send_on` + bouton (« Today » ou « Sunday, 13 December 2026 ») qui ouvre un calendrier noir et blanc (`datePicker()` dans `giftcard.js`, styles `.gdp-*` dans `site.css`) : lundi en premier, jours hors période grisés (aujourd'hui → +1 an), flèches du clavier, Entrée, Échap, bouton « Today ». Champs de la page d'achat espacés (`.gb-form .field` 22 px).
    - Tests en local : `SUMUP_API_BASE` (facultatif, nouveau) = faux SumUp (ex. petit serveur Node sur 8797) ; `BREVO_API_BASE` pour les e-mails. 30 tests API + course à 4 paiements + parcours admin réussis. **Pas encore testé avec un vrai paiement SumUp** (mode test).
 
+48. **Retouches du 6 décembre 2026** :
+   - **Désactiver les cartes cadeaux marche vraiment** : avant, l'admin connectée voyait toujours la carte (tuile, menu, page), donc décocher semblait sans effet. `giftOn()` (`src/index.js`) = réglage `gift_cards_on` **ou aperçu de l'éditeur** seulement. La case « Proposer les cartes cadeaux sur le site » s'enregistre dès le clic (`data-submit-on-change`, générique, dans `admin.js`). « Voir la page » ouvre `/gift-card?_preview=1`. Les cartes déjà vendues restent utilisables au paiement.
+   - **Livraison de test (sans étiquette)** : tant que `payment_test_mode = 1` (et pas `test_mode_removed`), `methodsFor()` ajoute « Test delivery (no label) » à 0 € (`TEST_METHOD`, id `test-delivery-no-label`, sans transporteur → pas de carte Étiquette, expédition à la main). Disparaît tout seul avec « Supprimer le mode test ». Encadré d'explication en haut de Réglages → Livraison.
+   - admin.js v=33.
+
 ## Où on en est (fin de la session du 3 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » est **en ligne** sur le site de test, **enregistré sur GitHub** (branche `etape-1-site-public`), migrations 0001…0027 appliquées en local et en ligne. Rien en attente de déploiement.
 - Dernières choses faites (3 décembre 2026) : icône d'écran d'accueil (21), retouches du soir (22 : refus de retour avec motif, FAQ, recherche, délai de retour, bandeau cookies, filtres, pied de page), **livraison refaite + stock séparé (23)**.
-- Versions des fichiers : site.css v=40, site.js v=34, giftcard.js v=5, terminal.js v=3, terminal.css v=3, admin.css v=62, admin.js v=32, editor.js v=25, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
+- Versions des fichiers : site.css v=40, site.js v=34, giftcard.js v=5, terminal.js v=3, terminal.css v=3, admin.css v=62, admin.js v=33, editor.js v=25, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
 - Brevo relié (point 20). Réponses aux messages faites (point 31). Postmark (partie B) : plus tard, après les premières vraies étiquettes. Mise en ligne réelle (partie C) : pas prête, elle le dira.
 - Elle doit encore : moyen de paiement dans Sendcloud (souci de carte, demande à sa banque), puis tester une vraie étiquette (créer puis annuler).
 - **Expédition : elle passe à Boxtal + Mondial Relay et abandonne La Poste / Lettre suivie** — voir « Expédition : nouvelle stratégie » dans la feuille de route. Compte Boxtal créé et clés en place (point 24) ; prochaine étape : choix du point relais au paiement.

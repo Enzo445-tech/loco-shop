@@ -119,7 +119,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
 <link rel="stylesheet" href="/admin-assets/admin.css?v=62">
-<script src="/admin-assets/admin.js?v=32" defer></script>
+<script src="/admin-assets/admin.js?v=33" defer></script>
 </head>
 <body>
 ${iconScript}

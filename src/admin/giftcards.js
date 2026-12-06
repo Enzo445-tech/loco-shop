@@ -33,7 +33,7 @@ const sendInfo = (k) => (k.send_status === 'none' ? 'Pas d\'envoi (remise à la 
 
 const listView = ({ cards, k, g, q, f, test, cats = [] }) => html`
   <header class="ph"><div><h1>Cartes cadeaux</h1><p class="muted">Vendues sur le site ou créées par toi.</p></div>
-    <div class="ph-actions"><a class="btn" href="/gift-card" target="_blank" rel="noopener">${icon('external')}Voir la page</a><a class="btn primary" href="/admin/gift-cards/new">${icon('plus')}Créer une carte</a></div></header>
+    <div class="ph-actions"><a class="btn" href="/gift-card?_preview=1" target="_blank" rel="noopener">${icon('external')}Voir la page</a><a class="btn primary" href="/admin/gift-cards/new">${icon('plus')}Créer une carte</a></div></header>
   <section class="kpis pm-k4">
     <div class="kpi"><span>Vendues sur le site</span><b>${eur(k.sold)}</b><small class="muted">${k.sold_n} carte${k.sold_n > 1 ? 's' : ''}</small></div>
     <div class="kpi"><span>Dépensé avec</span><b>${eur(k.used)}</b></div>
@@ -43,7 +43,7 @@ const listView = ({ cards, k, g, q, f, test, cats = [] }) => html`
   <section class="card">
     <h2>Vente sur le site</h2>
     <form method="post" action="/admin/gift-cards/settings" class="gcs-form">
-      <label class="switch-row"><input type="checkbox" name="on" value="1" ${g.on ? raw('checked') : ''}><span><b>Proposer les cartes cadeaux sur le site</b><small>Son lien : <a href="/gift-card" target="_blank" rel="noopener">/gift-card</a> (25 €, 50 € ou 100 €). Tant que c'est décoché, elle n'est visible que par toi.</small></span></label>
+      <label class="switch-row"><input type="checkbox" name="on" value="1" data-submit-on-change ${g.on ? raw('checked') : ''}><span><b>Proposer les cartes cadeaux sur le site</b><small>S'applique dès le clic. Décoché : la carte cadeau disparaît entièrement du site (boutique, menu, accueil, recherche, page /gift-card). Les cartes déjà vendues restent utilisables au paiement.</small></span></label>
       <label class="fld gcs-months"><span>Durée de validité</span><select name="months">${[6, 12, 24, 36].map((m) => html`<option value="${m}" ${m === g.months ? raw('selected') : ''}>${m} mois</option>`)}</select></label>
       <div class="gcs-where">
         <p class="gcs-wt">Où elle apparaît, comme un article</p>

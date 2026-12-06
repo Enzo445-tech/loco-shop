@@ -84,6 +84,11 @@ document.querySelectorAll('form[data-autosubmit]').forEach((f) => {
   f.querySelector('input[type=search]')?.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => f.submit(), 600); });
 });
 
+// Case qui enregistre son formulaire dès qu'on clique dessus
+document.querySelectorAll('[data-submit-on-change]').forEach((el) => {
+  el.addEventListener('change', () => (el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit()));
+});
+
 // Réduction de la photo dans le navigateur (1600 px max, WebP) avant l'envoi
 async function shrink(file, max = 1600) {
   if (file.type === 'image/gif') return file;
