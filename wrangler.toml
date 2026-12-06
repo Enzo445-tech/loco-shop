@@ -1,0 +1,53 @@
+name = "loco-shop"
+account_id = "9a0cfd0fbfd07454a5dd11a8ef7b1f97"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# Garde les variables ajoutées depuis le tableau de bord Cloudflare
+keep_vars = true
+
+# Sauvegarde automatique chaque nuit (vers 3h17, heure de Paris en hiver)
+[triggers]
+crons = ["17 2 * * *", "* * * * *"]
+
+# Fichiers fixes (polices, CSS, JS) intégrés directement dans le code du site
+[[rules]]
+type = "Text"
+globs = ["**/*.css", "**/public/js/*.js", "**/public/vendor/*.js", "**/*.webmanifest", "**/public/postmark/*.html", "**/public/postmark/*.js", "**/public/postmark/*.json", "**/public/postmark/*.svg"]
+fallthrough = true
+
+[[rules]]
+type = "Data"
+globs = ["**/*.woff2", "**/*.png"]
+fallthrough = true
+
+# Base de données (produits, catégories, pages, commandes…)
+[[d1_databases]]
+binding = "DB"
+database_name = "loco-shop"
+database_id = "92d4aa34-db88-44fa-961d-837fc99fc3cb"
+migrations_dir = "migrations"
+
+# Stockage des images (photos produits, logo, diaporama)
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "loco-shop-media"
+
+# Clé publique de la protection anti-robots (Cloudflare Turnstile). La clé secrète est un Secret : TURNSTILE_SECRET
+[vars]
+TURNSTILE_SITE_KEY = "0x4AAAAAAGd2MT5G1OqvHH4Z"
+
+# Limites de requêtes par adresse IP (anti-abus, gratuit). Utilisées dans src/index.js
+[[ratelimits]]
+name = "RL_STRICT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_MEDIUM"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RL_LOOSE"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }
