@@ -130,6 +130,7 @@ const PLACES = [
   ['Historique des e-mails', '/admin/notifications/log', 'mail', 'envoi'],
   ['Postmark', '/admin/postmark', 'tablet', 'ipad préparation colis'],
   ['Codes-barres', '/admin/postmark/barcodes', 'tablet', 'ean étiquettes'],
+  ['Atelier', '/admin/atelier', 'atelier', 'story stories instagram canva visuel image'],
   ['Modifier le site', '/admin/editor', 'look', 'éditeur apparence couleurs polices bandeau menu pied de page accueil'],
   ['Paramètres', '/admin/shop/general', 'settings', 'tva franchise délai de retour fêtes'],
   ['Sécurité', '/admin/shop/general#security', 'shield', 'mot de passe déconnecter appareils'],
