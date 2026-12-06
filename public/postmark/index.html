@@ -387,6 +387,14 @@ body:not(.test-mode) .test-only{display:none!important}
 .login-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
 .login-card .primary-button{width:100%;justify-content:center}
 .login-error{color:var(--danger)!important;font-weight:550}
+.login-card a.primary-button{text-decoration:none}
+.home-me{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 4px;margin-right:8px;border-radius:999px;border:1px solid var(--border);background:var(--panel);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.home-me[hidden]{display:none}
+.av{border-radius:50%;display:grid;place-items:center;flex:none;border:1.5px solid transparent;font-weight:650;line-height:1}
+.av svg{width:56%;height:56%}
+.av-sm{width:28px;height:28px;font-size:11px}
+.av-dark{background:#1f1f1f;color:#fff;border-color:#3a3a3a}.av-light{background:#fff;color:#1a1a1a;border-color:#d4d4d4}
+.av-grey{background:#5c5c5c;color:#fff;border-color:#5c5c5c}.av-pale{background:#d9d9d9;color:#1a1a1a;border-color:#d9d9d9}
 .row>.secondary-button,.row>.primary-button{flex:none;white-space:nowrap}
 .label-ok{display:flex;align-items:center;gap:8px;margin:4px 0 8px;color:var(--ok);font-weight:650}.label-ok svg{width:20px;height:20px}
 .label-carrier{margin:2px 0 14px;font-size:17px}.label-weight{margin:0 0 2px;font-size:15px}.label-demo{margin:-4px 0 12px!important;padding:8px 10px;border-radius:8px;background:var(--soft)}.label-gap{color:var(--danger)!important;font-weight:550}
@@ -421,16 +429,14 @@ body:not(.test-mode) .test-only{display:none!important}
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3L15 13l5 4.5"/></symbol>
 </defs></svg>
   <main id="login-screen" class="app-shell login-shell" data-screen-id="login" hidden>
-    <form id="login-form" class="login-card" autocomplete="on">
+    <div class="login-card">
       <div class="login-brand"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg>Postmark</div>
-      <p>Connectez-vous avec le mot de passe de l’admin de la boutique. La connexion reste active sur cet appareil.</p>
-      <div class="field"><label for="login-password">Mot de passe de l’admin</label><input id="login-password" type="password" autocomplete="current-password" data-caps="none" required></div>
-      <p id="login-error" class="login-error" role="alert" hidden></p>
-      <button id="login-submit" class="primary-button" type="submit">Se connecter</button>
-    </form>
+      <p>Choisissez votre profil puis tapez votre code.</p>
+      <a class="primary-button" href="./login">Se connecter</a>
+    </div>
   </main>
   <main id="home-screen" class="app-shell home-shell" data-screen-id="home">
-    <header class="home-bar"><span class="home-mark"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg></span><span class="home-word">Postmark</span><span class="spacer"></span><button id="home-version" class="home-version" type="button" aria-label="Version de l’application et nouveautés"></button></header>
+    <header class="home-bar"><span class="home-mark"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg></span><span class="home-word">Postmark</span><span class="spacer"></span><button id="home-me" class="home-me" type="button" hidden aria-label="Profil connecté"></button><button id="home-version" class="home-version" type="button" aria-label="Version de l’application et nouveautés"></button></header>
         <section class="dashboard" aria-label="Modules">
       <div id="home-summary" class="home-summary" aria-label="Résumé">
         <button type="button" class="hs-stat" data-go="todo"><b id="hs-todo">–</b><span>À préparer</span></button>
@@ -542,7 +548,7 @@ body:not(.test-mode) .test-only{display:none!important}
         <h2 id="set-shop-title">Connexion à la boutique</h2>
         <p class="sub">Le catalogue et les commandes viennent de l’admin de la boutique. Ils se mettent à jour à l’ouverture de l’app, en revenant dessus, et avec le bouton Actualiser.</p>
         <div class="row"><div class="row-text"><strong>État</strong><span id="shop-state">—</span></div><button id="shop-sync" class="secondary-button" type="button"><svg class="i" aria-hidden="true"><use href="#i-rr"/></svg>Actualiser</button></div>
-        <div class="row"><div class="row-text"><strong>Session</strong><span>Même mot de passe que l’admin. Se déconnecter ici ne touche pas aux préparations en cours.</span></div><button id="shop-logout" class="secondary-button" type="button">Se déconnecter</button></div>
+        <div class="row"><div class="row-text"><strong>Profil</strong><span id="me-text">Mêmes profils et mêmes codes que l’admin. Changer de profil ne touche pas aux préparations en cours.</span></div><button id="shop-logout" class="secondary-button" type="button">Changer de profil</button></div>
       </section>
       </div>
       <div class="pane" data-pane="labels" hidden>
@@ -1798,6 +1804,7 @@ body:not(.test-mode) .test-only{display:none!important}
     sync.busy = (async () => {
       setSyncBusy(true);
       const data = await api('/data');
+      showMe(data.me);
       const before = new Set(state.orders.map((o) => o.id));
       state.sendcloud = !!data.sendcloud;
       state.products = Array.isArray(data.products) ? data.products : [];
@@ -1841,36 +1848,38 @@ body:not(.test-mode) .test-only{display:none!important}
   setInterval(() => { if (document.visibilityState === 'visible' && state.ready && Date.now() - sync.last > 100e3 && document.body.dataset.screen !== 'login') syncShop({ silent: true }); }, 120e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.ready && Date.now() - sync.last > 60e3 && document.body.dataset.screen !== 'login') syncShop({ silent: true }); });
 
-  /* ---------- Connexion (même mot de passe que l'admin de la boutique) ---------- */
+  /* ---------- Connexion : profils et codes communs avec l'admin (écran /postmark/login) ---------- */
   let afterLogin = null;
   function showLogin() {
     if (document.body.dataset.screen === 'login') return;
-    $('login-error').hidden = true; $('login-password').value = '';
     window.Postmark.showScreen('login');
+    // Garde-fou : jamais d'aller-retour sans fin entre l'appli et l'écran de connexion
+    let n = [];
+    try { n = JSON.parse(sessionStorage.getItem('pm_login_hops') || '[]').filter((t) => Date.now() - t < 60e3); } catch (_) { n = []; }
+    if (n.length >= 3) { toast('Connexion impossible. Ferme l’appli puis rouvre-la.'); return; }
+    n.push(Date.now());
+    try { sessionStorage.setItem('pm_login_hops', JSON.stringify(n)); } catch (_) { /* navigation privée */ }
+    location.replace('./login');
   }
-  $('login-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const b = $('login-submit'); const err = $('login-error');
-    const password = $('login-password').value;
-    if (!password) return;
-    b.disabled = true; err.hidden = true;
-    try {
-      await api('/login', { method: 'POST', body: { password } });
-      $('login-password').value = '';
-      const a = document.activeElement; if (a && a.blur) a.blur();
-      window.Postmark.showScreen('home');
-      await syncShop({ silent: true });
-      if (afterLogin) { const f = afterLogin; afterLogin = null; f(); }
-    } catch (e2) { err.textContent = e2.message || 'Connexion impossible.'; err.hidden = false; }
-    finally { b.disabled = false; }
-  });
-  $('shop-logout').addEventListener('click', async () => {
-    if (!(await confirmBox({ title: 'Se déconnecter ?', text: 'Le catalogue et les commandes enregistrés sur cet iPad sont effacés. Les préparations en cours sont gardées.', ok: 'Se déconnecter' }))) return;
+  // Profil connecté (rond en haut de l'accueil) ; plusieurs personnes : retour à « Qui prépare ? » après 10 minutes sans toucher l'iPad
+  const me = { multi: false, last: Date.now() };
+  function showMe(m) {
+    if (!m) return;
+    me.multi = !!m.multi;
+    const b = $('home-me'); b.hidden = false;
+    b.innerHTML = `${m.avatar}<span>${esc(m.first || '')}</span>`;
+    const t = $('me-text'); if (t) t.textContent = `Connecté : ${m.name}${m.role ? ' · ' + m.role : ''}. Changer de profil ne touche pas aux préparations en cours.`;
+  }
+  async function switchProfile(ask = true) {
+    if (ask && !(await confirmBox({ title: 'Changer de profil ?', text: 'Les préparations en cours restent sur l’iPad : la personne suivante les retrouve.', ok: 'Changer de profil' }))) return;
     try { await api('/logout', { method: 'POST' }); } catch (_) { /* déjà déconnecté */ }
-    state.products = []; state.orders = []; await repo.saveShop([], []);
-    LS.set('postmark.shopSync', null);
-    showLogin();
-  });
+    location.replace('./login');
+  }
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { me.last = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => { if (me.multi && Date.now() - me.last > 10 * 60e3 && document.visibilityState === 'visible') switchProfile(false); }, 30e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me.multi && Date.now() - me.last > 10 * 60e3) switchProfile(false); });
+  $('home-me').addEventListener('click', () => switchProfile());
+  $('shop-logout').addEventListener('click', () => switchProfile());
 
   /* ---------- Paramètres ---------- */
   function addExtraRow(value = '', focus = false) {
@@ -2019,7 +2028,7 @@ body:not(.test-mode) .test-only{display:none!important}
     try {
       await syncShop({ silent: true });
       if (sync.error) rows.push(diagRow('err', 'Boutique', esc(sync.error), '<button class="secondary-button compact" type="button" data-diag="sync">Réessayer</button>'));
-      else if (document.body.dataset.screen === 'login') rows.push(diagRow('err', 'Boutique', 'Connexion nécessaire : saisissez le mot de passe de l’admin.'));
+      else if (document.body.dataset.screen === 'login') rows.push(diagRow('err', 'Boutique', 'Connexion nécessaire : choisissez votre profil et tapez votre code.'));
       else rows.push(diagRow('ok', 'Boutique', `Connectée. ${state.orders.filter((o) => o.status !== 'terminee').length} commande(s) à préparer.`));
     } catch (e) { rows.push(diagRow('err', 'Boutique', esc(e.message || 'Boutique injoignable.'))); }
     // 3. Sendcloud
@@ -2095,7 +2104,7 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.2.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.3.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
     ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
     ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],

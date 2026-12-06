@@ -1156,6 +1156,24 @@ function toast(text, href) {
       list.append(li);
     }
   };
+  // Un appareil demande l'accès : petit encart en bas à droite, avec Autoriser / Refuser
+  const ask = document.createElement('div');
+  ask.className = 'dev-toast'; ask.hidden = true;
+  document.body.append(ask);
+  const dismissed = new Set();
+  function deviceAsk(list) {
+    if (location.pathname.startsWith('/admin/team/devices')) { ask.hidden = true; return; }
+    const d = list.find((x) => !dismissed.has(x.id));
+    if (!d) { ask.hidden = true; return; }
+    if (ask.dataset.id === String(d.id) && !ask.hidden) return;
+    ask.dataset.id = d.id;
+    ask.innerHTML = `<div class="dev-toast-in">${svgIcon('desktop')}<div><b>Un appareil demande l'accès</b><span data-l></span><span>Code affiché : <b class="mono" data-c></b></span><small>Vérifie que c'est le même code sur l'appareil.</small></div><button type="button" class="dev-x" aria-label="Plus tard">${svgIcon('x')}</button></div>
+      <div class="dev-acts"><form method="post" action="/admin/team/devices/${d.id}/refuse"><button type="submit" class="dev-no">Refuser</button></form><form method="post" action="/admin/team/devices/${d.id}/approve"><button type="submit" class="dev-ok">Autoriser</button></form></div>`;
+    ask.querySelector('[data-l]').textContent = `${d.label}${d.place ? ` · ${d.place}` : ''}`;
+    ask.querySelector('[data-c]').textContent = `${d.code.slice(0, 2)} · ${d.code.slice(2)}`;
+    ask.querySelector('.dev-x').onclick = () => { dismissed.add(d.id); ask.hidden = true; };
+    ask.hidden = false;
+  }
   let busy = false;
   async function poll() {
     if (busy) return; busy = true;
@@ -1164,6 +1182,7 @@ function toast(text, href) {
       if (!r.ok) return;
       const d = await r.json();
       render(d);
+      deviceAsk(d.devices || []);
       // Nouvelle commande depuis la dernière fois : son de caisse + petit message (une seule fois, même avec plusieurs onglets)
       if (d.last) {
         const seen = Number(localStorage.getItem(LAST) || 0);
@@ -1396,3 +1415,45 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration('/admi
   send.addEventListener('change', sync);
   sync();
 })();
+
+// ---------- Mon profil (rond en haut à droite) ----------
+(() => {
+  const root = document.querySelector('[data-me]');
+  if (!root) return;
+  const btn = root.querySelector('[data-me-btn]');
+  const pop = root.querySelector('[data-me-pop]');
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !root.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+})();
+
+// ---------- Choix du rond d'un profil (aperçu en direct) ----------
+document.querySelectorAll('[data-avatar-form]').forEach((box) => {
+  const form = box.closest('form');
+  const prev = box.querySelector('[data-av-prev]');
+  const nameEl = box.querySelector('[data-av-name]');
+  const first = box.querySelector('[data-av-first]');
+  const last = box.querySelector('[data-av-last]');
+  const ini = box.querySelector('[data-av-initials]');
+  const icons = box.querySelector('[data-av-icons]');
+  const iniBox = box.querySelector('[data-av-ini]');
+  const val = (n) => form.querySelector(`input[name="${n}"]:checked`)?.value || '';
+  const draw = () => {
+    const mode = val('mode');
+    icons.hidden = mode !== 'icon'; iniBox.hidden = mode === 'icon';
+    const color = val('color') || 'dark';
+    const auto = `${(first.value.trim()[0] || '?')}${(last.value.trim()[0] || '')}`.toUpperCase();
+    ini.placeholder = auto;
+    const span = document.createElement('span');
+    span.className = `av av-xl av-${color}`;
+    const ic = mode === 'icon' && form.querySelector('input[name="avatar"]:checked');
+    if (ic) span.innerHTML = ic.closest('label').querySelector('svg').outerHTML;
+    else { span.classList.add('av-ini'); span.textContent = (ini.value.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || auto).toUpperCase(); }
+    prev.replaceChildren(span);
+    nameEl.textContent = `${first.value} ${last.value}`.trim() || 'Nouveau profil';
+  };
+  form.addEventListener('input', draw);
+  form.addEventListener('change', draw);
+  draw();
+});

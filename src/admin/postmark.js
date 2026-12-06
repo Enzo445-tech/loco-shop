@@ -64,12 +64,12 @@ const ipadCard = (origin, s) => {
     <div class="pm-qr">${raw(qrSvg(`${origin}/postmark/`))}</div>
     <div class="pm-ipad-txt">
       <h2>L'iPad</h2>
-      <p>Pour installer Postmark : scanne ce code avec l'appareil photo de l'iPad, ouvre le lien dans Safari, puis <b>Partager → Sur l'écran d'accueil</b>. Connexion avec le mot de passe de l'admin.</p>
+      <p>Pour installer Postmark : scanne ce code avec l'appareil photo de l'iPad, ouvre le lien dans Safari, puis <b>Partager → Sur l'écran d'accueil</b>. À la première ouverture, l'iPad demande l'accès : tu l'autorises depuis l'admin (Équipe → Appareils), puis chacun choisit son profil et tape son code.</p>
       <dl class="pm-dl">
         <dt>Version en ligne</dt><dd>${APP_VERSION || '—'}</dd>
         <dt>Dernière visite de l'iPad</dt><dd>${seen ? html`${ago(seen.at)}${seen.v ? html` · version ${seen.v}${seen.v !== APP_VERSION ? html` <span class="badge b-orange">se mettra à jour au prochain démarrage</span>` : ''}` : ''}` : 'pas encore (ou avant cette page)'}</dd>
       </dl>
-      <form method="post" action="/admin/postmark/logout-ipad" data-confirm="Déconnecter Postmark sur tous les appareils ? Il faudra retaper le mot de passe sur l'iPad. Ton admin reste connecté, et les préparations en cours sur l'iPad sont gardées.">
+      <form method="post" action="/admin/postmark/logout-ipad" data-confirm="Déconnecter Postmark sur tous les appareils ? L'iPad devra de nouveau être autorisé (demande d'accès). Ton admin reste connecté, et les préparations en cours sur l'iPad sont gardées.">
         <button class="btn" type="submit">${icon('logout')}Déconnecter l'iPad</button>
         <span class="hint">Seulement Postmark : ton admin reste connecté. Utile si l'iPad est perdu ou prêté.</span>
       </form>
