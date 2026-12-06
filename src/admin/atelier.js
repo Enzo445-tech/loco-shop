@@ -20,6 +20,16 @@ const TEMPLATES = [
   ['poll', 'Sondage', 'Moitié blanche, moitié noire : argent ou or ?', 'communaute', 'blanc'],
   ['manifesto', 'Manifeste', 'Très grands mots, plein et contour', 'communaute', 'typo'],
   ['repost', 'Vos photos', 'Trois polaroïds, « tag us »', 'communaute', 'photo'],
+  ['magazine', 'Couverture magazine', 'Photo pleine page, LOCO en énorme, titre du numéro', 'drops', 'photo', 'post'],
+  ['soldout2', 'Sold out', 'Deux rubans croisés sur la photo', 'drops', 'photo', 'post'],
+  ['editorial', 'Éditorial blanc', 'Fond blanc, beaucoup d\'espace, nom et prix en bas', 'produit', 'blanc', 'post'],
+  ['details', 'Détails fléchés', 'Photo pleine page, étiquettes reliées par un trait', 'produit', 'photo', 'post'],
+  ['checker', 'Damier LOCO', 'Neuf cases : photos et lettres L-O-C-O', 'produit', 'photo', 'square'],
+  ['starword', 'Étoile et mot répété', 'La photo dans l\'étoile, un mot en fond', 'produit', 'typo', 'square'],
+  ['qa', 'Question / réponse', 'Une question de client, la réponse en énorme', 'infos', 'typo', 'post'],
+  ['receipt', 'Ticket de caisse', 'Un ticket blanc avec des lignes pour rire', 'communaute', 'minimal', 'post'],
+  ['daynight', 'Jour / nuit', 'Moitié blanche, moitié noire, photo ronde', 'communaute', 'blanc', 'square'],
+  ['worn', 'Worn by you', 'Trois polaroïds penchés, photos de clients', 'communaute', 'photo', 'square'],
   ['free', 'Page vide', 'Une page à composer avec la galerie', 'infos', 'minimal'],
 ];
 // Photos d'exemple pour les modèles : la première photo des articles en ligne
@@ -32,7 +42,7 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 8; // version de atelier.js / atelier.css
+const V = 9; // version de atelier.js / atelier.css
 
 const GROUPS = [['all', 'Tous'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
 // « il y a 5 min », « hier à 18:02 », « 3 déc. »
@@ -55,6 +65,7 @@ const FORMATS = [
 const FMT_KEYS = FORMATS.map((f) => f[0]);
 const fmtOf = (k) => FORMATS.find((f) => f[0] === k) || FORMATS[0];
 const STYLES = [['photo', 'Photo'], ['typo', 'Typographie'], ['minimal', 'Minimal'], ['blanc', 'Fond blanc']];
+const TAGS = { story: 'Story', post: 'Publication 4:5', square: 'Carré 1:1' };
 const thumbH = (fmt) => Math.round(270 * fmtOf(fmt)[3] / 1080);
 
 function listView(stories, sample) {
@@ -93,9 +104,9 @@ function listView(stories, sample) {
         <div class="atl-tabs" role="tablist">${GROUPS.map(([k, l], i) => html`<button type="button" class="${i ? '' : 'on'}" data-atl-tab="${k}">${l}</button>`)}</div>
       </div>
       <div class="atl-strip" data-atl-strip>
-        ${tpls.map(([k, label, sub, g, st]) => html`<form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="${label.toLowerCase()} ${sub.toLowerCase()}" data-group="${g}" data-style="${st}" data-fmt="story">
-          <input type="hidden" name="tpl" value="${k}"><input type="hidden" name="fmt" value="story">
-          <button type="submit" title="${sub}"><span class="atl-shot"><canvas data-at-thumb data-tpl="${k}" width="270" height="480"></canvas><i class="atl-use">Utiliser</i></span><span class="atl-n">${label}</span><span class="atl-tag">Story</span></button>
+        ${tpls.map(([k, label, sub, g, st, fm = 'story']) => html`<form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="${label.toLowerCase()} ${sub.toLowerCase()}" data-group="${g}" data-style="${st}" data-fmt="${fm}">
+          <input type="hidden" name="tpl" value="${k}"><input type="hidden" name="fmt" value="${fm}">
+          <button type="submit" title="${sub}"><span class="atl-shot${fm === 'story' ? '' : ' wide'}"><canvas data-at-thumb data-tpl="${k}" data-fmt="${fm}" width="270" height="${thumbH(fm)}"></canvas><i class="atl-use">Utiliser</i></span><span class="atl-n">${label}</span><span class="atl-tag">${TAGS[fm]}</span></button>
         </form>`)}
       </div>
       <p class="atl-none" data-atl-none-tpl hidden>Pas encore de modèle pour ce choix. Commence par « Créer un design » au-dessus.</p>
@@ -171,8 +182,9 @@ export function atelierRoutes(admin, page) {
   admin.post('/atelier/new', async (c) => {
     const f = await c.req.parseBody();
     const fmt = FMT_KEYS.includes(f.fmt) ? f.fmt : 'story';
-    // Les modèles existent pour l'instant en format story ; une publication part d'une page vide
-    const tpl = TPL_KEYS.includes(f.tpl) && (fmt === 'story' || f.tpl === 'free') ? f.tpl : 'free';
+    // Chaque modèle a son format ; Page vide va avec tous
+    const row = TEMPLATES.find((t) => t[0] === f.tpl);
+    const tpl = row && (f.tpl === 'free' || (row[5] || 'story') === fmt) ? f.tpl : 'free';
     const name = tpl === 'free' && fmt !== 'story' ? fmtOf(fmt)[1] : TEMPLATES.find((t) => t[0] === tpl)[1];
     const r = await c.env.DB.prepare('INSERT INTO atelier_stories (title, template, data) VALUES (?, ?, ?) RETURNING id')
       .bind(name, tpl, JSON.stringify({ tpl, fmt })).first();

@@ -652,6 +652,132 @@ const TEMPLATES = {
       { t: 'text', role: 'title', style: 'title', x: M, y: 1610, w: W - 2 * M, text: 'Tag us.\nWe repost.' },
     ],
   },
+  // ---------- Publications Instagram (4:5 et carré) ----------
+  magazine: {
+    name: 'Couverture magazine', sub: 'Photo pleine page, LOCO en énorme, titre du numéro', group: 'Drops', formats: ['post'],
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(0), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false },
+      { t: 'shade', x: 0, y: 0, w: W, h: 520, up: true, a: 0.75 },
+      { t: 'shade', x: 0, y: H - 530, w: W, h: 530, a: 0.9 },
+      { t: 'text', style: 'heavy', scale: 1.55, align: 'center', x: 0, y: 0, w: W, text: 'LOCO' },
+      { t: 'text', role: 'label', style: 'label', tone: 'white', x: 60, y: 440, w: 500, text: 'N°02 · December 2026' },
+      { t: 'text', style: 'label', tone: 'white', align: 'right', x: 520, y: 440, w: 500, text: 'The jewellery issue' },
+      { t: 'text', role: 'title', style: 'bold', scale: 0.95, x: 60, y: H - 340, w: 700, text: 'The Silver\nIssue.' },
+      { t: 'text', style: 'body', x: 60, y: H - 140, w: 700, text: '3 new pieces · Available now' },
+      { t: 'stamp', x: 800, y: H - 290, w: 220, text: 'New drop' },
+    ],
+  },
+  receipt: {
+    name: 'Ticket de caisse', sub: 'Un ticket blanc avec des lignes pour rire et un code-barres', group: 'Communauté', formats: ['post'],
+    build: () => {
+      const bars = []; let bx = 300;
+      [3, 1, 2, 1, 4, 1, 1, 3, 2, 1, 1, 2, 3, 1, 2, 4, 1, 1, 2, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2].forEach((g, i) => { bx += g * 7; bars.push({ t: 'rect', fill: 'black', x: bx, y: 880, w: i % 3 ? 4 : 9, h: 170 }); });
+      return [
+        { t: 'rect', fill: 'white', x: 190, y: 80, w: 700, h: 1190 },
+        { t: 'text', style: 'bold', scale: 0.55, tone: 'black', align: 'center', x: 190, y: 150, w: 700, text: 'LOCO CLOTHINGS' },
+        { t: 'text', style: 'label', tone: 'black', align: 'center', x: 190, y: 245, w: 700, text: 'Order #100 · 12.12.2026' },
+        { t: 'line', tone: 'black', dashed: true, x: 240, y: 330, w: 600 },
+        ...[['Silver necklace', '29.90'], ['Good mood', '0.00'], ['Compliments', 'x100'], ['Gift wrap', 'free']].flatMap(([k, v], i) => [
+          { t: 'text', style: 'body', tone: 'black', x: 240, y: 380 + i * 66, w: 420, text: k },
+          { t: 'text', style: 'body', tone: 'black', align: 'right', x: 600, y: 380 + i * 66, w: 240, text: v },
+        ]),
+        { t: 'line', tone: 'black', dashed: true, x: 240, y: 680, w: 600 },
+        { t: 'text', style: 'bold', scale: 0.5, tone: 'black', x: 240, y: 715, w: 300, text: 'TOTAL' },
+        { t: 'text', style: 'bold', scale: 0.5, tone: 'black', align: 'right', x: 440, y: 715, w: 400, text: 'WORTH IT' },
+        { t: 'line', tone: 'black', dashed: true, x: 240, y: 820, w: 600 },
+        ...bars,
+        { t: 'text', style: 'label', tone: 'black', align: 'center', x: 190, y: 1100, w: 700, text: 'Thank you for shopping small' },
+        { t: 'star', tone: 'black', x: 505, y: 1160, w: 70 },
+      ];
+    },
+  },
+  checker: {
+    name: 'Damier LOCO', sub: 'Neuf cases : photos et lettres L-O-C-O', group: 'Produit', formats: ['square'],
+    build: () => {
+      const L = (x, y, t, black) => ({ t: 'text', style: 'heavy', scale: 0.9, tone: black ? 'black' : undefined, align: 'center', x, y: y + 52, w: 360, text: t });
+      const I = (x, y, i, zoom) => ({ t: 'image', src: ph(i), x, y, w: 360, h: 360, fit: 'cover', round: false, zoom });
+      return [
+        I(0, 0, 0), { t: 'rect', fill: 'white', x: 360, y: 0, w: 360, h: 360 }, L(360, 0, 'L', true), I(720, 0, 1, 1.5),
+        L(0, 360, 'O'), I(360, 360, 1), { t: 'rect', fill: 'white', x: 720, y: 360, w: 360, h: 360 }, L(720, 360, 'C', true),
+        I(0, 720, 0, 2), L(360, 720, 'O'), { t: 'rect', fill: 'white', x: 720, y: 720, w: 360, h: 360 }, { t: 'star', tone: 'black', x: 800, y: 830, w: 200 },
+      ];
+    },
+  },
+  editorial: {
+    name: 'Éditorial blanc', sub: 'Fond blanc, beaucoup d\'espace, nom et prix en bas', group: 'Produit', formats: ['post'],
+    build: () => [
+      { t: 'rect', fill: 'white', x: 0, y: 0, w: W, h: H, locked: true },
+      { t: 'image', role: 'photo', src: ph(1), white: true, x: 240, y: 230, w: 600, h: 800 },
+      { t: 'text', style: 'bold', scale: 0.4, tone: 'black', x: 80, y: 80, w: 300, text: 'N°01' },
+      { t: 'text', style: 'label', tone: 'grey', align: 'right', x: 500, y: 90, w: 500, text: 'Winter 2026' },
+      { t: 'text', style: 'label', tone: 'black', rot: -90, x: 690, y: 640, w: 700, text: 'LOCO Clothings · Silver collection' },
+      { t: 'line', tone: 'black', x: 80, y: 1150, w: 920 },
+      { t: 'text', role: 'title', style: 'body', tone: 'black', x: 80, y: 1185, w: 600, text: 'Silver Basic Necklace' },
+      { t: 'text', style: 'body', tone: 'black', align: 'right', x: 600, y: 1185, w: 400, text: '€29.90' },
+    ],
+  },
+  starword: {
+    name: 'Étoile et mot répété', sub: 'La photo dans l\'étoile, un mot en fond', group: 'Produit', formats: ['square'],
+    build: () => [
+      ...[0, 1, 2, 3].map((i) => ({ t: 'text', style: i % 2 ? 'heavy' : 'heavyline', opacity: i % 2 ? 0.16 : 0.5, x: i % 2 ? -260 : -60, y: -40 + i * 285, w: 1600, text: 'SILVER SILVER' })),
+      { t: 'starphoto', src: ph(0), x: 190, y: 220, w: 700 },
+      { t: 'pill', filled: true, x: 430, y: 930, text: 'New in' },
+    ],
+  },
+  soldout2: {
+    name: 'Sold out (publication)', sub: 'Deux rubans croisés sur la photo', group: 'Drops', formats: ['post'],
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(0), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false },
+      { t: 'shade', flat: true, x: 0, y: 0, w: W, h: H, a: 0.35 },
+      { t: 'tape', x: 540, y: 560, w: 1700, h: 150, angle: -12, text: 'Sold out' },
+      { t: 'tape', dark: true, x: 540, y: 780, w: 1700, h: 150, angle: 9, text: 'Sold out' },
+      { t: 'shade', x: 0, y: 1050, w: W, h: 300, a: 0.9 },
+      { t: 'text', style: 'body', tone: 'white', align: 'center', x: 80, y: 1220, w: 920, text: 'In 48 hours. Thank you.' },
+    ],
+  },
+  details: {
+    name: 'Détails fléchés', sub: 'Photo pleine page, étiquettes reliées par un trait', group: 'Produit', formats: ['post'],
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(1), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false },
+      { t: 'tag', x: 45, y: 450, dx: 220, dy: -170, text: '925 silver' },
+      { t: 'tag', x: 1012, y: 520, dx: -300, dy: -140, text: 'Curb chain' },
+      { t: 'tag', x: 915, y: 900, dx: -300, dy: -60, text: '45 cm' },
+      { t: 'shade', x: 0, y: 1000, w: W, h: 350, a: 0.95 },
+      { t: 'text', role: 'title', style: 'heavy', scale: 0.38, x: 60, y: 1180, w: 1000, text: 'EVERY DETAIL' },
+    ],
+  },
+  daynight: {
+    name: 'Jour / nuit', sub: 'Moitié blanche, moitié noire, photo ronde au milieu', group: 'Communauté', formats: ['square'],
+    build: () => [
+      { t: 'rect', fill: 'white', x: 0, y: 0, w: W, h: 540 },
+      { t: 'text', style: 'heavy', scale: 0.8, tone: 'black', x: 60, y: 130, w: 600, text: 'DAY' },
+      { t: 'text', style: 'body', tone: 'black', x: 64, y: 385, w: 320, text: 'Wear it to work.' },
+      { t: 'image', role: 'photo', src: ph(0), shape: 'circle', fit: 'cover', x: 400, y: 380, w: 320, h: 320 },
+      { t: 'text', style: 'heavy', scale: 0.8, align: 'right', x: 0, y: 720, w: 1020, text: 'NIGHT' },
+      { t: 'text', style: 'body', x: 64, y: 650, w: 340, text: 'Keep it on after.' },
+    ],
+  },
+  worn: {
+    name: 'Worn by you', sub: 'Trois polaroïds penchés, photos de clients', group: 'Communauté', formats: ['square'],
+    build: () => [
+      { t: 'text', role: 'title', style: 'bold', scale: 0.9, align: 'center', x: 0, y: 90, w: W, text: 'Worn by you.' },
+      { t: 'polaroid', src: ph(1), x: 80, y: 330, w: 320, rot: -9, caption: 'Paris' },
+      { t: 'polaroid', src: ph(0), x: 380, y: 290, w: 320, rot: 3, caption: 'Lyon' },
+      { t: 'polaroid', src: ph(2), x: 680, y: 340, w: 320, rot: 10, caption: 'Brussels' },
+      { t: 'text', style: 'body', align: 'center', x: 80, y: 900, w: 920, text: 'Tag LOCO Clothings to be featured.' },
+    ],
+  },
+  qa: {
+    name: 'Question / réponse', sub: 'Une question de client dans une bulle, la réponse en énorme', group: 'Infos boutique', formats: ['post'],
+    build: () => [
+      { t: 'icon', name: 'chat', x: 80, y: 90, w: 80 },
+      { t: 'text', role: 'label', style: 'label', align: 'right', x: 500, y: 115, w: 500, text: 'You asked · 01' },
+      { t: 'rect', fill: 'white', radius: 48, x: 80, y: 230, w: 920, h: 400 },
+      { t: 'text', role: 'title', style: 'bold', scale: 0.85, tone: 'black', x: 150, y: 320, w: 800, text: 'Can I shower\nwith it?' },
+      { t: 'text', style: 'heavy', scale: 0.85, x: 60, y: 720, w: 1000, text: 'YES.' },
+      { t: 'text', style: 'body', x: 80, y: 1050, w: 900, text: 'Made to be worn every day.\nDry it after, it stays bright.' },
+    ],
+  },
 };
 TEMPLATES.product.group = TEMPLATES.shipping.group = TEMPLATES.payment.group = TEMPLATES.europe.group = TEMPLATES.free.group = 'Infos boutique';
 TEMPLATES.product.group = 'Produit';
