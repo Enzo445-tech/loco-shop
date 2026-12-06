@@ -65,11 +65,13 @@ async function call(env, method, path, params, { idempotencyKey } = {}) {
 }
 
 // Paiement à faire (montant en centimes, euros). metadata : { kind: 'order' | 'gift', id }
+// Seulement la carte bancaire (choix de la propriétaire) : Apple Pay et Google Pay en font partie ;
+// Klarna, Amazon Pay, Bancontact, Link… ne sont jamais proposés, même s'ils sont activés dans le tableau de bord Stripe.
 export function createPayment(env, { amountCents, description, metadata, idempotencyKey }) {
   return call(env, 'POST', '/payment_intents', {
     amount: Math.round(amountCents),
     currency: 'eur',
-    automatic_payment_methods: { enabled: true },
+    payment_method_types: ['card'],
     description,
     metadata,
   }, { idempotencyKey });

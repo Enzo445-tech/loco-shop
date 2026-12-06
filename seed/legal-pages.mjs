@@ -17,7 +17,7 @@ export const TERMS = `
 <p>The contract is formed once your payment is accepted. You then receive a confirmation with your order details and prices. Your order number (for example #100) is needed for any request about your order.</p>
 
 <h2>2. Prices and payment</h2>
-<p>{{vat_prices}} Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by Stripe (credit and debit cards, Apple Pay, Google Pay and other methods shown at checkout); LOCO Clothings never sees or stores your card details.</p>
+<p>{{vat_prices}} Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by Stripe (credit and debit cards, Apple Pay and Google Pay); LOCO Clothings never sees or stores your card details.</p>
 
 <h2>3. Delivery</h2>
 <p>Orders are shipped with tracking, using the delivery option you choose at checkout: <strong>Mondial Relay</strong> (delivery to a pickup point) or <strong>Colissimo</strong> (home delivery). The options, prices and countries available are shown at checkout and depend on your destination and the weight of your parcel. Delivery times are estimates. For deliveries outside the European Union, customs duties and import taxes may apply and are paid by the customer.</p>
@@ -81,7 +81,7 @@ export const PRIVACY = `
 <p>We never sell your data. We only share it with the service providers we need to run the shop, only for the purpose described, and they may not use it for their own purposes.</p>
 <ul>
 <li><strong>Cloudflare</strong> (Cloudflare, Inc.): our technical host. Cloudflare runs the website (Cloudflare Workers), stores our database of orders, customers, messages and return requests (Cloudflare D1), stores files such as product photos, return videos and photos, and our daily backups (Cloudflare R2), protects the website against attacks, and checks that our forms are not sent by robots (Cloudflare Turnstile).</li>
-<li><strong>Stripe</strong> (Stripe Payments Europe, Limited, Ireland): secure payment processing. You enter your card details directly in Stripe's payment form; Stripe also receives the amount, our order reference, and the name, email address, phone number and address you give at checkout, to process the payment and prevent fraud. If you choose to save your details with Link, Stripe's one-click payment service, Stripe keeps them under its own privacy policy.</li>
+<li><strong>Stripe</strong> (Stripe Payments Europe, Limited, Ireland): secure payment processing. You enter your card details directly in Stripe's payment form; Stripe also receives the amount, our order reference, and the name, email address, phone number and address you give at checkout, to process the payment and prevent fraud.</li>
 <li><strong>Sendcloud</strong> (Sendcloud B.V., Netherlands): our shipping platform. We use it to find pickup points near the postal code you enter at checkout and to buy shipping labels. It receives the information needed to ship your parcel (name, address or pickup point, phone number and email) and passes it to the carrier.</li>
 <li><strong>Carriers</strong>: <strong>Mondial Relay</strong> (pickup point delivery) and <strong>Colissimo</strong> (La Poste, home delivery) receive the same information to deliver your parcel and to notify you by email or text message when it is on its way or ready to collect.</li>
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
