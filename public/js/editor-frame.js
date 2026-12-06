@@ -61,7 +61,8 @@
         if (e.data.scroll) {
           const r = el.getBoundingClientRect();
           const y = section === 'footer' ? scrollY + r.bottom - innerHeight : scrollY + r.top;
-          scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+          const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+          scrollTo({ top: Math.min(max, Math.max(0, y)), behavior: 'smooth' });
         }
         if (slide != null) el.querySelector('[data-slider]')?.goTo?.(slide);
       }

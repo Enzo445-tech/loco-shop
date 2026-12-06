@@ -149,7 +149,7 @@ ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=35" defer></script>
 ${fx ? html`<script src="/js/seasons.js?v=11" defer data-fx="${JSON.stringify(fx)}"></script>` : ''}
-${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=9" defer></script>` : ''}
+${c.get('preview') ? html`<script src="/admin-assets/editor-frame.js?v=10" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#main">Skip to content</a>
