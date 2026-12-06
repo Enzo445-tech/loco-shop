@@ -1631,7 +1631,7 @@ tr.is-off td { opacity: .55; }
 .avp-prev { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; text-align: center; }
 .avp-prev b { font-size: 15px; color: var(--strong); }
 .avp-main { min-width: 0; }
-.avp-mode { display: inline-flex; margin-bottom: 10px; }
+.eseg.avp-mode { display: inline-flex; width: auto; align-self: flex-start; margin-bottom: 10px; }
 .avp-mode label { display: inline-flex; align-items: center; padding: 5px 14px; border-radius: 8px; color: var(--muted); font-weight: 550; cursor: pointer; }
 .avp-mode input { position: absolute; opacity: 0; pointer-events: none; }
 .avp-mode label:has(input:checked) { background: #fff; color: var(--strong); box-shadow: var(--shadow); }
@@ -1700,3 +1700,28 @@ tr.is-off td { opacity: .55; }
 .blocked h2 { font-size: 16px; }
 .blocked p { max-width: 380px; margin: 0 auto 16px; }
 .main[data-ro] form[method="post"]:not(.flash form):not([data-bulk]), .main[data-ro] [data-bulkbar], .main[data-ro] .sel, .main[data-ro] .savebar { display: none !important; }
+
+/* Écran de démarrage de l'admin (une fois par ouverture, comme Postmark) */
+.aboot { display: none; }
+html.boot-on .aboot { display: grid; position: fixed; inset: 0; z-index: 1000; place-items: center; background: #0a0a0a; color: #f2f2f2; transition: opacity .45s ease, visibility .45s; }
+html.boot-on body { overflow: hidden; }
+.aboot.done { opacity: 0; visibility: hidden; pointer-events: none; }
+.aboot-center { display: grid; justify-items: center; gap: 24px; width: min(340px, 82vw); transform: translateY(-4vh); }
+.aboot-brand { display: flex; align-items: center; gap: 14px; }
+.aboot-brand img { width: 60px; height: 60px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.4); display: block; }
+.aboot-brand span { display: grid; line-height: 1.1; }
+.aboot-brand b { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.aboot-brand small { font-size: 12.5px; color: #8a8a8a; font-weight: 550; letter-spacing: .06em; text-transform: uppercase; margin-top: 3px; }
+.aboot-bar { width: 100%; height: 4px; border-radius: 99px; background: #262626; overflow: hidden; }
+.aboot-bar i { display: block; width: 0; height: 100%; border-radius: inherit; background: #fff; transition: width .35s ease; }
+.aboot-step { margin: -8px 0 0; min-height: 20px; color: #bdbdbd; font-size: 13.5px; text-align: center; }
+.aboot-log { list-style: none; margin: -6px 0 0; padding: 0; width: 100%; display: grid; gap: 7px; min-height: 120px; align-content: start; }
+.aboot-log li { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: #8a8a8a; animation: aboot-in .3s ease both; }
+.aboot-log li .ic { width: 14px; height: 14px; flex: none; color: #6fd39b; }
+.aboot-log li.warn .ic { color: #f5b84a; }
+.aboot-log li b { color: #e6e6e6; font-weight: 600; }
+@keyframes aboot-in { from { opacity: 0; transform: translateY(5px); } }
+.aboot-me { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font-size: 13px; color: #e6e6e6; }
+.aboot-me small { display: block; color: #7a7a7a; font-size: 11.5px; }
+.aboot-me .av-light { border-color: #fff; }
+@media (prefers-reduced-motion: reduce) { .aboot, .aboot-bar i, .aboot-log li { transition: none; animation: none; } }

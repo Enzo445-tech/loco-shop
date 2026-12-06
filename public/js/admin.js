@@ -1457,3 +1457,64 @@ document.querySelectorAll('[data-avatar-form]').forEach((box) => {
   form.addEventListener('change', draw);
   draw();
 });
+
+// ---------- Écran de démarrage (une fois par ouverture de l'admin) : vraies étapes en direct ----------
+(() => {
+  const el = document.querySelector('[data-boot]');
+  if (!el || !document.documentElement.classList.contains('boot-on')) { if (el) el.remove(); return; }
+  try { sessionStorage.setItem('loco_admin_boot', '1'); } catch (_) { /* navigation privée */ }
+  const fill = el.querySelector('[data-boot-fill]');
+  const stepEl = el.querySelector('[data-boot-step]');
+  const log = el.querySelector('[data-boot-log]');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const TOTAL = 4; let n = 0;
+  const bar = () => { fill.style.width = `${Math.round((n / TOTAL) * 100)}%`; };
+  const line = (html, warn) => { const li = document.createElement('li'); if (warn) li.className = 'warn'; li.innerHTML = `${svgIcon(warn ? 'alert' : 'check')}<span>${html}</span>`; log.appendChild(li); };
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    n = TOTAL; bar(); stepEl.textContent = 'Prêt';
+    setTimeout(() => {
+      el.classList.add('done');
+      setTimeout(() => { document.documentElement.classList.remove('boot-on'); el.remove(); }, 480);
+    }, 280);
+  };
+  setTimeout(close, 7000); // jamais bloquée : au pire 7 secondes
+  el.addEventListener('click', () => { if (n >= 2) close(); }); // un toucher passe la fin
+  const step = async (text, fn, ms = 300) => {
+    if (closed) return;
+    stepEl.textContent = text;
+    try { await Promise.all([fn(), wait(ms)]); } catch (_) { line(`${esc(text.replace(/…$/, ''))} : pas de réponse`, true); }
+    n += 1; bar();
+  };
+  (async () => {
+    const first = el.dataset.first || '';
+    let data = null;
+    await step(`Connexion de ${first}…`, async () => { line(`Profil <b>${esc(first)}</b> connecté`); }, 380);
+    await step('Synchronisation des commandes et des messages…', async () => {
+      const r = await fetch('/admin/alerts', { headers: { accept: 'application/json' }, cache: 'no-store' });
+      if (!r.ok) throw new Error('alerts');
+      data = await r.json();
+      const items = (data.items || []).filter((it) => it.icon !== 'pulse');
+      if (!items.length) line('Rien en attente');
+      items.slice(0, 4).forEach((it) => line(esc(it.text), it.level === 'warn' || it.level === 'bad'));
+    }, 450);
+    if (el.dataset.admin) {
+      await step('Vérification de la boutique…', async () => {
+        const h = (data?.items || []).find((it) => it.icon === 'pulse');
+        line(h ? esc(h.text) : 'Boutique en bonne santé', Boolean(h));
+      }, 350);
+    } else { n += 1; bar(); }
+    await step('Notifications de cet appareil…', async () => {
+      let on = false;
+      if ('serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
+        const reg = await navigator.serviceWorker.getRegistration('/admin/');
+        on = Boolean(reg && (await reg.pushManager?.getSubscription?.()));
+      }
+      line(on ? 'Notifications actives sur cet appareil' : 'Notifications non activées sur cet appareil', !on && Boolean(el.dataset.notif));
+    }, 320);
+    await wait(500);
+    close();
+  })();
+})();
