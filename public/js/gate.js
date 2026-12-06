@@ -72,7 +72,7 @@
   async function submit() {
     busy = true; body.classList.add('g-busy');
     const j = await post('/admin/gate/pin', { id: who, pin: code, app, next, remind: remind ? 1 : 0 });
-    if (j.go) { location.href = j.go; return; }
+    if (j.go) { try { sessionStorage.removeItem('loco_admin_boot'); } catch (_) { /* rien */ } location.href = j.go; return; }
     busy = false; body.classList.remove('g-busy');
     code = ''; draw(); shake();
     err.textContent = j.error || 'Code incorrect.';

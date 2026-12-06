@@ -126,11 +126,22 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=70">
-<script src="/admin-assets/admin.js?v=35" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=71">
+<script src="/admin-assets/admin.js?v=36" defer></script>
+${me ? raw(`<script>try{if(!sessionStorage.getItem('loco_admin_boot')&&self===top&&!/[?&]ecran=1/.test(location.search))document.documentElement.classList.add('boot-on')}catch(e){}</script>`) : ''}
 </head>
 <body>
 ${iconScript}
+${me ? html`<div class="aboot" data-boot role="status" aria-live="polite" aria-label="Démarrage de l'admin"
+  data-first="${me.first_name}" data-admin="${me.isAdmin ? '1' : ''}" data-notif="${A('orders') || A('messages') ? '1' : ''}">
+  <div class="aboot-center">
+    <div class="aboot-brand"><img src="/admin-assets/icon-192.png" alt=""><span><b>LOCO Clothings</b><small>Admin</small></span></div>
+    <div class="aboot-bar" aria-hidden="true"><i data-boot-fill></i></div>
+    <p class="aboot-step" data-boot-step>Démarrage…</p>
+    <ul class="aboot-log" data-boot-log></ul>
+  </div>
+  <div class="aboot-me">${raw(avatarHtml(me, 'sm'))}<span>${fullName(me)}<small>${me.roleName || ''}</small></span></div>
+</div>` : ''}
 <header class="topbar">
   <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO Clothings</span></a>
   ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Boutique en mode test : les commandes sont marquées « test ». Avec la clé de test Stripe, aucun argent réel.">${icon('info')}Mode test</span>` : ''}
