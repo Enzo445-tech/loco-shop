@@ -115,7 +115,7 @@ export async function startCheckout(env, settings, origin, body, { ip = 'local' 
     amountCents: due,
     description: `LOCO Clothings ${number}`,
     metadata: { kind: 'order', id: String(orderId), number },
-    idempotencyKey: `order-${orderId}`,
+    idempotencyKey: `order-${orderId}-${token.slice(0, 10)}`,
   });
   await env.DB.prepare("UPDATE orders SET stripe_intent_id = ?, updated_at = datetime('now') WHERE id = ?").bind(pi.id, orderId).run();
 

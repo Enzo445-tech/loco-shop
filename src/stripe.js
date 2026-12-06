@@ -64,6 +64,17 @@ async function call(env, method, path, params, { idempotencyKey } = {}) {
   return data;
 }
 
+// Moyens de paiement jamais proposés (en plus de ce qui est coupé dans le tableau de bord Stripe)
+// Liste donnée par Stripe (décembre 2026) : tout sauf « card ». Link se coupe dans le tableau de bord (et wallets.link dans pay.js).
+export const EXCLUDED = [
+  'acss_debit', 'affirm', 'afterpay_clearpay', 'alipay', 'alma', 'amazon_pay', 'au_becs_debit', 'bacs_debit',
+  'bancontact', 'billie', 'bizum', 'blik', 'boleto', 'cashapp', 'crypto', 'customer_balance', 'eps', 'fpx', 'giropay',
+  'grabpay', 'ideal', 'kakao_pay', 'klarna', 'konbini', 'kr_card', 'mb_way', 'mobilepay', 'multibanco', 'naver_pay',
+  'nz_bank_account', 'oxxo', 'p24', 'pay_by_bank', 'payco', 'paynow', 'paypal', 'paypay', 'payto', 'pix', 'promptpay',
+  'revolut_pay', 'samsung_pay', 'satispay', 'scalapay', 'sepa_debit', 'sequra', 'sofort', 'sunbit', 'swish', 'twint',
+  'upi', 'us_bank_account', 'wechat_pay', 'wero', 'zip',
+];
+
 // Paiement à faire (montant en centimes, euros). metadata : { kind: 'order' | 'gift', id }
 // Seulement la carte bancaire (choix de la propriétaire) : Apple Pay et Google Pay en font partie ;
 // Klarna, Amazon Pay, Bancontact, Link… ne sont jamais proposés, même s'ils sont activés dans le tableau de bord Stripe.
@@ -71,7 +82,8 @@ export function createPayment(env, { amountCents, description, metadata, idempot
   return call(env, 'POST', '/payment_intents', {
     amount: Math.round(amountCents),
     currency: 'eur',
-    payment_method_types: ['card'],
+    automatic_payment_methods: { enabled: true },
+    excluded_payment_method_types: EXCLUDED,
     description,
     metadata,
   }, { idempotencyKey });

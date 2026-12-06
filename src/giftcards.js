@@ -247,7 +247,7 @@ export async function startGiftPurchase(env, settings, origin, body) {
     amountCents: amount,
     description: `LOCO Clothings gift card ${eur(amount)}`,
     metadata: { kind: 'gift', id: String(id) },
-    idempotencyKey: `gift-${id}`,
+    idempotencyKey: `gift-${id}-${token.slice(0, 10)}`,
   });
   await env.DB.prepare("UPDATE gift_cards SET stripe_intent_id = ?, updated_at = datetime('now') WHERE id = ?").bind(pi.id, id).run();
   return { token, clientSecret: pi.client_secret, publishableKey: publishableKey(env), totalCents: amount, email: f.buyer_email, test: Boolean(test) };

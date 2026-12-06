@@ -493,7 +493,7 @@ app.post('/api/checkout', async (c) => {
   } catch (e) {
     if (e instanceof CheckoutError) return c.json({ error: e.message }, 400);
     console.error('checkout', e, e instanceof StripeError ? JSON.stringify(e.body) : '');
-    return c.json({ error: 'Payment could not be started. Please try again in a moment.' }, 502);
+    return c.json({ error: 'Payment could not be started. Please try again in a moment.', ...(e instanceof StripeError && isTestMode(st) ? { detail: e.message } : {}) }, 502);
   }
 });
 
@@ -552,7 +552,7 @@ app.post('/api/gift-cards', async (c) => {
   } catch (e) {
     if (e instanceof GiftError) return c.json({ error: e.message }, 400);
     console.error('gift checkout', e, e instanceof StripeError ? JSON.stringify(e.body) : '');
-    return c.json({ error: 'Payment could not be started. Please try again in a moment.' }, 502);
+    return c.json({ error: 'Payment could not be started. Please try again in a moment.', ...(e instanceof StripeError && isTestMode(st) ? { detail: e.message } : {}) }, 502);
   }
 });
 const giftByToken = (db, col, token) => (/^[0-9a-f]{32}$/.test(token || '') ? db.prepare(`SELECT * FROM gift_cards WHERE ${col} = ?`).bind(token).first() : null);
