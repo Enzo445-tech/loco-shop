@@ -643,20 +643,28 @@
     bastille: (e, pv) => bastille(e, pv),
     birthday: (e, pv) => birthday(e, pv),
   };
-  const go = () => {
-    if (PREVIEW) return;
-    for (const t of Object.keys(START)) if (cfg[t]) START[t](cfg[t], false);
+  // Aperçu de l'éditeur : les effets du jour jouent comme sur le site (cfg.live) ; un panneau d'effet ouvert les remplace
+  const LIVE = PREVIEW ? (cfg.live || {}) : cfg;
+  let liveFx = [];
+  const startLive = () => {
+    liveFx = [];
+    for (const t of Object.keys(START)) if (LIVE[t]) { const h = START[t](LIVE[t], false); if (h) liveFx.push(h); }
   };
+  const go = () => { if (PREVIEW && matchMedia('(prefers-reduced-motion: reduce)').matches) return; startLive(); };
   if (document.readyState === 'complete') go(); else addEventListener('load', go);
 
   // Aperçu de l'éditeur : l'effet choisi seulement quand son panneau est ouvert
   let current = null; let currentType = null;
+  let ready = false; addEventListener('load', () => { ready = true; });
   window.locoFxPreview = (type) => {
     if (type === currentType) return;
     if (current?.off) current.off();
+    for (const h of liveFx) if (h?.off) h.off();
+    liveFx = [];
     for (const l of [...layers]) { if (l.off) l.off(); layers.delete(l); }
     parts.length = 0; hidePill(); hideBig();
     current = null; currentType = type;
     if (type && START[type] && cfg[type]) current = START[type](cfg[type], true);
+    else if (!type && (ready || document.readyState === 'complete')) startLive();
   };
 })();
