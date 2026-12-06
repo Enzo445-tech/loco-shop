@@ -432,7 +432,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 7. Facultatif : Secret `SESSION_SECRET` (valeur aléatoire, par elle) ; version noire du logo si un jour fond clair ; supprimer les Secrets Boxtal inutilisés ; décider si les cartes cadeaux restent en vente à l'ouverture.
 
 **Le jour J, dans l'ordre :**
-1. Mettre la **vraie clé de paiement** (Stripe live, en Secret Cloudflare, par elle).
+1. ~~Mettre la **vraie clé de paiement**~~ : fait le 6 décembre (sk_live + pk_live + webhook réel unique, vérifiés par Claude ; en mode réel Stripe : domaine workers.dev actif Apple Pay / Google Pay, Link coupé, seule la carte). Piège rencontré : une modification de Secret dans Cloudflare n'est active qu'après « Déployer » (vérifier avec l'API `…/workers/scripts/loco-shop/deployments`).
 2. Faire **un vrai petit achat** pour vérifier (paiement, e-mails, facture), puis le rembourser. Tester aussi une vraie carte cadeau si elles sont en vente.
 3. Paramètres → Zone de danger → **« Supprimer le mode test »** (point 37, elle le fait elle-même ; Claude ne l'appelle jamais en ligne). Cela retire aussi la livraison de test (point 48).
 4. **Basculer le domaine** lococlothings.com (menu Domaine, point 13) ; valider le domaine pour Apple Pay chez Stripe.
