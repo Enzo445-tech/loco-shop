@@ -209,7 +209,7 @@ const moneyCard = (m, withDemo) => {
   return html`
   <section class="card">
     <div class="pm-h"><h2>Ce que te coûte la livraison</h2>
-      <a class="btn small" href="/admin/postmark${withDemo ? '' : '?demo=1'}">${withDemo ? 'Masquer les commandes de démonstration' : 'Voir avec les commandes de démonstration'}</a></div>
+      ${m.demoToggle ? html`<a class="btn small" href="/admin/postmark${withDemo ? '' : '?demo=1'}">${withDemo ? 'Masquer les commandes de démonstration' : 'Voir avec les commandes de démonstration'}</a>` : ''}</div>
     <p class="hint">Étiquettes achetées avec Sendcloud, comptées au mois du paiement de la commande. ${m.vatFree
       ? html`Prix <b>TTC</b> : tu es en franchise de TVA (Paramètres), tu paies donc la TVA des étiquettes.`
       : html`Prix <b>hors TVA</b> : tu récupères la TVA des étiquettes (Paramètres → TVA).`} ${withDemo ? html`<b>Commandes de démonstration incluses (prix indicatifs).</b>` : ''}</p>
@@ -230,7 +230,7 @@ const moneyCard = (m, withDemo) => {
         <thead><tr><th>Transporteur (6 mois)</th><th class="pm-num">Colis</th><th class="pm-num">Coût moyen</th><th class="pm-num">À ta charge</th></tr></thead>
         <tbody>${Object.entries(m.byBrand).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => html`<tr><td>${k}</td><td class="pm-num">${x.n}</td><td class="pm-num">${eur(Math.round(x.cost / x.n))}</td><td class="pm-num">${eur(charge(x))}</td></tr>`)}</tbody>
       </table>
-    </div>` : html`<p class="pm-empty">Pas encore d'étiquette achetée ces 6 derniers mois. Les chiffres apparaîtront dès la première${withDemo ? '' : html` (les commandes de démonstration ne comptent pas : <a href="/admin/postmark?demo=1">les inclure pour voir</a>)`}.</p>`}
+    </div>` : html`<p class="pm-empty">Pas encore d'étiquette achetée ces 6 derniers mois. Les chiffres apparaîtront dès la première${withDemo || !m.demoToggle ? '' : html` (les commandes de démonstration ne comptent pas : <a href="/admin/postmark?demo=1">les inclure pour voir</a>)`}.</p>`}
   </section>`;
 };
 const paceCard = (m) => {
@@ -342,8 +342,10 @@ export function postmarkRoutes(admin, page) {
 
   admin.get('/postmark', async (c) => {
     const s = c.get('settings') || {};
-    const withDemo = c.req.query('demo') === '1';
+    const demoToggle = !testRemoved(s);
+    const withDemo = demoToggle && c.req.query('demo') === '1';
     const [q, m] = await Promise.all([queueData(c.env.DB), moneyData(c.env.DB, s, withDemo)]);
+    m.demoToggle = demoToggle;
     return page(c, { title: 'Postmark', active: 'tablet', body: html`${tabs('home')}${ipadCard(new URL(c.req.url).origin, s)}${queueCard(q, c.env)}${moneyCard(m, withDemo)}${paceCard(m)}` });
   });
 
