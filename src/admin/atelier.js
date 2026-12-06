@@ -5,22 +5,22 @@ import { icon, iconScript } from './views.js';
 import { parseDims } from '../dimensions.js';
 
 const TEMPLATES = [
-  ['poster', 'Drop en affiche', 'Photo pleine page, date et numéro du drop'],
-  ['ticker', 'Bandeaux new drop', 'Texte répété en biais, photo encadrée'],
-  ['countdown', 'Compte à rebours', 'Grand compteur vertical, infos du drop'],
-  ['soldout', 'Sold out', 'Deux rubans sur la photo'],
-  ['starframe', 'Photo dans l\'étoile', 'La photo découpée dans la grande étoile'],
-  ['anatomy', 'Anatomie', 'Les détails d\'un article, fléchés sur la photo'],
-  ['white', 'Version blanche', 'Fond blanc, grand titre gras, photo fondue'],
-  ['product', 'Produit', 'Photo, nom, taille et dimensions d\'un article'],
-  ['shipping', 'Livraison', 'Nos transporteurs, Mondial Relay et Colissimo'],
-  ['payment', 'Paiement', 'Paiement sécurisé avec Stripe'],
-  ['europe', 'Europe', 'Le cercle d\'étoiles, livraison dans toute l\'UE'],
-  ['timeline', 'Suivi de commande', 'Les étapes, de la commande au colis'],
-  ['poll', 'Sondage', 'Moitié blanche, moitié noire : argent ou or ?'],
-  ['manifesto', 'Manifeste', 'Très grands mots, plein et contour'],
-  ['repost', 'Vos photos', 'Trois polaroïds, « tag us »'],
-  ['free', 'Page vide', 'Une page à composer avec la galerie'],
+  ['poster', 'Drop en affiche', 'Photo pleine page, date et numéro du drop', 'drops'],
+  ['ticker', 'Bandeaux new drop', 'Texte répété en biais, photo encadrée', 'drops'],
+  ['countdown', 'Compte à rebours', 'Grand compteur vertical, infos du drop', 'drops'],
+  ['soldout', 'Sold out', 'Deux rubans sur la photo', 'drops'],
+  ['starframe', 'Photo dans l\'étoile', 'La photo découpée dans la grande étoile', 'produit'],
+  ['anatomy', 'Anatomie', 'Les détails d\'un article, fléchés sur la photo', 'produit'],
+  ['white', 'Version blanche', 'Fond blanc, grand titre gras, photo fondue', 'produit'],
+  ['product', 'Produit', 'Photo, nom, taille et dimensions d\'un article', 'produit'],
+  ['shipping', 'Livraison', 'Nos transporteurs, Mondial Relay et Colissimo', 'infos'],
+  ['payment', 'Paiement', 'Paiement sécurisé avec Stripe', 'infos'],
+  ['europe', 'Europe', 'Le cercle d\'étoiles, livraison dans toute l\'UE', 'infos'],
+  ['timeline', 'Suivi de commande', 'Les étapes, de la commande au colis', 'infos'],
+  ['poll', 'Sondage', 'Moitié blanche, moitié noire : argent ou or ?', 'communaute'],
+  ['manifesto', 'Manifeste', 'Très grands mots, plein et contour', 'communaute'],
+  ['repost', 'Vos photos', 'Trois polaroïds, « tag us »', 'communaute'],
+  ['free', 'Page vide', 'Une page à composer avec la galerie', 'infos'],
 ];
 // Photos d'exemple pour les modèles : la première photo des articles en ligne
 async function samples(db) {
@@ -32,33 +32,73 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 5; // version de atelier.js / atelier.css
+const V = 6; // version de atelier.js / atelier.css
+
+const GROUPS = [['all', 'Tous'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
+// « il y a 5 min », « hier à 18:02 », « 3 déc. »
+function when(iso) {
+  const d = new Date(iso.replace(' ', 'T') + 'Z'), diff = (Date.now() - d) / 60000;
+  const day = (x) => x.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
+  const hm = d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  if (diff < 1) return 'à l\'instant';
+  if (diff < 60) return `il y a ${Math.floor(diff)} min`;
+  if (day(d) === day(new Date())) return `aujourd'hui à ${hm}`;
+  if (day(d) === day(new Date(Date.now() - 864e5))) return `hier à ${hm}`;
+  return d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
 
 function listView(stories, sample) {
+  const tpls = TEMPLATES.filter(([k]) => k !== 'free');
   return html`
-  <div class="page-head"><div><h1>Atelier</h1><p class="sub">Tes stories Instagram, toujours dans le style de LOCO Clothings. Choisis un modèle, change les informations, télécharge l'image.</p></div></div>
-  <section class="card">
-    <h2>Nouvelle story</h2>
-    <div class="at-tpls">
-      ${TEMPLATES.map(([k, label, sub]) => html`<form method="post" action="/admin/atelier/new">
-        <input type="hidden" name="tpl" value="${k}">
-        <button type="submit" class="at-tpl"><canvas data-at-thumb data-tpl="${k}" width="270" height="480"></canvas><b>${label}</b><small>${sub}</small></button></form>`)}
-    </div>
-  </section>
-  <section class="card">
-    <h2>Mes stories</h2>
-    ${stories.length ? html`<div class="at-list">
-      ${stories.map((s) => html`<div class="at-item">
-        <a href="/admin/atelier/${s.id}" class="at-open"><canvas data-at-thumb width="270" height="480"></canvas>
-          <script type="application/json">${json(safeData(s.data))}</script></a>
-        <div class="at-meta"><b>${s.title || 'Sans titre'}</b><small>${new Date(s.updated_at.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' })}</small></div>
-        <div class="at-acts">
-          <form method="post" action="/admin/atelier/${s.id}/duplicate"><button class="btn small" type="submit" title="Dupliquer">${icon('copy')}Dupliquer</button></form>
-          <form method="post" action="/admin/atelier/${s.id}/delete" data-confirm="Supprimer cette story ?"><button class="btn small icon danger" type="submit" title="Supprimer" aria-label="Supprimer">${icon('trash')}</button></form>
-        </div>
-      </div>`)}
-    </div>` : html`<p class="hint">Aucune story pour l'instant. Choisis un modèle ci-dessus pour commencer.</p>`}
-  </section>
+  <div class="atl" data-atl>
+    <section class="atl-hero">
+      <h1>Quelle story créer aujourd'hui ?</h1>
+      <label class="atl-search">${icon('search')}<input type="search" placeholder="Rechercher un modèle ou une story" data-atl-q aria-label="Rechercher"></label>
+      <form method="post" action="/admin/atelier/new" class="atl-new"><input type="hidden" name="tpl" value="free"><button type="submit">${icon('plus')}Page vide</button></form>
+    </section>
+
+    <section class="atl-sec">
+      <div class="atl-head">
+        <h2>Modèles</h2>
+        <div class="atl-tabs" role="tablist">${GROUPS.map(([k, l], i) => html`<button type="button" class="${i ? '' : 'on'}" data-atl-tab="${k}">${l}</button>`)}</div>
+        <div class="atl-arrows"><button type="button" data-atl-scroll="-1" title="Précédents" aria-label="Précédents">${icon('left')}</button><button type="button" data-atl-scroll="1" title="Suivants" aria-label="Suivants">${icon('right')}</button></div>
+      </div>
+      <div class="atl-strip" data-atl-strip>
+        <form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="page vide" data-group="all">
+          <input type="hidden" name="tpl" value="free">
+          <button type="submit"><span class="atl-blank">${icon('plus')}<b>Page vide</b></span><span class="atl-n">Page vide</span></button>
+        </form>
+        ${tpls.map(([k, label, sub, g]) => html`<form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="${label.toLowerCase()} ${sub.toLowerCase()}" data-group="${g}">
+          <input type="hidden" name="tpl" value="${k}">
+          <button type="submit" title="${sub}"><span class="atl-shot"><canvas data-at-thumb data-tpl="${k}" width="270" height="480"></canvas><i class="atl-use">Utiliser</i></span><span class="atl-n">${label}</span></button>
+        </form>`)}
+      </div>
+      <p class="atl-none" data-atl-none-tpl hidden>Aucun modèle ne correspond.</p>
+    </section>
+
+    <section class="atl-sec">
+      <div class="atl-head"><h2>Mes stories</h2>${stories.length ? html`<span class="atl-count">${stories.length}</span>` : ''}</div>
+      ${stories.length ? html`<div class="atl-grid">
+        ${stories.map((s) => html`<div class="atl-card" data-name="${(s.title || 'Sans titre').toLowerCase()}">
+          <a href="/admin/atelier/${s.id}" class="atl-cshot"><canvas data-at-thumb width="270" height="480"></canvas>
+            <script type="application/json">${json(safeData(s.data))}</script></a>
+          <div class="atl-cmeta">
+            <a href="/admin/atelier/${s.id}"><b>${s.title || 'Sans titre'}</b></a>
+            <small>Modifiée ${when(s.updated_at)}</small>
+          </div>
+          <div class="atl-menu">
+            <button type="button" class="atl-dots" data-atl-menu title="Plus d'actions" aria-label="Plus d'actions">${icon('more')}</button>
+            <div class="atl-pop" hidden>
+              <a href="/admin/atelier/${s.id}">${icon('edit')}Modifier</a>
+              <form method="post" action="/admin/atelier/${s.id}/duplicate"><button type="submit">${icon('copy')}Dupliquer</button></form>
+              <form method="post" action="/admin/atelier/${s.id}/delete" data-confirm="Supprimer cette story ?"><button type="submit" class="danger">${icon('trash')}Supprimer</button></form>
+            </div>
+          </div>
+        </div>`)}
+      </div>
+      <p class="atl-none" data-atl-none-st hidden>Aucune story ne correspond.</p>` : html`<div class="atl-empty">${icon('atelier')}<b>Aucune story pour l'instant</b><small>Choisis un modèle ci-dessus pour commencer.</small></div>`}
+    </section>
+  </div>
   ${samplesTag(sample)}
   <link rel="stylesheet" href="/admin-assets/atelier.css?v=${V}">
   <script src="/admin-assets/atelier.js?v=${V}" defer></script>`;
