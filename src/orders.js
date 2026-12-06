@@ -1,5 +1,5 @@
 // Création et suivi des commandes
-import { createCheckout, getCheckout, isConfigured, isTestMode } from './sumup.js';
+import { createPayment, getPayment, isConfigured, isTestMode, paymentState, publishableKey } from './stripe.js';
 import { quoteCart } from './promos.js';
 import { onOrderPaid } from './email.js';
 import { COUNTRIES, shippingCountries } from './shipping.js';
@@ -21,7 +21,6 @@ export class CheckoutError extends Error {}
 export const ORDER_NUMBER_START = 100;
 export const orderNumber = (id) => `#${ORDER_NUMBER_START - 1 + Number(id)}`;
 
-// Vérifie le panier et les coordonnées, enregistre la commande et crée le paiement SumUp
 // Point relais envoyé par le navigateur : seulement des champs courts et propres
 function cleanPickup(p, country) {
   if (!p || typeof p !== 'object') return null;
@@ -33,6 +32,7 @@ function cleanPickup(p, country) {
   return { code, ...(id ? { id } : {}), ...(p.locker === true ? { locker: true } : {}), name: t(p.name, 80), address: t(p.address, 120), postalCode: t(p.postalCode, 12), city: t(p.city, 60), country };
 }
 
+// Vérifie le panier et les coordonnées, enregistre la commande et crée le paiement Stripe
 export async function startCheckout(env, settings, origin, body, { ip = 'local' } = {}) {
   if (!isConfigured(env)) throw new CheckoutError('Online payment is not available right now. Please try again later.');
   const c = body?.customer || {};
@@ -110,31 +110,28 @@ export async function startCheckout(env, settings, origin, body, { ip = 'local' 
     return { token, number, paid: true, totalCents: 0, email: customer.email, test: Boolean(test) };
   }
 
-  // Un nouveau checkout SumUp par tentative (la référence doit être unique)
-  const checkout = await createCheckout(env, {
-    reference: `LOCO-${orderId}-${Date.now().toString(36)}`,
+  // Un nouveau paiement Stripe par commande (le montant vient de la base, jamais du navigateur)
+  const pi = await createPayment(env, {
     amountCents: due,
-    currency: 'EUR',
     description: `LOCO Clothings ${number}`,
-    returnUrl: `${origin}/api/sumup/webhook`,
-    redirectUrl: `${origin}/order/${token}`,
+    metadata: { kind: 'order', id: String(orderId), number },
+    idempotencyKey: `order-${orderId}`,
   });
-  await env.DB.prepare("UPDATE orders SET sumup_checkout_id = ?, updated_at = datetime('now') WHERE id = ?").bind(checkout.id, orderId).run();
+  await env.DB.prepare("UPDATE orders SET stripe_intent_id = ?, updated_at = datetime('now') WHERE id = ?").bind(pi.id, orderId).run();
 
-  return { token, number, checkoutId: checkout.id, totalCents: due, email: customer.email, test: Boolean(test) };
+  return { token, number, clientSecret: pi.client_secret, publishableKey: publishableKey(env), totalCents: due, email: customer.email, test: Boolean(test) };
 }
 
-// Vérifie auprès de SumUp que le paiement est bien passé, puis valide la commande (une seule fois)
+// Vérifie auprès de Stripe que le paiement est bien passé, puis valide la commande (une seule fois)
 export async function verifyOrderPayment(env, order) {
-  if (!order || order.status !== 'pending' || !order.sumup_checkout_id) return order?.status;
-  const co = await getCheckout(env, order.sumup_checkout_id);
-  if (co.status !== 'PAID') return co.status === 'FAILED' || co.status === 'EXPIRED' ? 'failed' : 'pending';
-  const tx = (co.transactions || []).find((t) => t.status === 'SUCCESSFUL') || (co.transactions || [])[0] || {};
+  if (!order || order.status !== 'pending' || !order.stripe_intent_id) return order?.status;
+  const pi = await getPayment(env, order.stripe_intent_id);
+  const state = paymentState(pi, { amountCents: order.total_cents - (order.gift_cents || 0), kind: 'order', id: order.id });
+  if (state !== 'paid') return state;
   const upd = await env.DB.prepare(
-    `UPDATE orders SET status = 'paid', paid_at = datetime('now'), updated_at = datetime('now'),
-       sumup_transaction_id = ?, sumup_transaction_code = ?
+    `UPDATE orders SET status = 'paid', paid_at = datetime('now'), updated_at = datetime('now')
      WHERE id = ? AND status = 'pending'`,
-  ).bind(tx.id || null, tx.transaction_code || null, order.id).run();
+  ).bind(order.id).run();
   if (upd.meta.changes === 1) {
     await ensureHold(env.DB, order); // carte cadeau (paiement très tardif)
     await finalizePaid(env, order);

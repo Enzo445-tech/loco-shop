@@ -119,13 +119,13 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
 <link rel="stylesheet" href="/admin-assets/admin.css?v=62">
-<script src="/admin-assets/admin.js?v=33" defer></script>
+<script src="/admin-assets/admin.js?v=34" defer></script>
 </head>
 <body>
 ${iconScript}
 <header class="topbar">
   <a class="brand" href="/admin">${settings.favicon_key ? html`<img src="${media(settings.favicon_key)}" alt="">` : ''}<span>LOCO Clothings</span></a>
-  ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Les paiements passent par le compte de test SumUp : aucun argent réel.">${icon('info')}Mode test</span>` : ''}
+  ${settings.payment_test_mode === '1' ? html`<span class="top-test" title="Boutique en mode test : les commandes sont marquées « test ». Avec la clé de test Stripe, aucun argent réel.">${icon('info')}Mode test</span>` : ''}
   ${isClosed(settings) ? html`<a class="top-closed" href="/admin/editor" title="Tes clients voient la page « boutique fermée ». Pour rouvrir : Modifier le site, Boutique fermée.">${icon('clock')}Boutique fermée</a>` : ''}
   <button type="button" class="top-search" data-cmdk-open aria-label="Rechercher (Cmd + K)">${icon('search')}<span>Rechercher</span><kbd>⌘K</kbd></button>
   <div class="top-actions">
@@ -363,7 +363,7 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', docsCard =
         <h2>Historique</h2>
         <ul class="timeline">
           ${events.map((e) => html`<li><time>${dt(e.created_at)}</time><span>${e.detail}</span></li>`)}
-          ${o.paid_at && !manual ? html`<li><time>${dt(o.paid_at)}</time><span>Paiement reçu (SumUp${o.sumup_transaction_code ? ` · ${o.sumup_transaction_code}` : ''})</span></li>` : ''}
+          ${o.paid_at && !manual ? html`<li><time>${dt(o.paid_at)}</time><span>Paiement reçu (${o.stripe_intent_id ? `Stripe · ${o.stripe_intent_id}` : o.sumup_transaction_code ? `SumUp · ${o.sumup_transaction_code}` : o.payment_method || 'en ligne'})</span></li>` : ''}
           ${manual ? '' : html`<li><time>${dt(o.created_at)}</time><span>Commande créée sur le site</span></li>`}
         </ul>
         <form method="post" action="/admin/orders/${o.id}/note" class="row-form">
@@ -409,7 +409,7 @@ export const orderDetailView = ({ order: o, events, returnsCard = '', docsCard =
         ${o.tracking_number ? html`<p>Suivi : <a href="${o.tracking_url}" target="_blank" rel="noopener">${o.tracking_number}</a></p>` : ''}
       </section>` : ''}
 
-      ${canRefund && refundable > 0 && (o.sumup_transaction_id || manual) && o.status !== 'cancelled' ? html`
+      ${canRefund && refundable > 0 && (o.stripe_intent_id || o.gift_cents || manual) && o.status !== 'cancelled' ? html`
       <section class="card">
         <h2>Remboursement</h2>
         <p class="hint">Tu choisis les articles à rembourser dans la fenêtre qui s'ouvre. Reste remboursable : <b>${eur(refundable)}</b>.${manual ? " Commande payée hors site : le remboursement est seulement enregistré ici, tu rends l'argent toi-même au client." : ''}</p>
@@ -465,7 +465,7 @@ function refundDialog(o, refundable) {
   return html`
   <dialog id="refund-dlg" class="dlg">
     <form method="post" action="/admin/orders/${o.id}/refund" data-refund data-ratio="${ratio}" data-max="${refundable}" ${['manual', 'demo'].includes(o.source) ? raw('data-manual') : ''}
-      data-confirm="${['manual', 'demo'].includes(o.source) ? "Enregistrer ce remboursement ? (commande payée hors site : rien n'est envoyé à SumUp)" : "Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client."}">
+      data-confirm="${['manual', 'demo'].includes(o.source) ? "Enregistrer ce remboursement ? (commande payée hors site : rien n'est envoyé à Stripe)" : "Confirmer le remboursement ? L'argent sera renvoyé sur la carte du client."}">
       <header><h2>Rembourser ${o.number}</h2><button type="button" class="x" data-close aria-label="Fermer">${icon('x')}</button></header>
       <table class="tbl">
         <thead><tr><th></th><th>Article</th><th class="r">Prix</th><th class="r">Quantité à rembourser</th></tr></thead>
@@ -485,7 +485,7 @@ function refundDialog(o, refundable) {
           <input name="amount" inputmode="decimal" value="0,00" required data-amount></label>
         <p class="hint">Maximum : ${eur(refundable)}</p>
       </div>
-      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>${['manual', 'demo'].includes(o.source) ? 'Enregistrer le remboursement' : 'Rembourser via SumUp'}</button></footer>
+      <footer><button type="button" class="btn" data-close>Annuler</button><button class="btn danger" type="submit" data-submit disabled>${['manual', 'demo'].includes(o.source) ? 'Enregistrer le remboursement' : 'Rembourser via Stripe'}</button></footer>
     </form>
   </dialog>`;
 }

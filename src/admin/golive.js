@@ -8,6 +8,7 @@ import { createBackup } from '../backup.js';
 import { deleteDemo, demoCounts } from '../demo.js';
 import { logoutPostmark } from './auth.js';
 import { icon } from './views.js';
+import { keyMode } from '../stripe.js';
 
 const TEST = "SELECT id FROM orders WHERE test_mode = 1 OR source = 'demo'";
 const PHRASE = 'SUPPRIMER';
@@ -16,7 +17,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
 export const testRemoved = (s) => Boolean(s?.test_mode_removed);
 
-export async function testInfo(db) {
+export async function testInfo(db, env = {}) {
   const [o, r, v, demo, g] = await Promise.all([
     db.prepare(`SELECT count(*) n FROM orders WHERE id IN (${TEST})`).first(),
     db.prepare(`SELECT count(*) n FROM return_requests WHERE order_id IN (${TEST})`).first(),
@@ -24,7 +25,7 @@ export async function testInfo(db) {
     demoCounts(db),
     db.prepare('SELECT count(*) n FROM gift_cards WHERE test = 1').first().catch(() => ({ n: 0 })),
   ]);
-  return { orders: o?.n || 0, returns: r?.n || 0, visits: v?.n || 0, products: demo.products, gifts: g?.n || 0 };
+  return { orders: o?.n || 0, returns: r?.n || 0, visits: v?.n || 0, products: demo.products, gifts: g?.n || 0, live: keyMode(env) === 'live' };
 }
 
 export async function removeTestMode(c, { stats }) {
@@ -63,7 +64,7 @@ export async function removeTestMode(c, { stats }) {
     db.prepare(`UPDATE offers SET uses = (SELECT count(*) FROM orders o, json_each(CASE WHEN json_valid(o.offers) THEN o.offers ELSE '[]' END) j
       WHERE o.paid_at IS NOT NULL AND CAST(json_extract(j.value, '$.id') AS INTEGER) = offers.id)`),
     db.prepare('DELETE FROM undo_actions'),
-    // Code marchand du compte de test : relu avec la vraie clé SumUp au premier paiement
+    // Ancien code marchand SumUp (plus utilisé depuis le passage à Stripe)
     db.prepare("DELETE FROM settings WHERE key = 'sumup_merchant_code'"),
     ...settings.map(([k, v]) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(k, v)),
     ...(stats ? [db.prepare('DELETE FROM stats_hits'), db.prepare('DELETE FROM stats_live')] : []),
@@ -92,7 +93,7 @@ export const dangerCard = (s, info) => testRemoved(s)
           <div class="danger-warn">${icon('alert')}<span>Cette action est <b>définitive</b>. Une sauvegarde complète est faite juste avant, au cas où.</span></div>
           <p><b>Ce qui va être supprimé :</b></p>
           <ul class="danger-list">
-            <li>${plural(info.orders, 'commande de test', 'commandes de test')} (essais SumUp, commandes manuelles d'essai et commandes de démonstration Postmark), avec leur historique, leurs e-mails et leurs factures d'essai (TEST-…)${info.returns ? `, et ${plural(info.returns, 'demande de retour', 'demandes de retour')}` : ''}</li>
+            <li>${plural(info.orders, 'commande de test', 'commandes de test')} (paiements d'essai, commandes manuelles d'essai et commandes de démonstration Postmark), avec leur historique, leurs e-mails et leurs factures d'essai (TEST-…)${info.returns ? `, et ${plural(info.returns, 'demande de retour', 'demandes de retour')}` : ''}</li>
             <li>${plural(info.products, 'produit TEST', 'produits TEST')} de démonstration</li>
             ${info.gifts ? html`<li>${plural(info.gifts, 'carte cadeau d\'essai', 'cartes cadeaux d\'essai')}</li>` : ''}
             <li>Le mode test lui-même : la boutique passe aux <b>vrais paiements</b></li>
@@ -104,7 +105,8 @@ export const dangerCard = (s, info) => testRemoved(s)
             <li>Tes produits, ton stock, tes clients réels, tes messages et tes réglages ne sont pas touchés.</li>
           </ul>
           ${info.visits ? html`<label class="check"><input type="checkbox" name="stats" value="1" checked><span>Remettre aussi les statistiques de visites à zéro (${plural(info.visits, 'visite enregistrée', 'visites enregistrées')} pendant les essais)</span></label>` : ''}
-          <label class="check"><input type="checkbox" name="sumup" value="1" required data-golive-check><span>Ma <b>clé SumUp réelle</b> (live) est déjà en place dans Cloudflare (Secret SUMUP_API_KEY). Sans elle, les clients ne pourront pas payer.</span></label>
+          ${info.live ? '' : html`<div class="danger-warn">${icon('alert')}<span>La <b>clé Stripe réelle</b> n'est pas encore en place : c'est encore la clé de test. Mets d'abord la clé « live » dans Cloudflare (Secret STRIPE_SECRET_KEY, sk_live_…), sinon les clients ne pourront pas payer.</span></div>`}
+          <label class="check"><input type="checkbox" name="live" value="1" required data-golive-check><span>Mes <b>clés Stripe réelles</b> (live) sont en place dans Cloudflare : STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY et le webhook réel STRIPE_WEBHOOK_SECRET.</span></label>
           <label class="danger-type">Pour confirmer, écris <b>${PHRASE}</b> :
             <input name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" data-golive-input></label>
           <footer>
@@ -120,8 +122,11 @@ export function goLiveRoutes(admin) {
     const s = c.get('settings') || {};
     const f = await c.req.parseBody();
     if (testRemoved(s)) return c.redirect('/admin/shop/general', 303);
-    if (String(f.confirm || '').trim().toUpperCase() !== PHRASE || !f.sumup) {
-      return c.redirect(`/admin/shop/general?err=${encodeURIComponent(`Rien n'a été supprimé : il faut cocher la case SumUp et écrire ${PHRASE}.`)}`, 303);
+    if (String(f.confirm || '').trim().toUpperCase() !== PHRASE || !f.live) {
+      return c.redirect(`/admin/shop/general?err=${encodeURIComponent(`Rien n'a été supprimé : il faut cocher la case Stripe et écrire ${PHRASE}.`)}`, 303);
+    }
+    if (keyMode(c.env) !== 'live') {
+      return c.redirect(`/admin/shop/general?err=${encodeURIComponent('Rien n\'a été supprimé : la clé Stripe en place est encore la clé de test. Mets d\'abord la clé réelle (sk_live_…) dans Cloudflare.')}`, 303);
     }
     try {
       const r = await removeTestMode(c, { stats: Boolean(f.stats) });

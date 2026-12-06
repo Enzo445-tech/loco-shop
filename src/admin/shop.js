@@ -204,7 +204,7 @@ export function shopRoutes(admin, page) {
   const settings = (c) => c.get('settings') || {};
 
   admin.get('/shop/general', async (c) => page(c, { title: 'Paramètres', active: 'settings', body: generalView(settings(c), await securityInfo(c),
-    (await c.env.DB.prepare('SELECT slug, title FROM pages ORDER BY title').all()).results, await testInfo(c.env.DB)) }));
+    (await c.env.DB.prepare('SELECT slug, title FROM pages ORDER BY title').all()).results, await testInfo(c.env.DB, c.env)) }));
   goLiveRoutes(admin);
   admin.post('/security/logout-all', async (c) => {
     await logoutEverywhere(c);

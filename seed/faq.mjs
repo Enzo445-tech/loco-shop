@@ -15,7 +15,7 @@ const body = [
   '<h3>How can I track my package?</h3>',
   '<p>As soon as your order ships, you will receive an email with your tracking link, so you can follow your package all the way to your pickup point or your door.</p>',
   '<h3>What payment methods do you accept?</h3>',
-  '<p>All payments are handled securely by SumUp. We accept credit and debit cards, Apple Pay, Google Pay and more.</p>',
+  '<p>All payments are handled securely by Stripe. We accept credit and debit cards, Apple Pay, Google Pay and other payment methods shown at checkout.</p>',
   '<h3>Can I change or cancel my order?</h3>',
   '<p>If your order has not shipped yet, <a href="/contact">contact us</a> as quickly as possible with your order number and we will do our best to help.</p>',
   '<h3>Do you offer returns or exchanges?</h3>',

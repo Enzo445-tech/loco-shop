@@ -359,7 +359,7 @@ const field = (name, label, attrs = '', value = '') => html`
 export const checkoutView = ({ countries, settings, configured, test }) => html`
   <div class="container page checkout" data-checkout>
     <h1 class="h1-sm">Checkout</h1>
-    ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use a SumUp test card.</p>` : ''}
+    ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use the test card 4242 4242 4242 4242, any future date and any CVC.</p>` : ''}
     ${configured ? '' : html`<p class="notice err" role="alert">Online payment is not available right now. Please try again later.</p>`}
     <div class="co-grid">
       <div class="co-main">
@@ -396,9 +396,10 @@ export const checkoutView = ({ countries, settings, configured, test }) => html`
         <section class="co-pay" data-co-pay hidden>
           <div class="co-pay-head"><h2 class="co-legend">Payment</h2><button type="button" class="link" data-co-edit>Edit details</button></div>
           <p class="co-ship-to" data-co-ship-to></p>
-          <div id="sumup-card" class="sumup-box"></div>
+          <div class="pay-box" data-pay-box></div>
           <p class="notice err" data-pay-error role="alert" hidden></p>
-          <p class="muted secure">Secure payment by SumUp. Card details never pass through our website.</p>
+          <button type="button" class="btn btn-light pay-btn" data-pay-btn hidden>Pay</button>
+          <p class="muted secure">Secure payment by Stripe. Card details never pass through our website.</p>
         </section>
       </div>
 

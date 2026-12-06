@@ -1,5 +1,5 @@
 // Cartes cadeaux LOCO Clothings
-// - Achat sur /gift-card : 25 / 50 / 100 € (un design par montant), payé avec SumUp, envoyé au destinataire le jour choisi.
+// - Achat sur /gift-card : 25 / 50 / 100 € (un design par montant), payé avec Stripe, envoyé au destinataire le jour choisi.
 // - Le destinataire ouvre /gift/<jeton> : la carte se retourne et montre le code.
 // - Le code se tape au paiement (même champ que les codes promo). Utilisable en plusieurs fois, valable 12 mois par défaut.
 //
@@ -10,12 +10,12 @@
 // - 10 mauvais codes par heure et par adresse IP, en plus des limites de requêtes ;
 // - le solde se retire en une seule requête (« seulement si le solde suffit ») : deux paiements en même temps
 //   ne peuvent jamais dépenser deux fois le même argent.
-import { createCheckout, getCheckout, isConfigured, isTestMode, refundTransaction } from './sumup.js';
+import { createPayment, getPayment, isConfigured, isTestMode, paymentState, publishableKey, refundPayment } from './stripe.js';
 import { notify, siteUrl } from './email.js';
 import { getSettings } from './db.js';
 
 export const AMOUNTS = [2500, 5000, 10000];
-export const MIN_SUMUP = 100; // SumUp n'accepte pas moins de 1 €
+export const MIN_CARD = 50; // Stripe n'accepte pas moins de 0,50 €
 // Design selon le montant : contour (petits), plein (moyens), noir sur noir (gros)
 export const tierOf = (cents) => (cents >= 10000 ? 'black' : cents >= 5000 ? 'solid' : 'outline');
 export const giftSettings = (s = {}) => ({
@@ -90,15 +90,15 @@ async function event(db, cardId, kind, { orderId = null, amount = 0, balance = n
 const balanceOf = async (db, id) => (await db.prepare('SELECT balance_cents FROM gift_cards WHERE id = ?').bind(id).first())?.balance_cents ?? null;
 
 // Active une carte : crée son code, sa date de fin et son moment d'envoi
-async function activate(db, card, { months, paidAt = null, txId = null }) {
+async function activate(db, card, { months, paidAt = null }) {
   for (let i = 0; i < 5; i++) {
     const code = newCode();
     try {
       const res = await db.prepare(`UPDATE gift_cards SET status = 'active', code_hash = ?, code_enc = ?, last4 = ?, balance_cents = amount_cents,
-          paid_at = coalesce(?, paid_at), sumup_transaction_id = coalesce(?, sumup_transaction_id),
+          paid_at = coalesce(?, paid_at),
           expires_at = datetime('now', ?), send_at = ?, updated_at = datetime('now')
         WHERE id = ? AND status = 'pending'`)
-        .bind(await hashCode(code), await encryptCode(db, code), code.slice(-4), paidAt, txId, `+${months} months`, card.send_status === 'none' ? null : sendMoment(card.send_on), card.id).run();
+        .bind(await hashCode(code), await encryptCode(db, code), code.slice(-4), paidAt, `+${months} months`, card.send_status === 'none' ? null : sendMoment(card.send_on), card.id).run();
       return res.meta.changes === 1;
     } catch (e) {
       if (!String(e.message || e).includes('UNIQUE')) throw e; // même code tiré deux fois (quasi impossible) : on recommence
@@ -144,7 +144,7 @@ export async function findCard(env, code, ip = 'local') {
   }
   // Montant réservé par un paiement commencé puis abandonné (retour en arrière) : il reviendra sur la carte au prochain essai
   const held = await db.prepare(`SELECT coalesce(sum(gift_cents), 0) n FROM orders WHERE gift_card_id = ? AND gift_hold = 1 AND status = 'pending'
-    AND sumup_checkout_id IS NOT NULL AND updated_at < datetime('now', '-10 seconds')`).bind(card.id).first();
+    AND (stripe_intent_id IS NOT NULL OR sumup_checkout_id IS NOT NULL) AND updated_at < datetime('now', '-10 seconds')`).bind(card.id).first();
   card.balance_cents += held?.n || 0;
   if (card.status !== 'active') throw new GiftError('This gift card is no longer active. Please contact us.');
   if (card.expires_at && card.expires_at <= nowSql()) throw new GiftError('This gift card has expired.');
@@ -153,10 +153,10 @@ export async function findCard(env, code, ip = 'local') {
 }
 
 // Montant pris sur la carte : tout le total si possible, sinon le solde.
-// Ce qui reste à payer par carte bancaire vaut 0 ou au moins 1 € (minimum de SumUp).
+// Ce qui reste à payer par carte bancaire vaut 0 ou au moins 0,50 € (minimum de Stripe).
 export function giftAmount(balance, total) {
   let use = Math.min(balance, total);
-  if (total - use > 0 && total - use < MIN_SUMUP) use = total - MIN_SUMUP;
+  if (total - use > 0 && total - use < MIN_CARD) use = total - MIN_CARD;
   return Math.max(0, use);
 }
 
@@ -166,7 +166,7 @@ export async function holdForOrder(db, card, orderId, amount) {
   // Paiements commencés puis abandonnés avec cette carte : leur montant revient d'abord sur la carte
   // (seulement ceux arrivés jusqu'au formulaire de carte bancaire il y a plus de 10 secondes : jamais un paiement en train de démarrer)
   const { results: old } = await db.prepare(`SELECT id FROM orders WHERE gift_card_id = ? AND gift_hold = 1 AND status = 'pending' AND id != ?
-    AND sumup_checkout_id IS NOT NULL AND updated_at < datetime('now', '-10 seconds')`).bind(card.id, orderId).all();
+    AND (stripe_intent_id IS NOT NULL OR sumup_checkout_id IS NOT NULL) AND updated_at < datetime('now', '-10 seconds')`).bind(card.id, orderId).all();
   for (const o of old) await releaseOrder(db, o.id, 'paiement abandonné');
   const res = await db.prepare(`UPDATE gift_cards SET balance_cents = balance_cents - ?, updated_at = datetime('now')
     WHERE id = ? AND status = 'active' AND balance_cents >= ? AND (expires_at IS NULL OR expires_at > datetime('now'))`).bind(amount, card.id, amount).run();
@@ -243,25 +243,26 @@ export async function startGiftPurchase(env, settings, origin, body) {
   const ins = await env.DB.prepare(`INSERT INTO gift_cards (token, reveal_token, amount_cents, source, test, buyer_name, buyer_email, to_name, to_email, message, send_on)
     VALUES (?, ?, ?, 'web', ?, ?, ?, ?, ?, ?, ?)`).bind(token, hex(16), amount, test, f.buyer_name, f.buyer_email, f.to_name, f.to_email, f.message, day).run();
   const id = ins.meta.last_row_id;
-  const co = await createCheckout(env, {
-    reference: `GIFT-${id}-${Date.now().toString(36)}`, amountCents: amount, currency: 'EUR',
+  const pi = await createPayment(env, {
+    amountCents: amount,
     description: `LOCO Clothings gift card ${eur(amount)}`,
-    returnUrl: `${origin}/api/sumup/webhook`, redirectUrl: `${origin}/gift-card/order/${token}`,
+    metadata: { kind: 'gift', id: String(id) },
+    idempotencyKey: `gift-${id}`,
   });
-  await env.DB.prepare("UPDATE gift_cards SET sumup_checkout_id = ?, updated_at = datetime('now') WHERE id = ?").bind(co.id, id).run();
-  return { token, checkoutId: co.id, totalCents: amount, email: f.buyer_email, test: Boolean(test) };
+  await env.DB.prepare("UPDATE gift_cards SET stripe_intent_id = ?, updated_at = datetime('now') WHERE id = ?").bind(pi.id, id).run();
+  return { token, clientSecret: pi.client_secret, publishableKey: publishableKey(env), totalCents: amount, email: f.buyer_email, test: Boolean(test) };
 }
 
-// Vérifie le paiement auprès de SumUp puis active la carte (une seule fois)
+// Vérifie le paiement auprès de Stripe puis active la carte (une seule fois)
 export async function verifyGiftPayment(env, card) {
   if (!card) return null;
   if (card.status !== 'pending') return card.status === 'active' || card.status === 'disabled' ? 'paid' : card.status;
-  if (!card.sumup_checkout_id) return 'pending';
-  const co = await getCheckout(env, card.sumup_checkout_id);
-  if (co.status !== 'PAID') return co.status === 'FAILED' || co.status === 'EXPIRED' ? 'failed' : 'pending';
-  const tx = (co.transactions || []).find((t) => t.status === 'SUCCESSFUL') || (co.transactions || [])[0] || {};
+  if (!card.stripe_intent_id) return 'pending';
+  const pi = await getPayment(env, card.stripe_intent_id);
+  const state = paymentState(pi, { amountCents: card.amount_cents, kind: 'gift', id: card.id });
+  if (state !== 'paid') return state;
   const s = await getSettings(env.DB);
-  if (await activate(env.DB, card, { months: giftSettings(s).months, paidAt: nowSql(), txId: tx.id || null })) {
+  if (await activate(env.DB, card, { months: giftSettings(s).months, paidAt: nowSql() })) {
     await event(env.DB, card.id, 'purchase', { amount: card.amount_cents, balance: card.amount_cents, detail: `Achetée par ${card.buyer_name} (${card.buyer_email})` });
     const fresh = await env.DB.prepare('SELECT * FROM gift_cards WHERE id = ?').bind(card.id).first();
     await notify(env, 'gift_purchased', giftVars(s, fresh), { to: fresh.buyer_email, toName: fresh.buyer_name, settings: s });
@@ -327,14 +328,14 @@ export async function resendGift(env, id) {
 
 // Remboursement de l'achat d'une carte pas encore utilisée (admin)
 export async function refundPurchase(env, card) {
-  if (card.source !== 'web' || !card.sumup_transaction_id || card.refunded_cents) throw new GiftError('Cette carte ne peut pas être remboursée.');
+  if (card.source !== 'web' || !card.stripe_intent_id || card.refunded_cents) throw new GiftError('Cette carte ne peut pas être remboursée.');
   const res = await env.DB.prepare("UPDATE gift_cards SET status = 'disabled', balance_cents = 0, updated_at = datetime('now') WHERE id = ? AND balance_cents = amount_cents AND status = 'active'").bind(card.id).run();
   if (res.meta.changes !== 1) throw new GiftError('La carte a déjà servi (ou est désactivée) : elle ne peut plus être remboursée entièrement.');
   try {
-    if (!card.test) await refundTransaction(env, card.sumup_transaction_id);
+    await refundPayment(env, card.stripe_intent_id, undefined, `gift-refund-${card.id}`);
   } catch (e) {
     await env.DB.prepare("UPDATE gift_cards SET status = 'active', balance_cents = amount_cents WHERE id = ?").bind(card.id).run();
-    throw new GiftError(`SumUp a refusé le remboursement : ${String(e.message || '').replace(/^SumUp: /, '')}`);
+    throw new GiftError(`Stripe a refusé le remboursement : ${String(e.message || '').replace(/^Stripe: /, '')}`);
   }
   await env.DB.prepare('UPDATE gift_cards SET refunded_cents = amount_cents WHERE id = ?').bind(card.id).run();
   await event(env.DB, card.id, 'refund', { amount: -card.amount_cents, balance: 0, detail: `Achat remboursé à ${card.buyer_name} (${eurFr(card.amount_cents)}), carte désactivée` });

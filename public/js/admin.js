@@ -64,7 +64,7 @@ document.querySelectorAll('form[data-refund]').forEach((f) => {
   const max = Number(f.dataset.max);
   const fmt = (c) => (c / 100).toFixed(2).replace('.', ',');
   const parse = () => Math.round(parseFloat(amount.value.replace(/\s|€/g, '').replace(',', '.')) * 100);
-  const check = () => { const v = parse(); submit.disabled = !(v > 0 && v <= max); const manual = f.hasAttribute('data-manual'); submit.textContent = manual ? (v > 0 ? `Enregistrer le remboursement de ${fmt(Math.min(v, max))} €` : 'Enregistrer le remboursement') : v > 0 ? `Rembourser ${fmt(Math.min(v, max))} € via SumUp` : 'Rembourser via SumUp'; };
+  const check = () => { const v = parse(); submit.disabled = !(v > 0 && v <= max); const manual = f.hasAttribute('data-manual'); submit.textContent = manual ? (v > 0 ? `Enregistrer le remboursement de ${fmt(Math.min(v, max))} €` : 'Enregistrer le remboursement') : v > 0 ? `Rembourser ${fmt(Math.min(v, max))} € via Stripe` : 'Rembourser via Stripe'; };
   const recalc = () => {
     let c = 0;
     f.querySelectorAll('select[data-price]').forEach((s) => { c += Number(s.value) * Number(s.dataset.price) * ratio; });

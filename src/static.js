@@ -6,6 +6,7 @@ import terminalJs from '../public/js/terminal.js';
 import terminalCss from '../public/css/terminal.css';
 import seasonsJs from '../public/js/seasons.js';
 import giftcardJs from '../public/js/giftcard.js';
+import payJs from '../public/js/pay.js';
 import adminCss from '../public/css/admin.css';
 import adminJs from '../public/js/admin.js';
 import adminSw from '../public/js/admin-sw.js';
@@ -32,6 +33,7 @@ const files = {
   '/css/terminal.css': [terminalCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/js/seasons.js': [seasonsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/js/giftcard.js': [giftcardJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/js/pay.js': [payJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/js/returns.js': [returnsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.css': [adminCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.js': [adminJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],

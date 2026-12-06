@@ -25,7 +25,7 @@ const countryName = (code) => { try { return (code && regionNames?.of(code)) || 
 const SOURCES = [
   [/instagram/, 'Instagram'], [/tiktok/, 'TikTok'], [/google\./, 'Google'], [/facebook|fb\.com/, 'Facebook'],
   [/pinterest/, 'Pinterest'], [/snapchat/, 'Snapchat'], [/youtube|youtu\.be/, 'YouTube'], [/bing\./, 'Bing'],
-  [/t\.co$|twitter|x\.com/, 'X (Twitter)'], [/sumup/, 'SumUp (paiement)'],
+  [/t\.co$|twitter|x\.com/, 'X (Twitter)'], [/sumup/, 'SumUp (paiement)'], [/stripe/, 'Stripe (paiement)'],
 ];
 const sourceName = (host) => (!host ? 'Accès direct' : (SOURCES.find(([re]) => re.test(host))?.[1] || host));
 

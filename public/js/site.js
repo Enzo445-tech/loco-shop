@@ -932,7 +932,7 @@
         $('[data-co-ship-to]', root).textContent = pt
           ? `${customer.first_name} ${customer.last_name} · Pickup point: ${pt.name}, ${pt.postalCode} ${pt.city} · ${customer.email}`
           : `${customer.first_name} ${customer.last_name}, ${customer.address1}, ${customer.postal_code} ${customer.city} · ${customer.email}`;
-        mountCard(data);
+        mountCard(data, customer);
         pay.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (ex) {
         err.textContent = ex.message;
@@ -944,7 +944,7 @@
     });
 
     $('[data-co-edit]', root).addEventListener('click', () => {
-      try { card?.unmount(); } catch { /* ignoré */ }
+      card?.unmount();
       card = null;
       pay.hidden = true;
       payErr.hidden = true;
@@ -952,28 +952,21 @@
       promoForm.removeAttribute('aria-disabled');
     });
 
-    function mountCard(data) {
-      if (!window.SumUpCard) { payErr.textContent = 'The payment form could not be loaded. Please check your connection and reload the page.'; payErr.hidden = false; return; }
+    function mountCard(data, customer) {
       payErr.hidden = true;
-      card = window.SumUpCard.mount({
-        id: 'sumup-card',
-        checkoutId: data.checkoutId,
-        email: data.email,
-        amount: (data.totalCents / 100).toFixed(2),
-        currency: 'EUR',
-        locale: 'en-GB',
-        showFooter: false,
-        onResponse: async (type, body) => {
-          if (type === 'success') {
-            payErr.hidden = true;
-            await confirmPaid(data.token);
-          } else if (type === 'error' || type === 'fail') {
-            const msg = body && (body.message || body.error_message);
-            payErr.textContent = 'The payment did not go through' + (msg ? `: ${msg}` : '.') + ' Please check your card details or try another card.';
-            payErr.hidden = false;
-          }
+      card = window.LocoPay ? window.LocoPay.mount($('[data-pay-box]', root), $('[data-pay-btn]', root), {
+        publishableKey: data.publishableKey,
+        clientSecret: data.clientSecret,
+        totalCents: data.totalCents,
+        returnUrl: `${location.origin}/order/${encodeURIComponent(data.token)}`,
+        billing: {
+          name: `${customer.first_name} ${customer.last_name}`.trim(), email: customer.email, phone: customer.phone,
+          address: { line1: customer.address1, line2: customer.address2, postal_code: customer.postal_code, city: customer.city, country: customer.country },
         },
-      });
+        onPaid: () => confirmPaid(data.token),
+        onError: (msg) => { payErr.textContent = msg; payErr.hidden = false; },
+      }) : null;
+      if (!card) { payErr.textContent = 'The payment form could not be loaded. Please check your connection and reload the page.'; payErr.hidden = false; }
     }
 
     async function confirmPaid(token) {

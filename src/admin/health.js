@@ -5,7 +5,7 @@ import { html } from 'hono/html';
 import { icon } from './views.js';
 import { securityInfo } from './auth.js';
 import { listBackups } from '../backup.js';
-import { isConfigured } from '../sumup.js';
+import { isConfigured, keyMode } from '../stripe.js';
 import { sendcloudConfigured } from '../sendcloud.js';
 import { emailSettings, getTemplate, isEmailConfigured } from '../email.js';
 import { getWelcome } from '../welcome.js';
@@ -18,7 +18,6 @@ const names = (rows) => rows.slice(0, 4).map((r) => r.name).join(', ') + (rows.l
 
 // Points de la liste de mise en ligne à cocher soi-même
 const MANUAL = {
-  sumup_live: ['Clé SumUp réelle', 'La clé « live » de SumUp remplace la clé de test dans Cloudflare (Secret SUMUP_API_KEY). À faire juste avant de désactiver le mode test.'],
   legal_identity: ['Identité vendeur dans les CGV', 'Nom, statut, SIRET et adresse ajoutés dans les conditions de vente et les mentions légales.'],
   search_console: ['Google Search Console', 'Domaine ajouté dans Google Search Console et plan du site /sitemap.xml envoyé.'],
   real_label: ['Première vraie étiquette', 'Une étiquette Sendcloud achetée puis annulée pour vérifier que tout passe.'],
@@ -54,8 +53,11 @@ export async function healthData(c) {
   const item = (state, label, detail = '', href = '') => ({ state, label, detail, href });
   const groups = [
     { title: 'Paiements', items: [
-      isConfigured(env) ? item('ok', 'SumUp est relié') : item('bad', 'SumUp n\'est pas relié', 'Sans la clé SumUp, personne ne peut payer.'),
-      testOk ? item('info', 'Mode test actif', 'Les paiements passent par le compte de test : aucun argent réel. Normal tant que la boutique n\'est pas lancée.') : item('ok', 'Paiements réels activés'),
+      isConfigured(env) ? item('ok', `Stripe est relié (clé ${keyMode(env) === 'live' ? 'réelle' : 'de test'})`) : item('bad', 'Stripe n\'est pas relié', 'Sans les clés Stripe (Secrets STRIPE_SECRET_KEY et STRIPE_PUBLISHABLE_KEY dans Cloudflare), personne ne peut payer.'),
+      env.STRIPE_WEBHOOK_SECRET ? item('ok', 'Webhook Stripe en place') : item('warn', 'Webhook Stripe manquant', 'Sans lui, un paiement terminé après la fermeture de la page n\'est confirmé que quand le client revient sur sa commande (Secret STRIPE_WEBHOOK_SECRET).'),
+      keyMode(env) === 'live' && testOk ? item('warn', 'Clé réelle en place mais mode test encore actif', 'Les vrais paiements arrivent, mais les commandes sont marquées « test ». Supprime le mode test (Paramètres, en bas).', '/admin/shop/general')
+        : keyMode(env) === 'test' && !testOk ? item('bad', 'Clé de test alors que le mode test est supprimé', 'Les clients ne peuvent pas vraiment payer : mets la clé réelle (sk_live_…) dans Cloudflare.')
+          : testOk ? item('info', 'Mode test actif', 'Les paiements passent par la clé de test Stripe : aucun argent réel. Normal tant que la boutique n\'est pas lancée.') : item('ok', 'Paiements réels activés'),
     ] },
     { title: 'E-mails', items: [
       isEmailConfigured(env) ? item('ok', 'Brevo est relié') : item('bad', 'Les e-mails ne partent pas', 'La clé Brevo manque dans Cloudflare.', '/admin/notifications/settings'),
@@ -95,8 +97,8 @@ export async function healthData(c) {
   ];
   const done = manualDone(s);
   const launch = [
-    { key: 'test', auto: true, ok: !testOk, label: 'Mode test désactivé', detail: 'Réglé une fois la clé SumUp réelle en place.' },
-    { key: 'sumup_live', ok: Boolean(done.sumup_live), label: MANUAL.sumup_live[0], detail: MANUAL.sumup_live[1] },
+    { key: 'stripe_live', auto: true, ok: keyMode(env) === 'live', label: 'Clé Stripe réelle', detail: keyMode(env) === 'live' ? '' : 'La clé « live » de Stripe (sk_live_… et pk_live_…) remplace la clé de test dans Cloudflare, avec le webhook réel. À faire juste avant de supprimer le mode test.' },
+    { key: 'test', auto: true, ok: !testOk, label: 'Mode test supprimé', detail: 'Une fois la clé Stripe réelle en place (Paramètres, Zone de danger).' },
     { key: 'testorders', auto: true, ok: !testOrders?.n, label: 'Commandes de test supprimées', detail: testOrders?.n ? `Il en reste ${testOrders.n}. Puis la numérotation repart de #100.` : '' },
     { key: 'demo', auto: true, ok: !demo.orders && !demo.products, label: 'Données de démonstration supprimées', detail: demo.orders || demo.products ? 'Bouton dans Postmark → Réglages.' : '', href: '/admin/postmark/settings' },
     { key: 'carriers', auto: true, ok: carriers > 0 && !freeOnly, label: 'Vrais prix de livraison', detail: '', href: '/admin/shop/shipping' },

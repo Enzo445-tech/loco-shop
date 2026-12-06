@@ -36,7 +36,7 @@ export const giftTile = () => html`
 // Fiche « produit » de la carte cadeau : même présentation qu'une fiche produit
 export const giftBuyView = ({ g, today, max, configured, test, others = [] }) => html`
   <div class="container page gift-buy" data-gift-buy>
-    ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use a SumUp test card.</p>` : ''}
+    ${test ? html`<p class="notice test" role="note"><strong>TEST MODE</strong> — no real payment. Use the test card 4242 4242 4242 4242, any future date and any CVC.</p>` : ''}
     ${breadcrumb([{ href: '/', label: 'Home' }, { href: '/products', label: 'Products' }, { label: 'Gift Card' }])}
     <div class="pdp">
       <div class="gallery"><div class="gb-vis">${giftStack({ months: g.months, sel: AMOUNTS[1] })}</div></div>
@@ -76,9 +76,10 @@ export const giftBuyView = ({ g, today, max, configured, test, others = [] }) =>
         <section class="co-pay" data-gb-pay hidden>
           <div class="co-pay-head"><h2 class="co-legend">Payment</h2><button type="button" class="link" data-gb-edit>Edit details</button></div>
           <p class="co-ship-to" data-gb-summary></p>
-          <div id="sumup-card" class="sumup-box"></div>
+          <div class="pay-box" data-gb-pay-box></div>
           <p class="notice err" data-gb-pay-error role="alert" hidden></p>
-          <p class="muted secure">Secure payment by SumUp. Card details never pass through our website.</p>
+          <button type="button" class="btn btn-light pay-btn" data-gb-pay-btn hidden>Pay</button>
+          <p class="muted secure">Secure payment by Stripe. Card details never pass through our website.</p>
         </section>
         <div class="rich">
           <p>Let them choose. The LOCO Clothings gift card is sent by email on the day you pick, with your message.</p>

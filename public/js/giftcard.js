@@ -13,7 +13,7 @@
     const pay = $('[data-gb-pay]', buy);
     const payErr = $('[data-gb-pay-error]', buy);
     const SAVE = 'loco_gift_buy';
-    let sumup = null;
+    let payForm = null;
 
     const show = () => {
       const a = Number(form.elements.amount.value);
@@ -129,7 +129,7 @@
         form.hidden = true; pay.hidden = false;
         const when = f.send_on.value ? new Date(`${f.send_on.value}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'today';
         $('[data-gb-summary]', buy).textContent = `${money(body.amount)} gift card for ${body.to_name} (${body.to_email}), sent on ${when}.`;
-        mount(data);
+        mount(data, body);
         pay.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (ex) {
         err.textContent = ex.message; err.hidden = false;
@@ -138,24 +138,20 @@
       }
     });
     $('[data-gb-edit]', buy).addEventListener('click', () => {
-      try { sumup?.unmount(); } catch { /* ignoré */ }
-      sumup = null; pay.hidden = true; payErr.hidden = true; form.hidden = false;
+      payForm?.unmount();
+      payForm = null; pay.hidden = true; payErr.hidden = true; form.hidden = false;
     });
 
-    function mount(data) {
-      if (!window.SumUpCard) { payErr.textContent = 'The payment form could not be loaded. Please check your connection and reload the page.'; payErr.hidden = false; return; }
-      sumup = window.SumUpCard.mount({
-        id: 'sumup-card', checkoutId: data.checkoutId, email: data.email, amount: (data.totalCents / 100).toFixed(2),
-        currency: 'EUR', locale: 'en-GB', showFooter: false,
-        onResponse: async (type, b) => {
-          if (type === 'success') { payErr.hidden = true; await confirm(data.token); }
-          else if (type === 'error' || type === 'fail') {
-            const m = b && (b.message || b.error_message);
-            payErr.textContent = 'The payment did not go through' + (m ? `: ${m}` : '.') + ' Please check your card details or try another card.';
-            payErr.hidden = false;
-          }
-        },
-      });
+    function mount(data, body) {
+      payErr.hidden = true;
+      payForm = window.LocoPay ? window.LocoPay.mount($('[data-gb-pay-box]', buy), $('[data-gb-pay-btn]', buy), {
+        publishableKey: data.publishableKey, clientSecret: data.clientSecret, totalCents: data.totalCents,
+        returnUrl: `${location.origin}/gift-card/order/${encodeURIComponent(data.token)}`,
+        billing: { name: body.buyer_name, email: body.buyer_email },
+        onPaid: () => confirm(data.token),
+        onError: (m) => { payErr.textContent = m; payErr.hidden = false; },
+      }) : null;
+      if (!payForm) { payErr.textContent = 'The payment form could not be loaded. Please check your connection and reload the page.'; payErr.hidden = false; }
     }
     async function confirm(token) {
       for (let i = 0; i < 6; i++) {

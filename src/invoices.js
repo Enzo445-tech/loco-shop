@@ -40,7 +40,7 @@ const customerOf = (o) => ({
     .map((x) => String(x || '').trim()).filter(Boolean),
 });
 
-const CARD = 'Carte bancaire (SumUp)';
+const cardOf = (o) => (o.sumup_transaction_id && !o.stripe_intent_id ? 'Carte bancaire (SumUp)' : 'Carte bancaire (Stripe)');
 
 async function invoiceData(db, o, s) {
   const { results: items } = await db.prepare('SELECT name, variant_label, sku, unit_price_cents, quantity, is_gift FROM order_items WHERE order_id = ? ORDER BY id').bind(o.id).all();
@@ -62,9 +62,9 @@ async function invoiceData(db, o, s) {
 // Moyen de paiement écrit sur la facture (carte cadeau : montant de chaque part)
 const paymentOf = (o) => {
   if (o.source === 'manual') return o.payment_method || 'Autre';
-  if (!o.gift_cents) return CARD;
+  if (!o.gift_cents) return cardOf(o);
   const rest = o.total_cents - o.gift_cents;
-  return rest > 0 ? `${CARD} ${eur(rest)} + carte cadeau ${eur(o.gift_cents)}` : `Carte cadeau ${eur(o.gift_cents)}`;
+  return rest > 0 ? `${cardOf(o)} ${eur(rest)} + carte cadeau ${eur(o.gift_cents)}` : `Carte cadeau ${eur(o.gift_cents)}`;
 };
 
 // Description du dernier remboursement (texte de l'historique : « Remboursement de 12,00 € (partiel) — 1 × Collier »)

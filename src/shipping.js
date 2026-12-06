@@ -187,7 +187,7 @@ export async function methodsFor(settings, country, weightG, subtotalCents, free
   return list;
 }
 
-// Livraison de test : proposée seulement tant que le mode test est actif (paiements SumUp de test).
+// Livraison de test : proposée seulement tant que le mode test est actif (paiements de test).
 // Elle disparaît d'elle-même avec « Supprimer le mode test » (payment_test_mode passe à 0).
 // Pas de transporteur : aucune étiquette, la commande s'expédie à la main (« Marquer expédiée »).
 export const TEST_METHOD_ID = 'test-delivery-no-label';

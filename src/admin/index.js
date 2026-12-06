@@ -23,7 +23,7 @@ import { header as notifHeader, tabs as notifTabs } from './notifications.js';
 import { notifyOrder, notifyReply } from '../email.js';
 import { orderReturnsCard, returnRoutes, returnsCount } from './returns.js';
 import { parisOffset } from './sanitize.js';
-import { isConfigured, refundTransaction, SumUpError } from '../sumup.js';
+import { isConfigured, refundPayment, StripeError } from '../stripe.js';
 import { addReply, cleanBody, loadThread, newToken } from '../messages.js';
 import { pickupOf } from '../shipping.js';
 import { accountingRoutes, orderDocsCard } from './accounting.js';
@@ -94,7 +94,7 @@ const FLASH = {
   label: 'Étiquette créée chez Sendcloud. Télécharge-la et imprime-la.',
   tracking: 'Numéro de suivi récupéré.',
   label_cancelled: 'Étiquette annulée chez Sendcloud.',
-  refunded: 'Remboursement envoyé à SumUp.',
+  refunded: 'Remboursement envoyé à Stripe.',
   refunded_manual: 'Remboursement enregistré. Pense à rendre l\'argent au client par le même moyen que son paiement.',
   manual: 'Commande créée. Le stock a été mis à jour.',
   reset_template: 'Texte d\'origine remis.',
@@ -225,13 +225,13 @@ admin.get('/orders', async (c) => {
 function ordersCsv(results) {
   const n = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
   const cell = (v) => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-[^0-9]/.test(s)) s = `'${s}`; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Transaction SumUp', 'Livraison choisie', 'Point relais', 'Suivi', 'Test']];
+  const rows = [['Numéro', 'Date paiement', 'Client', 'E-mail', 'Pays', 'Sous-total', 'Livraison', 'Remise', 'Code promo', 'Total payé', 'Remboursé', 'Net', 'Statut', 'Canal', 'Paiement', 'Référence paiement', 'Livraison choisie', 'Point relais', 'Suivi', 'Test']];
   for (const o of results) {
     const d = new Date(String(o.paid_at || o.created_at).replace(' ', 'T') + 'Z');
     rows.push([o.number, d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), `${o.first_name} ${o.last_name}`, o.email, o.country,
       n(o.subtotal_cents), n(o.shipping_cents), n(o.discount_cents), o.promo_code || '', n(o.total_cents), n(o.refunded_cents),
       n(o.total_cents - (o.refunded_cents || 0)), STATUS[o.status]?.[0] || o.status,
-      o.source === 'manual' ? 'Commande manuelle' : o.source === 'demo' ? 'Démo (test)' : 'Site', o.source !== 'web' ? o.payment_method : 'SumUp (en ligne)', o.sumup_transaction_code || '', o.shipping_method || '',
+      o.source === 'manual' ? 'Commande manuelle' : o.source === 'demo' ? 'Démo (test)' : 'Site', o.source !== 'web' ? o.payment_method : o.stripe_intent_id ? 'Stripe (en ligne)' : o.sumup_transaction_code ? 'SumUp (en ligne)' : (o.payment_method || 'En ligne'), o.stripe_intent_id || o.sumup_transaction_code || '', o.shipping_method || '',
       (() => { const pp = pickupOf(o); return pp ? `${pp.name} (${pp.code}), ${pp.address}, ${pp.postalCode} ${pp.city}` : ''; })(), o.tracking_number || '', o.test_mode ? 'oui' : '']);
   }
   return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
@@ -337,7 +337,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   const amount = Math.round(parseFloat(String(f.amount || '').replace(/\s|€/g, '').replace(',', '.')) * 100);
   const fail = (msg) => back(c, order.id, 'err=' + encodeURIComponent(msg));
   const manual = ['manual', 'demo'].includes(order.source); // démo : remboursement seulement enregistré
-  if ((!order.sumup_transaction_id && !manual && !order.gift_cents) || ['pending', 'refunded', 'cancelled'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
+  if ((!order.stripe_intent_id && !manual && !order.gift_cents) || ['pending', 'refunded', 'cancelled'].includes(order.status)) return fail('Cette commande ne peut pas être remboursée.');
   // Articles choisis (jamais plus que ce qui reste à rembourser)
   const picked = [];
   for (const i of order.items) {
@@ -355,12 +355,13 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   const toCard = Math.min(amount, cardLeft);
   const toGift = amount - toCard;
   // Commande manuelle : payée hors site, le remboursement est seulement enregistré ici
+  if (!manual && toCard > 0 && !order.stripe_intent_id) return fail('Cette commande a été payée avec l\'ancien système (SumUp) : rembourse-la depuis SumUp.');
   if (!manual && toCard > 0) try {
-    // Remboursement total sans montant : SumUp rembourse tout ce qui reste
-    await refundTransaction(c.env, order.sumup_transaction_id, toCard === paidByCard && !order.refunded_cents ? undefined : toCard);
+    // Clé anti-doublon : un double clic ne rembourse jamais deux fois
+    await refundPayment(c.env, order.stripe_intent_id, toCard, `refund-${order.id}-${order.refunded_cents || 0}-${toCard}`);
   } catch (e) {
-    console.error('refund', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
-    return fail(`SumUp a refusé le remboursement : ${e.message.replace(/^SumUp: /, '')}`);
+    console.error('refund', e, e instanceof StripeError ? JSON.stringify(e.body) : '');
+    return fail(`Stripe a refusé le remboursement : ${e.message.replace(/^Stripe: /, '')}`);
   }
   if (toGift > 0) await creditOrder(db, order, toGift, `Remboursement de la commande ${order.number || ''}`.trim());
   const done = order.refunded_cents + amount >= order.total_cents;
@@ -375,7 +376,7 @@ admin.post('/orders/:id{[0-9]+}/refund', async (c) => {
   await addEvent(db, order.id, 'refund', `Remboursement${manual ? ' hors site' : ''} de ${(amount / 100).toFixed(2).replace('.', ',')} €${done ? ' (total)' : ' (partiel)'}${what ? ` — ${what}` : ''}${restock && picked.length ? ', remis en stock' : ''}`);
   await syncInvoices(c.env, order.id).catch((e) => console.error('credit note', e)); // avoir
   later(c, notifyOrder(c.env, 'order_refunded', order.id, { refund_cents: amount }));
-  if (toGift > 0) return back(c, order.id, 'okt=' + encodeURIComponent(`Remboursement fait : ${toCard ? `${(toCard / 100).toFixed(2).replace('.', ',')} € sur la carte bancaire (SumUp) et ` : ''}${(toGift / 100).toFixed(2).replace('.', ',')} € remis sur la carte cadeau.`));
+  if (toGift > 0) return back(c, order.id, 'okt=' + encodeURIComponent(`Remboursement fait : ${toCard ? `${(toCard / 100).toFixed(2).replace('.', ',')} € sur la carte bancaire (Stripe) et ` : ''}${(toGift / 100).toFixed(2).replace('.', ',')} € remis sur la carte cadeau.`));
   return back(c, order.id, manual ? 'ok=refunded_manual' : 'ok=refunded');
 });
 

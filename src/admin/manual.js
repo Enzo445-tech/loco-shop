@@ -4,7 +4,7 @@
 import { html, raw } from 'hono/html';
 import { icon } from './views.js';
 import { COUNTRIES, orderNumber } from '../orders.js';
-import { isTestMode } from '../sumup.js';
+import { isTestMode } from '../stripe.js';
 import { parisOffset } from './sanitize.js';
 import { onOrderPaid } from '../email.js';
 

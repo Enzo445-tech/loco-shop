@@ -3,8 +3,8 @@
 // Usage : node seed/legal-pages.mjs > fichier.sql  puis  wrangler d1 execute DB --remote --file fichier.sql
 import { returnConditionsHtml, RETURN_WINDOW_DAYS } from '../src/legal.js';
 
-const UPDATED = 'December 5, 2026'; // CGV (cartes cadeaux)
-const UPDATED_PRIVACY = 'December 5, 2026'; // confidentialité + cookies (liste d'attente, pop-up de bienvenue, cartes cadeaux)
+const UPDATED = 'December 6, 2026'; // CGV (paiement par Stripe)
+const UPDATED_PRIVACY = 'December 6, 2026'; // confidentialité + cookies (paiement par Stripe)
 
 export const TERMS = `
 <p><em>Last updated: ${UPDATED}</em></p>
@@ -17,7 +17,7 @@ export const TERMS = `
 <p>The contract is formed once your payment is accepted. You then receive a confirmation with your order details and prices. Your order number (for example #100) is needed for any request about your order.</p>
 
 <h2>2. Prices and payment</h2>
-<p>{{vat_prices}} Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by SumUp; LOCO Clothings never sees or stores your card details.</p>
+<p>{{vat_prices}} Shipping costs are shown before you pay and depend on the destination, the carrier you choose and the weight of your parcel. Payment is processed securely by Stripe (credit and debit cards, Apple Pay, Google Pay and other methods shown at checkout); LOCO Clothings never sees or stores your card details.</p>
 
 <h2>3. Delivery</h2>
 <p>Orders are shipped with tracking, using the delivery option you choose at checkout: <strong>Mondial Relay</strong> (delivery to a pickup point) or <strong>Colissimo</strong> (home delivery). The options, prices and countries available are shown at checkout and depend on your destination and the weight of your parcel. Delivery times are estimates. For deliveries outside the European Union, customs duties and import taxes may apply and are paid by the customer.</p>
@@ -54,8 +54,8 @@ export const PRIVACY = `
 
 <h2>Data we collect</h2>
 <ul>
-<li><strong>When you order:</strong> name, email address, phone number, shipping address, the pickup point you choose (if any), the products you buy and your order history. Card details are entered on SumUp's secure payment form: we never see or store them.</li>
-<li><strong>When you buy a gift card:</strong> your name and email address, the first name and email address of the person you are offering it to, your message and the sending date. If someone offers you a gift card, we receive your first name and email address from them, only to send you the card. Card details are entered on SumUp's secure payment form.</li>
+<li><strong>When you order:</strong> name, email address, phone number, shipping address, the pickup point you choose (if any), the products you buy and your order history. Card details are entered on Stripe's secure payment form: we never see or store them.</li>
+<li><strong>When you buy a gift card:</strong> your name and email address, the first name and email address of the person you are offering it to, your message and the sending date. If someone offers you a gift card, we receive your first name and email address from them, only to send you the card. Card details are entered on Stripe's secure payment form.</li>
 <li><strong>When you request a return:</strong> your order number, email address, the items concerned, your explanation, and the video and photos you send.</li>
 <li><strong>When you contact us:</strong> your name, email address and message.</li>
 <li><strong>When you join a waiting list</strong> (the email field under a countdown): your email address and the release you want to hear about. We send you a single email when it becomes available, then nothing else.</li>
@@ -81,7 +81,7 @@ export const PRIVACY = `
 <p>We never sell your data. We only share it with the service providers we need to run the shop, only for the purpose described, and they may not use it for their own purposes.</p>
 <ul>
 <li><strong>Cloudflare</strong> (Cloudflare, Inc.): our technical host. Cloudflare runs the website (Cloudflare Workers), stores our database of orders, customers, messages and return requests (Cloudflare D1), stores files such as product photos, return videos and photos, and our daily backups (Cloudflare R2), protects the website against attacks, and checks that our forms are not sent by robots (Cloudflare Turnstile).</li>
-<li><strong>SumUp</strong>: secure payment processing. You enter your card details directly on SumUp's payment form; SumUp also receives the amount and our order reference.</li>
+<li><strong>Stripe</strong> (Stripe Payments Europe, Limited, Ireland): secure payment processing. You enter your card details directly in Stripe's payment form; Stripe also receives the amount, our order reference, and the name, email address, phone number and address you give at checkout, to process the payment and prevent fraud. If you choose to save your details with Link, Stripe's one-click payment service, Stripe keeps them under its own privacy policy.</li>
 <li><strong>Sendcloud</strong> (Sendcloud B.V., Netherlands): our shipping platform. We use it to find pickup points near the postal code you enter at checkout and to buy shipping labels. It receives the information needed to ship your parcel (name, address or pickup point, phone number and email) and passes it to the carrier.</li>
 <li><strong>Carriers</strong>: <strong>Mondial Relay</strong> (pickup point delivery) and <strong>Colissimo</strong> (La Poste, home delivery) receive the same information to deliver your parcel and to notify you by email or text message when it is on its way or ready to collect.</li>
 <li><strong>Our email service provider</strong>: sending order, shipping and return emails.</li>
@@ -93,7 +93,7 @@ export const PRIVACY = `
 <p>We may also disclose data if required by law or by a court or administrative authority.</p>
 
 <h2>Transfers outside the European Union</h2>
-<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States and may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses. OpenStreetMap is based in the United Kingdom, which the European Commission recognises as offering an adequate level of data protection. Sendcloud is based in the Netherlands, and Mondial Relay and Colissimo are based in France.</p>
+<p>Some of these providers, such as Cloudflare and GitHub, are based in the United States, and Stripe may also process payment data in the United States through its parent company, Stripe, Inc. They may process data there or in other countries. These transfers are protected by appropriate safeguards: the EU-US Data Privacy Framework where the provider is certified, and/or the European Commission's standard contractual clauses. OpenStreetMap is based in the United Kingdom, which the European Commission recognises as offering an adequate level of data protection. Sendcloud is based in the Netherlands, and Mondial Relay and Colissimo are based in France.</p>
 
 <h2>Security</h2>
 <p>Our website is only accessible over a secure connection (HTTPS). Access to our shop management is protected by a password and limited to LOCO Clothings. Return videos and photos are stored privately and are never publicly accessible. Backups are encrypted by our host and kept for 30 days.</p>
@@ -137,7 +137,7 @@ export const COOKIES = `
 <li><strong>Units</strong> (loco_unit, stored in your browser): remembers whether you prefer centimetres or inches in the size details of a product.</li>
 <li><strong>Seasonal effects</strong> (loco_fx_…, stored in your browser): remembers that a seasonal animation (for example the birthday confetti) was already shown to you today, so it does not replay on every page.</li>
 <li><strong>Your cookie choice</strong> (loco_consent, a small cookie also stored in your browser, kept 12 months): remembers your answer to the cookie banner so we do not ask again.</li>
-<li><strong>Secure payment</strong>: SumUp's payment form may use its own strictly necessary cookies to process your payment safely and prevent fraud.</li>
+<li><strong>Secure payment</strong>: on the checkout and gift card pages only, our payment provider Stripe sets strictly necessary cookies (__stripe_mid, kept 1 year, and __stripe_sid, kept 30 minutes) to process your payment safely and prevent fraud. Its payment form may also use its own cookies for the same purpose.</li>
 <li><strong>Security</strong>: our hosting provider (Cloudflare) may set a technical cookie to protect the website against attacks. On the contact form, the return form and the welcome pop-up, Cloudflare Turnstile checks that you are not a robot; it does not track you across websites and is not used for advertising.</li>
 <li><strong>Pickup point map</strong>: the map shown when you choose a pickup point at checkout loads its images from OpenStreetMap, which does not set cookies.</li>
 </ul>

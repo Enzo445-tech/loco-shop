@@ -18,7 +18,7 @@ import { cardCode, giftSettings, GiftError, parisDate, processGiftCards, pruneGi
 import { giftBuyView, giftOrderView, giftRevealView, giftTile } from './views/gift.js';
 import { isBot, pruneStats, recordHit } from './stats.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
-import { isConfigured, isTestMode, SumUpError } from './sumup.js';
+import { isConfigured, isTestMode, readWebhook, StripeError } from './stripe.js';
 import { quoteCart } from './promos.js';
 import { rateFor } from './shipping.js';
 import { addReply, cleanBody, loadThread, newToken } from './messages.js';
@@ -275,7 +275,7 @@ app.get('/checkout', (c) => {
   return c.html(layout(c, {
     title: 'Checkout',
     bodyClass: 'is-checkout',
-    scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js'],
+    scripts: ['https://js.stripe.com/v3/', '/js/pay.js?v=1'],
     body: checkoutView({ countries, settings, configured: isConfigured(c.env), test: isTestMode(settings) }),
   }));
 });
@@ -492,7 +492,7 @@ app.post('/api/checkout', async (c) => {
     return c.json(result);
   } catch (e) {
     if (e instanceof CheckoutError) return c.json({ error: e.message }, 400);
-    console.error('checkout', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
+    console.error('checkout', e, e instanceof StripeError ? JSON.stringify(e.body) : '');
     return c.json({ error: 'Payment could not be started. Please try again in a moment.' }, 502);
   }
 });
@@ -508,22 +508,24 @@ app.post('/api/orders/:token/verify', async (c) => {
   }
 });
 
-// Notification de SumUp quand le statut d'un paiement change
-app.post('/api/sumup/webhook', async (c) => {
-  let body = {};
-  try { body = await c.req.json(); } catch { /* ignoré */ }
-  if (body?.event_type === 'CHECKOUT_STATUS_CHANGED' && typeof body.id === 'string') {
-    const row = await c.env.DB.prepare('SELECT token FROM orders WHERE sumup_checkout_id = ?').bind(body.id).first();
-    if (row) {
-      const order = await getOrderByToken(c.env.DB, row.token);
-      try { await verifyOrderPayment(c.env, order); } catch (e) { console.error('webhook verify', e); return c.body(null, 500); }
-    }
-    const card = row ? null : await c.env.DB.prepare('SELECT * FROM gift_cards WHERE sumup_checkout_id = ?').bind(body.id).first();
-    if (card) {
-      try { await verifyGiftPayment(c.env, card); } catch (e) { console.error('webhook gift', e); return c.body(null, 500); }
+// Notification de Stripe (webhook) : signature vérifiée, puis le paiement est relu chez Stripe avant de valider
+app.post('/api/stripe/webhook', async (c) => {
+  const raw = await c.req.text();
+  const event = await readWebhook(c.env, raw, c.req.header('stripe-signature'));
+  if (!event) return c.json({ error: 'Invalid signature' }, 400);
+  const pi = event.data?.object;
+  if (['payment_intent.succeeded', 'payment_intent.canceled'].includes(event.type) && pi?.object === 'payment_intent' && /^pi_[A-Za-z0-9]+$/.test(pi.id || '')) {
+    try {
+      const row = await c.env.DB.prepare('SELECT token FROM orders WHERE stripe_intent_id = ?').bind(pi.id).first();
+      if (row) await verifyOrderPayment(c.env, await getOrderByToken(c.env.DB, row.token));
+      const card = row ? null : await c.env.DB.prepare('SELECT * FROM gift_cards WHERE stripe_intent_id = ?').bind(pi.id).first();
+      if (card) await verifyGiftPayment(c.env, card);
+    } catch (e) {
+      console.error('stripe webhook', e);
+      return c.json({ error: 'retry' }, 500); // Stripe renverra l'événement plus tard
     }
   }
-  return c.body(null, 204);
+  return c.json({ received: true });
 });
 
 // ---------- Cartes cadeaux ----------
@@ -534,7 +536,7 @@ app.get('/gift-card', async (c) => {
   const today = parisDate();
   return c.html(layout(c, {
     title: 'Gift Card', description: 'The LOCO Clothings gift card: sent by email on the day you choose, with your message.',
-    bodyClass: 'is-gift', scripts: ['https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js', '/js/giftcard.js?v=5'],
+    bodyClass: 'is-gift', scripts: ['https://js.stripe.com/v3/', '/js/pay.js?v=1', '/js/giftcard.js?v=6'],
     body: giftBuyView({ g: giftSettings(settings), today, max: parisDate(new Date(Date.now() + 365 * 864e5)), configured: isConfigured(c.env), test: isTestMode(settings),
       others: await listProducts(c.env.DB, { sort: 'newest', limit: 4 }) }),
   }));
@@ -549,7 +551,7 @@ app.post('/api/gift-cards', async (c) => {
     return c.json(await startGiftPurchase(c.env, { ...st, gift_cards_on: '1' }, new URL(c.req.url).origin, body));
   } catch (e) {
     if (e instanceof GiftError) return c.json({ error: e.message }, 400);
-    console.error('gift checkout', e, e instanceof SumUpError ? JSON.stringify(e.body) : '');
+    console.error('gift checkout', e, e instanceof StripeError ? JSON.stringify(e.body) : '');
     return c.json({ error: 'Payment could not be started. Please try again in a moment.' }, 502);
   }
 });
@@ -567,7 +569,7 @@ app.get('/gift-card/order/:token', async (c) => {
   }
   c.header('cache-control', 'no-store');
   c.header('referrer-policy', 'no-referrer');
-  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=5'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
+  return c.html(layout(c, { title: 'Your gift card', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=6'], body: giftOrderView({ card, months: giftSettings(c.get('settings')).months }) }));
 });
 // Page du cadeau (lien privé reçu par e-mail)
 app.get('/gift/:token', async (c) => {
@@ -577,7 +579,7 @@ app.get('/gift/:token', async (c) => {
   c.header('cache-control', 'no-store');
   c.header('referrer-policy', 'no-referrer');
   const s = c.get('settings');
-  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=5'],
+  return c.html(layout(c, { title: 'A gift for you', bodyClass: 'is-gift', scripts: ['/js/giftcard.js?v=6'],
     body: giftRevealView({ card, code: await cardCode(c.env.DB, card), logo: media(s.logo_key), balance: card.balance_cents }) }));
 });
 

@@ -386,7 +386,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .co-pay-head { display: flex; justify-content: space-between; align-items: baseline; }
 .link { text-decoration: underline; font: 13px var(--sans); color: var(--muted); }
 .co-ship-to { font: 14px/1.5 var(--sans); color: var(--muted); margin: 4px 0 20px; }
-.sumup-box { background: #fff; color: #000; border-radius: 0; padding: 4px; min-height: 120px; }
+.pay-box { min-height: 120px; }
+.pay-btn { width: 100%; margin-top: 18px; }
 .secure { margin-top: 14px; }
 .checkout .cart-empty { padding-top: 80px; }
 

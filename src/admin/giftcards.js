@@ -1,7 +1,7 @@
 // Admin : menu « Cartes cadeaux » — liste, fiche d'une carte, création à la main, réglages de la vente sur le site
 import { html, raw } from 'hono/html';
 import { icon } from './views.js';
-import { isTestMode } from '../sumup.js';
+import { isTestMode } from '../stripe.js';
 import {
   AMOUNTS, cardCode, cardEvent, cleanDay, createManualCard, dayText, GiftError, giftSettings, parisDate, refundPurchase, resendGift, tierOf,
 } from '../giftcards.js';
@@ -131,7 +131,7 @@ const detailView = ({ card, events, code, orders }) => {
         <form method="post" action="/admin/gift-cards/${card.id}/toggle" data-confirm="${card.status === 'active' ? 'Désactiver cette carte ? Elle ne marchera plus au paiement (tu pourras la réactiver).' : 'Réactiver cette carte ?'}">
           <button class="btn" type="submit">${card.status === 'active' ? 'Désactiver la carte' : 'Réactiver la carte'}</button></form>
         ${card.source === 'web' && !card.refunded_cents && card.status === 'active' && card.balance_cents === card.amount_cents ? html`
-          <form method="post" action="/admin/gift-cards/${card.id}/refund" data-confirm="Rembourser ${eur(card.amount_cents)} à ${card.buyer_name} avec SumUp ? La carte sera désactivée.">
+          <form method="post" action="/admin/gift-cards/${card.id}/refund" data-confirm="Rembourser ${eur(card.amount_cents)} à ${card.buyer_name} avec Stripe ? La carte sera désactivée.">
             <button class="btn danger" type="submit">Rembourser l'achat</button></form>
           <p class="hint">Possible tant que la carte n'a pas servi. L'argent retourne sur la carte bancaire de l'acheteur.</p>` : ''}
       </section>` : ''}
@@ -295,6 +295,6 @@ export function giftCardRoutes(admin, page) {
       if (e instanceof GiftError) return back(c, card.id, e.message, true);
       throw e;
     }
-    return back(c, card.id, 'Achat remboursé avec SumUp, carte désactivée.');
+    return back(c, card.id, 'Achat remboursé avec Stripe, carte désactivée.');
   });
 }
