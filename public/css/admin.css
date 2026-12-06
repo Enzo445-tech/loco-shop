@@ -1577,3 +1577,19 @@ html.ss-on, html.ss-on body { overflow: hidden; }
 .wr-full.wr-v3 .wr-b-year { color: rgba(255,255,255,.08); -webkit-text-stroke: 0; left: 50%; right: auto; transform: translateX(-50%); }
 @media (max-width: 900px) { .wr-b-year { font-size: 110px; } .wr-b-count { display: none; } }
 @media (prefers-reduced-motion: reduce) { .wr-b-bg, .wr-b-bg i, .wr-b-prog i { animation: none !important; } }
+
+/* Mes Wrapped : une carte par année */
+.wr-arch { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.wr-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; aspect-ratio: 9 / 12; padding: 18px; border-radius: 16px; background: var(--dk); color: var(--lt); text-decoration: none; transition: transform .25s; }
+.wr-card:hover { transform: translateY(-4px); }
+.wr-card-k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.wr-card-y { margin-top: auto; font-size: 84px; line-height: .85; letter-spacing: -.06em; font-weight: 800; }
+.wr-card-y.wr-y1 { color: transparent; -webkit-text-stroke: 1.5px var(--lt); }
+.wr-card-y.wr-y2 { writing-mode: vertical-rl; transform: rotate(180deg); position: absolute; right: 8px; top: 14px; font-size: 96px; opacity: .9; }
+.wr-card-s { font-size: 13px; opacity: .8; }
+.wr-card-go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.wr-card-go svg { width: 14px; height: 14px; }
+.wr-card::after { content: ''; position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -60px; top: -60px; background: var(--lt); opacity: .08; filter: blur(20px); }
+.wr-card-y.wr-y2 + .wr-card-s { margin-top: auto; max-width: 62%; }
+.wr-card-y.wr-y2 ~ .wr-card-go, .wr-card-y.wr-y2 ~ .wr-card-s { position: relative; z-index: 1; }
+@media (max-width: 900px) { .wr-arch { grid-template-columns: 1fr 1fr; gap: 10px; } .wr-card { padding: 12px; } .wr-card-y { font-size: 44px; } .wr-card-y.wr-y2 { font-size: 54px; } .wr-card-k { font-size: 9px; } .wr-card-s { font-size: 11px; } }

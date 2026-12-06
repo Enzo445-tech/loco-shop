@@ -114,6 +114,7 @@ const PLACES = [
   ['Stock rapide', '/admin/stock', 'products', 'stock inventaire seuil stock bas'],
   ['Clients', '/admin/customers', 'customers', 'acheteurs'],
   ['Statistiques', '/admin/stats', 'chart', 'visites ventes globe'],
+  ['Mes Wrapped', '/admin/wrapped/all', 'star', 'wrapped bilan annee année recap'],
   ['Offres', '/admin/offers', 'promos', 'remise cadeau livraison offerte'],
   ['Codes promo', '/admin/shop/promos', 'promos', 'réduction code'],
   ['Retours', '/admin/returns', 'returns', 'remboursement échange'],

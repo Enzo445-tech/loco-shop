@@ -213,7 +213,7 @@
       <dl>${recap.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </div>
     <p class="p in" ${d(0.8)} style="margin-top:16px">${sofar ? `Ce n\'est qu\'un aperçu : le bilan complet arrive le 1er janvier${daysLeft ? `, dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}` : ''}.` : say('end', 'Merci pour cette année. On fait encore mieux en ' + (D.year + 1) + ' ?', 'Rendez-vous l\'année prochaine pour le prochain chapitre.', (D.year + 1) + ' commence maintenant. À toi de jouer.')}</p>
-    <div class="btns in" ${d(1.1)}><button type="button" data-replay>Revoir</button><a class="solid" href="/admin">Retour à l'admin</a></div>` });
+    <div class="btns in" ${d(1.1)}><button type="button" data-replay>Revoir</button><a href="/admin/wrapped/all">Tous mes Wrapped</a></div>` });
 
   // ---------- Construction : fonds, couleurs inversées, emplacements et décor tirés selon l'année ----------
   S.forEach((sl, i) => {
@@ -324,7 +324,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); show(cur + 1); }
     else if (e.key === 'ArrowLeft') show(cur - 1);
-    else if (e.key === 'Escape') location.href = '/admin';
+    else if (e.key === 'Escape') location.href = '/admin/wrapped/all';
     else if (e.key === 'p') setPaused(!paused);
   });
   stage.addEventListener('click', (e) => { if (e.target.closest('[data-replay]')) show(0); });

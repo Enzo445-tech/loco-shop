@@ -442,7 +442,7 @@ giftCardRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);
-wrappedRoutes(admin);
+wrappedRoutes(admin, page);
 manualOrderRoutes(admin, page);
 notificationRoutes(admin, page);
 postmarkRoutes(admin, page);

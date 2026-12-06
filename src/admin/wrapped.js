@@ -1,7 +1,7 @@
 // Admin : « LOCO Clothings Wrapped » — le bilan animé de l'année (façon Spotify / Apple Music)
 // Encart sur l'accueil du 1er au 31 janvier (impossible à masquer avant le 8), page plein écran /admin/wrapped?year=AAAA
 import { html, raw } from 'hono/html';
-import { icon } from './views.js';
+import { eur, icon } from './views.js';
 import { media } from '../views/layout.js';
 import { parisDay } from '../stats.js';
 
@@ -252,16 +252,43 @@ const wrappedPage = (d, logo) => html`<!doctype html>
     <div class="wr-top"><span class="wr-brand">${logo ? html`<img src="${logo}" alt="">` : ''}<b>Wrapped ${d.year}</b></span>
       <span class="wr-tools">
         <button type="button" data-pause aria-label="Pause"></button>
-        <a href="/admin" aria-label="Fermer">${icon('x')}</a>
+        <a href="/admin/wrapped/all" aria-label="Fermer">${icon('x')}</a>
       </span></div>
   </div>
 </main>
 <script type="application/json" id="wr-data">${raw(JSON.stringify(d).replace(/</g, '\\u003c'))}</script>
-<script src="/admin-assets/wrapped.js?v=2" defer></script>
+<script src="/admin-assets/wrapped.js?v=3" defer></script>
 </body>
 </html>`;
 
-export function wrappedRoutes(admin) {
+// ---------- Archives : tous les Wrapped, de la première année à aujourd'hui ----------
+const PAL = [['#000000', '#ffffff'], ['#0e0d0b', '#f3efe6'], ['#1b1c1e', '#e9eaeb'], ['#050505', '#d9dbde'], ['#0a0b10', '#fbfbfb']]; // mêmes couleurs que wrapped.js
+const archiveView = (years, now) => html`
+  <header class="ph"><h1>Mes Wrapped</h1></header>
+  <p class="muted" style="margin:-6px 0 18px">Tous tes bilans annuels, à revoir quand tu veux. Chaque année a son propre design.</p>
+  <section class="wr-arch">
+    ${years.map((y) => {
+      const [dk, lt] = PAL[y.year % PAL.length];
+      return html`<a class="wr-card" href="/admin/wrapped?year=${y.year}" style="--dk:${dk};--lt:${lt}">
+        <span class="wr-card-k">${y.year === now ? 'En cours · aperçu' : 'Bilan complet'}</span>
+        <b class="wr-card-y wr-y${y.year % 3}">${y.year}</b>
+        <span class="wr-card-s">${y.orders ? html`${eur(y.revenue)} · ${y.orders} commande${y.orders > 1 ? 's' : ''}` : 'Pas encore de commande'}</span>
+        <span class="wr-card-go">Revoir ${icon('next')}</span>
+      </a>`;
+    })}
+  </section>`;
+
+export function wrappedRoutes(admin, page) {
+  admin.get('/wrapped/all', async (c) => {
+    const now = Number(parisDay().slice(0, 4));
+    const { results } = await c.env.DB.prepare(`SELECT substr(paid_at, 1, 4) y, count(*) n, sum(total_cents - refunded_cents) s FROM orders
+      WHERE status IN ${PAID} AND test_mode = 0 AND source <> 'demo' AND paid_at IS NOT NULL GROUP BY y`).all();
+    const by = new Map(results.map((r) => [Number(r.y), r]));
+    const first = Math.min(2026, ...[...by.keys()].filter((y) => y >= 2020));
+    const years = [];
+    for (let y = now; y >= first; y--) years.push({ year: y, orders: by.get(y)?.n || 0, revenue: by.get(y)?.s || 0 });
+    return page(c, { title: 'Mes Wrapped', active: 'stats', body: archiveView(years, now) });
+  });
   admin.get('/wrapped', async (c) => {
     const now = Number(parisDay().slice(0, 4));
     const q = parseInt(c.req.query('year') || '', 10);
