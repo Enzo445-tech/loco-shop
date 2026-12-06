@@ -56,7 +56,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
   - `src/promos.js` (`quoteCart`) — **calcul unique du total** : offres auto, code promo, livraison (`methodsFor`) ; sert à `/api/quote`, au paiement et à la commande
   - `src/banner.js` (bandeau défilant, bandeau cookies), `src/legal.js` (conditions de retour, source unique), `seed/legal-pages.mjs` (régénère CGV / confidentialité / cookies en SQL)
   - `src/admin/offers.js` (menu Offres), `src/admin/customers.js` (Clients)
-- Mode test actif (`payment_test_mode = 1`) et clés Stripe **de test** : aucun argent réel (carte 4242 4242 4242 4242).
+- **Boutique en mode réel depuis le 6 décembre 2026** : clés Stripe `sk_live` / `pk_live`, `payment_test_mode = 0`, mode test supprimé (`test_mode_removed`). Plus de carte 4242 : tout paiement en ligne est réel. Ne jamais créer de commande ou de paiement de test en ligne.
 
 ## Déjà fait
 1. Site public complet (accueil, catégories, fiches produit, panier, paiement SumUp, pages, contact), parfait sur mobile.
@@ -401,11 +401,12 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 52. **Ancienne adresse → vrai domaine après la bascule** (6 décembre 2026, à sa demande) : « Basculer » (`/admin/domain/connect`) enregistre le réglage **`domain_live = 1`** (retiré par « Revenir à l'ancien site » et « Oublier »). Tant qu'il est actif : les pages publiques demandées sur `*.workers.dev` (GET/HEAD) renvoient en **301** vers `https://<domain_name>` + même chemin (middleware `src/index.js`, juste après la redirection www) ; **pas redirigés** : `/admin`, `/admin-assets`, `/postmark` (icônes de l'écran d'accueil installées sur l'ancienne adresse), `/api` (webhook Stripe), `/media`, `/js`, `/css`, `/fonts`, `/vendor`, `/img`, et l'aperçu `?_preview=1`. `site_url` (liens et images des e-mails) = le vrai domaine dès que `domain_live`, même si l'admin est ouverte sur workers.dev (`src/admin/index.js`). Les anciennes adresses du site SumUp sont déjà gérées par `closestPage()` (point 39). Testé en local (en-tête Host).
 
 ## Où on en est (mis à jour le 6 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » (points 1 à 49) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0028 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » (points 1 à 52) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0028 appliquées en local et en ligne. Rien en attente de déploiement.
 - Versions des fichiers : site.css v=41, site.js v=35, giftcard.js v=6, pay.js v=1, terminal.js v=3, terminal.css v=3, admin.css v=63, admin.js v=34, editor.js v=25, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
 - Expédition : **Sendcloud** (point 30) + Mondial Relay (point relais / locker) et Colissimo (domicile). Boxtal abandonné (Secrets Boxtal encore dans Cloudflare, inutilisés : elle peut les effacer). La Poste / Lettre suivie abandonnées.
-- Cartes cadeaux : **activées en ligne** (`gift_cards_on = 1`, elle les a cochées elle-même). Depuis le point 48, décocher les retire vraiment du site (elle compris).
-- Livraison de test « Test delivery (no label) » proposée au paiement en ligne tant que le mode test est actif (point 48) : elle peut passer des commandes d'essai sans étiquette.
+- Cartes cadeaux : **désactivées** par elle (décision à prendre plus tard).
+- Mode test **supprimé par elle** le 6 décembre (0 commande, prochaine #100, première facture F-2026-0001) : la livraison de test a disparu.
+- **Domaine basculé le 6 décembre** : zone Cloudflare `lococlothings.com` active (serveurs `anna` / `hunts.ns.cloudflare.com`, domaine toujours acheté chez IONOS). Cloudflare n'avait **rien recopié** (jump_start vide) : elle a recréé à la main les 11 lignes d'IONOS (A SumUp 108.128.115.77, MX `receive-apne1.forge.rmta.net`, TXT brevo-code / google-site-verification / _dmarc, CNAME brevo1/brevo2._domainkey, TXT resend._domainkey, CNAME rsend, MX + TXT `send`), toutes en « DNS uniquement ». « Basculer » fait : domaines Workers `lococlothings.com` + `www`, `domain_live = 1`, `site_url = https://lococlothings.com`, workers.dev → 301. Stripe (mode réel) : domaines de paiement `lococlothings.com` + `www` ajoutés par elle. Le webhook Stripe reste sur workers.dev (`/api` non redirigé).
 
 ### Décision du 6 décembre 2026 : passer de SumUp à **Stripe** (elle le veut)
 - Raison : 3 jours sans réponse de SumUp pour activer Apple Pay / Google Pay dans le formulaire de paiement. Chez Stripe, Apple Pay / Google Pay s'activent soi-même dans le tableau de bord (Apple Pay demande en plus de **valider le domaine** : à faire au moment de la bascule DNS, et pour `loco-shop.lococlothings.workers.dev` pour les tests).
@@ -433,9 +434,9 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 
 **Le jour J, dans l'ordre :**
 1. ~~Mettre la **vraie clé de paiement**~~ : fait le 6 décembre (sk_live + pk_live + webhook réel unique, vérifiés par Claude ; en mode réel Stripe : domaine workers.dev actif Apple Pay / Google Pay, Link coupé, seule la carte). Piège rencontré : une modification de Secret dans Cloudflare n'est active qu'après « Déployer » (vérifier avec l'API `…/workers/scripts/loco-shop/deployments`).
-2. Faire **un vrai petit achat** pour vérifier (paiement, e-mails, facture), puis le rembourser. Tester aussi une vraie carte cadeau si elles sont en vente.
-3. Paramètres → Zone de danger → **« Supprimer le mode test »** (point 37, elle le fait elle-même ; Claude ne l'appelle jamais en ligne). Cela retire aussi la livraison de test (point 48).
-4. **Basculer le domaine** lococlothings.com (menu Domaine, point 13) ; valider le domaine pour Apple Pay chez Stripe.
+2. ~~Faire **un vrai petit achat**~~ (fait) pour vérifier (paiement, e-mails, facture), puis le rembourser. Tester aussi une vraie carte cadeau si elles sont en vente.
+3. ~~Paramètres → Zone de danger → **« Supprimer le mode test »**~~ (fait par elle) (point 37, elle le fait elle-même ; Claude ne l'appelle jamais en ligne). Cela retire aussi la livraison de test (point 48).
+4. ~~**Basculer le domaine** lococlothings.com ; domaine chez Stripe~~ (fait le 6 décembre).
 5. **Google Search Console** : ajouter le domaine, envoyer `/sitemap.xml`.
 6. Claude **fusionne** `etape-1-site-public` dans `main`.
 
@@ -482,7 +483,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 5. Bascule DNS de lococlothings.com vers le worker (menu Domaine de l'admin, point 13), puis Google Search Console : ajouter le domaine et envoyer `/sitemap.xml`
 6. Fusionner `etape-1-site-public` dans `main`
 
-**En attente :** rien côté paiement (Stripe validé). Au lancement : réglages Stripe du mode réel (domaine lococlothings.com, Google Pay, Link coupé).
+**En attente :** Google Search Console (elle attend de bien voir le nouveau site sur lococlothings.com), puis fusion dans `main`. Identité du vendeur + CGV : par elle.
 
 ## À savoir
 - Le logo actuel est blanc : sur un fond clair (ambiances Blanc/Crème), il faudra une version noire.
