@@ -9,11 +9,11 @@ const TEMPLATES = [
   ['shipping', 'Livraison', 'Nos transporteurs, Mondial Relay et Colissimo'],
   ['payment', 'Paiement', 'Paiement sécurisé avec Stripe'],
   ['europe', 'Europe', 'Le cercle d\'étoiles, livraison dans toute l\'UE'],
-  ['free', 'Page libre', 'Page vide avec la galerie d\'éléments'],
+  ['free', 'Page vide', 'Une page à composer avec la galerie'],
 ];
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 1; // version de atelier.js / atelier.css
+const V = 2; // version de atelier.js / atelier.css
 
 function listView(stories) {
   return html`
@@ -65,10 +65,7 @@ ${iconScript}
       <button type="button" class="btn primary" data-at-download>${icon('download')}Télécharger</button>
     </div>
   </header>
-  <div class="at-main" data-at-editor data-id="${story.id}">
-    <aside class="at-side" data-at-side></aside>
-    <div class="at-stage" data-at-stage><div class="at-canvas-wrap" data-at-wrap><canvas data-at-canvas width="1080" height="1920"></canvas></div></div>
-  </div>
+  <div class="at-main" data-at-editor data-id="${story.id}"></div>
   <script type="application/json" data-at-data>${json(safeData(story.data))}</script>
 </body></html>`;
 }
@@ -106,6 +103,14 @@ export function atelierRoutes(admin, page) {
     }));
     c.header('cache-control', 'no-store');
     return c.json(out);
+  });
+
+  // Images déjà importées dans l'Atelier (les plus récentes d'abord)
+  admin.get('/atelier/uploads', async (c) => {
+    const list = await c.env.MEDIA.list({ prefix: 'atelier/', limit: 500 });
+    const keys = list.objects.sort((a, b) => new Date(b.uploaded) - new Date(a.uploaded)).slice(0, 120).map((o) => o.key);
+    c.header('cache-control', 'no-store');
+    return c.json(keys);
   });
 
   admin.get('/atelier/:id{[0-9]+}', async (c) => {
