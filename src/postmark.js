@@ -1,8 +1,11 @@
 // Postmark : l'appli de préparation des colis (iPad), servie sur /postmark/ avec son propre nom et sa propre icône.
 // Les données viennent toutes de la boutique : catalogue, commandes, étiquettes Sendcloud, expédition.
-// Connexion : même mot de passe et même session que l'admin (cookie HttpOnly, SameSite=Strict).
+// Connexion : mêmes appareils de confiance et mêmes profils que l'admin (écran « Qui prépare ? » + code, src/admin/gate.js),
+// avec une session à part (cookie HttpOnly, SameSite=Strict, chemin /postmark).
 import { Hono } from 'hono';
-import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './admin/auth.js';
+import { currentStaff, endSession, renewSession, sameOrigin } from './admin/auth.js';
+import { gate } from './admin/gate.js';
+import { actorStore, avatarHtml, describeAction, fullName, logAction } from './team.js';
 import { COUNTRIES, orderNumber } from './orders.js';
 import { pickupOf } from './shipping.js';
 import { sendcloudConfigured, serviceCode } from './sendcloud.js';
@@ -78,22 +81,25 @@ const fail = (c, message, status = 400) => c.json({ error: message }, status);
 api.use('*', async (c, next) => {
   c.header('cache-control', 'no-store');
   if (c.req.method !== 'GET' && !sameOrigin(c)) return fail(c, 'Requête refusée.', 403);
-  if (c.req.path.endsWith('/api/login')) return next();
-  if (!(await isLoggedIn(c, 'postmark'))) return fail(c, 'Connexion nécessaire.', 401);
-  return next();
+  const me = await currentStaff(c, 'postmark');
+  if (!me) return fail(c, 'Connexion nécessaire.', 401);
+  c.set('me', me);
+  await renewSession(c, me);
+  await actorStore.run({ id: me.id, name: me.first_name, multi: me.multi }, () => next());
+  // Historique de l'équipe
+  if (c.req.method === 'POST' && c.res.status < 400) {
+    const d = await describeAction(c.env.DB, 'postmark', 'POST', c.req.path, {}).catch(() => null);
+    if (d) await logAction(c.env.DB, { staffId: me.id, app: 'postmark', text: d.text, orderId: d.orderId || null, deviceId: me.device?.id });
+  }
 });
 
-api.post('/login', async (c) => {
-  if (!hasPassword(c.env)) return fail(c, 'Le mot de passe de la boutique n\'est pas encore créé.', 503);
-  if (await tooManyAttempts(c)) return fail(c, 'Trop d\'essais. Patiente 15 minutes.', 429);
-  let body = {};
-  try { body = await c.req.json(); } catch { /* vide */ }
-  if (!(await checkPassword(c, String(body.password || '')))) return fail(c, 'Mot de passe incorrect.', 401);
-  await startSession(c, 'postmark');
-  return c.json({ ok: true });
+// Se déconnecter / changer de profil (l'appareil reste autorisé)
+api.post('/logout', async (c) => {
+  const me = c.get('me');
+  endSession(c, 'postmark');
+  await logAction(c.env.DB, { staffId: me.id, app: 'postmark', kind: 'login', text: 'Déconnexion de Postmark', deviceId: me.device?.id });
+  return c.json({ ok: true, go: '/postmark/login' });
 });
-
-api.post('/logout', (c) => { endSession(c, 'postmark'); return c.json({ ok: true }); });
 
 // Variante lisible : « M / Black »
 const vLabel = (v) => [v.size, v.color].filter(Boolean).join(' / ');
@@ -127,7 +133,9 @@ api.get('/data', async (c) => {
       WHERE json_extract(settings.value, '$.at') < datetime('now', '-5 minutes') OR json_extract(settings.value, '$.v') != json_extract(excluded.value, '$.v')`)
       .bind(JSON.stringify({ at: new Date().toISOString().slice(0, 19).replace('T', ' '), v: seen })).run());
   } catch { /* local */ }
+  const me = c.get('me');
   return c.json({
+    me: { name: fullName(me), first: me.first_name, role: me.roleName, avatar: avatarHtml(me, 'sm'), multi: me.multi },
     sendcloud: ready,
     extras: await readExtras(db),
     products: vars.results.map((v) => ({
@@ -242,6 +250,9 @@ api.post('/orders/:id{[0-9]+}/ship', orderAction(async (c, o, b) => {
   const carrier = hasLabel(o) ? carrierOf(o.shipping_carrier) : (['mondialrelay', 'colissimo'].includes(b.carrier) ? b.carrier : 'other');
   later(c, await shipOrder(c.env, o, { carrier, tracking, from: 'Postmark' }));
 }));
+
+// Écran d'entrée : « Qui prépare ? » puis code (commun avec l'admin)
+pm.get('/login', (c) => gate(c, 'postmark'));
 
 pm.route('/api', api);
 pm.all('/api/*', (c) => fail(c, 'Introuvable.', 404));

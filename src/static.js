@@ -14,6 +14,10 @@ import editorJs from '../public/js/editor.js';
 import editorFrameJs from '../public/js/editor-frame.js';
 import statsJs from '../public/js/stats.js';
 import globeDataJs from '../public/js/globe-data.js';
+import wrappedJs from '../public/js/wrapped.js';
+import wrappedCss from '../public/css/wrapped.css';
+import gateJs from '../public/js/gate.js';
+import gateCss from '../public/css/gate.css';
 import robotoMono from '../public/fonts/roboto-mono-400.woff2';
 import robotoMono700 from '../public/fonts/roboto-mono-700.woff2';
 import openSans400 from '../public/fonts/open-sans-400.woff2';
@@ -42,6 +46,10 @@ const files = {
   '/admin-assets/editor.js': [editorJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/editor-frame.js': [editorFrameJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/stats.js': [statsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/wrapped.js': [wrappedJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/wrapped.css': [wrappedCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/gate.js': [gateJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/gate.css': [gateCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/globe-data.js': [globeDataJs, 'text/javascript; charset=utf-8', 'public, max-age=86400'],
   '/admin-assets/icon-180.png': [adminIcon180, 'image/png', 'public, max-age=86400'],
   '/admin-assets/icon-192.png': [adminIcon192, 'image/png', 'public, max-age=86400'],

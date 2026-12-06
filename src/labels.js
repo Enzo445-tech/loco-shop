@@ -1,5 +1,6 @@
 // Étiquettes Sendcloud, expédition et statuts d'une commande : une seule façon de faire,
 // utilisée par l'admin (fiche commande) et par Postmark (préparation des colis)
+import { actorSuffix } from './team.js';
 import { orderNumber } from './orders.js';
 import { demoLabelPdf } from './demolabel.js';
 import { cancelParcel, createParcel, getParcel, intlPhone, labelPdf, pickMethod, relayPoints, sendcloudConfigured, sendcloudReasonFr, serviceCode, shippingMethods } from './sendcloud.js';
@@ -24,7 +25,8 @@ export async function loadOrder(db, id) {
 }
 
 export async function addEvent(db, orderId, type, detail) {
-  await db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)').bind(orderId, type, detail).run();
+  // « (Lina) » : qui l'a fait, quand l'équipe compte plusieurs personnes
+  await db.prepare('INSERT INTO order_events (order_id, type, detail) VALUES (?, ?, ?)').bind(orderId, type, `${detail}${actorSuffix()}`).run();
 }
 
 export async function restock(db, orderId) {

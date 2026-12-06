@@ -16,7 +16,8 @@ import { confirmSignup, offerText, pruneWelcome, signup } from './welcome.js';
 import { documentsOf, documentsPdf, pdfResponse, syncInvoices } from './invoices.js';
 import { cardCode, giftSettings, GiftError, parisDate, processGiftCards, pruneGift, releaseStale, startGiftPurchase, verifyGiftPayment } from './giftcards.js';
 import { giftBuyView, giftOrderView, giftRevealView, giftTile } from './views/gift.js';
-import { isBot, pruneStats, recordHit } from './stats.js';
+import { isBot, parisDay, pruneStats, recordHit } from './stats.js';
+import { pushAll } from './push.js';
 import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startCheckout, verifyOrderPayment } from './orders.js';
 import { isConfigured, isTestMode, readWebhook, StripeError } from './stripe.js';
 import { quoteCart } from './promos.js';
@@ -36,9 +37,9 @@ const app = new Hono();
 // Limites (par adresse IP et par minute, via les « rate limiters » gratuits de Cloudflare) :
 // RL_STRICT 10/min (connexion admin, contact), RL_MEDIUM 30/min (paiement, retours), RL_LOOSE 120/min (panier, stats)
 const LIMITS = [
-  [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/api/welcome' || p === '/admin/login' || p === '/postmark/api/login' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
+  [(m, p) => m === 'POST' && (p === '/api/waitlist' || p === '/api/welcome' || p === '/admin/login' || p === '/admin/gate/request' || p === '/admin/gate/pin' || p === '/contact' || p.startsWith('/messages/')), 'RL_STRICT'],
   [(m, p) => m === 'POST' && (p === '/api/checkout' || p.startsWith('/api/returns') || p.startsWith('/api/orders/') || p.startsWith('/api/gift-cards')) || p === '/api/pickup-points' || p.startsWith('/gift/') || /^\/order\/[^/]+\/invoice\//.test(p), 'RL_MEDIUM'],
-  [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search' || p === '/api/terminal/shop', 'RL_LOOSE'],
+  [(m, p) => (m === 'POST' && (p === '/api/cart' || p === '/api/quote' || p === '/api/hit')) || p === '/api/search' || p === '/api/terminal/shop' || p === '/admin/gate/status' || p === '/admin/login' || p === '/postmark/login', 'RL_LOOSE'],
   // Postmark : actions sur les commandes (étiquettes, expédition) limitées, lecture plus large
   [(m, p) => m === 'POST' && p.startsWith('/postmark/api/'), 'RL_MEDIUM'],
   [(m, p) => p.startsWith('/postmark/api/'), 'RL_LOOSE'],
@@ -668,7 +669,18 @@ export default {
     ctx.waitUntil(env.DB.prepare("DELETE FROM waitlist WHERE notified_at < datetime('now', '-180 days')").run().catch((e) => console.error('waitlist purge', e)));
     ctx.waitUntil(pruneGift(env).catch((e) => console.error('gift purge', e)));
     ctx.waitUntil(pruneWelcome(env.DB).catch((e) => console.error('welcome purge', e))); // liens de la pop-up jamais cliqués
+    // Équipe : historique gardé 2 ans, demandes d'accès d'appareils jamais acceptées effacées après 30 jours
+    ctx.waitUntil(env.DB.batch([
+      env.DB.prepare("DELETE FROM staff_log WHERE at < datetime('now', '-730 days')"),
+      env.DB.prepare("DELETE FROM staff_devices WHERE status IN ('pending', 'expired', 'refused') AND created_at < datetime('now', '-30 days')"),
+    ]).catch((e) => console.error('team purge', e)));
     // Lundi : rapport de la semaine par e-mail à la propriétaire
     if (isParisMonday()) ctx.waitUntil(sendWeekly(env).catch((e) => console.error('weekly', e)));
+    // 1er janvier : notification « Ton Wrapped est prêt » sur ses appareils
+    const today = parisDay();
+    if (today.endsWith('-01-01')) {
+      const y = Number(today.slice(0, 4)) - 1;
+      ctx.waitUntil(pushAll(env, null, { title: `Ton LOCO Clothings Wrapped ${y} est prêt`, body: 'Ventes, produits stars, clients, pays : revis toute ton année.', url: `/admin/wrapped?year=${y}`, tag: `wrapped-${y}` }).catch((e) => console.error('wrapped push', e)));
+    }
   },
 };

@@ -3,6 +3,7 @@ import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { isClosed } from '../special.js';
 import { COUNTRIES, pickupOf } from '../shipping.js';
+import { avatarHtml, can, fullName } from '../team.js';
 
 export const eur = (cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const dt = (s) => (s ? new Date(s.replace(' ', 'T') + (s.includes('Z') ? '' : 'Z')).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : '—');
@@ -97,13 +98,20 @@ export const ICONS = {
   clear: '<path d="M7 20h10M5 15l6-11h6l-3.5 6.5M8.5 14l5 5"/><path d="m4 4 16 16"/>',
   pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  team: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="16.5" cy="9" r="2.5"/><path d="M16 14.3c2.3 0 4 1.5 4.5 4"/>',
+  swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  key: '<circle cx="8" cy="14" r="4"/><path d="m11 11 8.5-8.5M16 6l2.5 2.5M14 8l2 2"/>',
+  history: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4.5l3 2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   drag: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
 };
 // Pour le JavaScript de l'admin (mêmes icônes côté navigateur)
 export const iconScript = raw(`<script>window.ADMIN_ICONS=${JSON.stringify(ICONS)}</script>`);
 export const icon = (n, cls = 'ic') => raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`);
 
-export function adminLayout({ title, active, body, settings = {}, counts = {}, flash, flashErr }) {
+export function adminLayout({ title, active, body, settings = {}, counts = {}, flash, flashErr, me = null, ro = false }) {
+  const A = (area, lvl = 1) => !me || can(me, area, lvl);
+  const ADMIN = !me || me.isAdmin;
   const tab = (href, key, label, n) => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${n ? html`<b class="count">${n > 99 ? '99+' : n}</b>` : ''}</a>`;
   const nav = (href, key, label, extra = '') => html`<a href="${href}" class="${active === key ? 'on' : ''}">${icon(key)}<span>${label}</span>${extra}</a>`;
   return html`<!doctype html>
@@ -118,8 +126,8 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=63">
-<script src="/admin-assets/admin.js?v=34" defer></script>
+<link rel="stylesheet" href="/admin-assets/admin.css?v=67">
+<script src="/admin-assets/admin.js?v=35" defer></script>
 </head>
 <body>
 ${iconScript}
@@ -132,13 +140,21 @@ ${iconScript}
     <div class="bell" data-bell>
       <button type="button" class="top-btn bell-btn" data-bell-btn aria-label="Alertes" aria-expanded="false">${icon('notifications')}<b class="bell-n" data-bell-n hidden></b></button>
       <div class="bell-pop" data-bell-pop hidden>
-        <div class="bell-head"><b>À voir</b><a href="/admin/notifications/devices">Réglages</a></div>
+        <div class="bell-head"><b>À voir</b>${ADMIN ? html`<a href="/admin/notifications/devices">Réglages</a>` : ''}</div>
         <ul class="bell-list" data-bell-list><li class="bell-empty">Chargement…</li></ul>
         <div class="bell-push" data-bell-push hidden><span>Être prévenue sur cet appareil</span><a class="btn small" href="/admin/notifications/devices">Activer</a></div>
       </div>
     </div>
     <a class="top-btn" href="/" target="_blank" rel="noopener">${icon('external')}<span>Voir la boutique</span></a>
-    <form method="post" action="/admin/logout"><button class="top-btn" type="submit" title="Se déconnecter">${icon('logout')}<span>Déconnexion</span></button></form>
+    ${me ? html`<div class="me" data-me>
+      <button type="button" class="me-btn" data-me-btn aria-expanded="false" aria-label="Mon profil">${raw(avatarHtml(me, 'sm'))}<span>${me.first_name}</span></button>
+      <div class="me-pop" data-me-pop hidden>
+        <div class="me-head">${raw(avatarHtml(me, 'md'))}<div><b>${fullName(me)}</b><small>${me.roleName}</small></div></div>
+        <a href="/admin/team/me">${icon('user')}Mon profil et mon code</a>
+        ${me.multi ? html`<form method="post" action="/admin/logout"><button type="submit">${icon('swap')}Changer de profil</button></form>
+        <form method="post" action="/admin/logout"><button type="submit">${icon('logout')}Se déconnecter</button></form>` : ''}
+      </div>
+    </div>` : ''}
   </div>
 </header>
 <div class="shell">
@@ -146,28 +162,28 @@ ${iconScript}
     <div class="side-head"><b>Menu</b><button type="button" class="iconbtn" data-side-close aria-label="Fermer le menu">${icon('x')}</button></div>
     <nav>
       ${nav('/admin', 'home', 'Accueil')}
-      ${nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '')}
-      ${nav('/admin/products', 'products', 'Produits')}
-      ${nav('/admin/customers', 'customers', 'Clients')}
-      ${nav('/admin/stats', 'chart', 'Statistiques')}
-      ${nav('/admin/offers', 'promos', 'Offres')}
-      ${nav('/admin/gift-cards', 'gift', 'Cartes cadeaux')}
-      ${nav('/admin/accounting', 'ledger', 'Comptabilité')}
-      ${nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '')}
-      ${nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '')}
-      ${nav('/admin/notifications', 'notifications', 'Notifications')}
-      ${nav('/admin/postmark', 'tablet', 'Postmark')}
-      <p class="side-title">Boutique en ligne</p>
-      ${nav('/admin/editor', 'look', 'Modifier le site')}
-      <p class="side-title">Réglages</p>
+      ${A('orders') ? nav('/admin/orders', 'orders', 'Commandes', counts.todo ? html`<b class="count">${counts.todo}</b>` : '') : ''}
+      ${A('products') ? nav('/admin/products', 'products', 'Produits') : ''}
+      ${A('customers') ? nav('/admin/customers', 'customers', 'Clients') : ''}
+      ${A('stats') ? nav('/admin/stats', 'chart', 'Statistiques') : ''}
+      ${A('offers') ? nav('/admin/offers', 'promos', 'Offres') : ''}
+      ${A('offers') ? nav('/admin/gift-cards', 'gift', 'Cartes cadeaux') : ''}
+      ${A('accounting') ? nav('/admin/accounting', 'ledger', 'Comptabilité') : ''}
+      ${A('returns') ? nav('/admin/returns', 'returns', 'Retours', counts.returns ? html`<b class="count">${counts.returns}</b>` : '') : ''}
+      ${A('messages') ? nav('/admin/messages', 'messages', 'Messages', counts.unread ? html`<b class="count">${counts.unread}</b>` : '') : ''}
+      ${ADMIN ? nav('/admin/notifications', 'notifications', 'Notifications') : ''}
+      ${A('postmark', 2) ? nav('/admin/postmark', 'tablet', 'Postmark') : ''}
+      ${A('editor', 2) ? html`<p class="side-title">Boutique en ligne</p>${nav('/admin/editor', 'look', 'Modifier le site')}` : ''}
+      ${ADMIN ? html`<p class="side-title">Réglages</p>
       ${nav('/admin/shop/general', 'settings', 'Paramètres')}
+      ${nav('/admin/team', 'team', 'Équipe')}
       ${nav('/admin/domain', 'globe', 'Domaine')}
       ${nav('/admin/shop/shipping', 'shipping', 'Livraison')}
       ${nav('/admin/shop/backups', 'backups', 'Sauvegardes')}
-      ${nav('/admin/health', 'pulse', 'Santé de la boutique')}
+      ${nav('/admin/health', 'pulse', 'Santé de la boutique')}` : ''}
     </nav>
   </aside>
-  <main class="main">
+  <main class="main" ${ro ? raw('data-ro') : ''}>
     ${flashErr ? html`<div class="flash err" role="alert">${icon('alert')}<span>${flashErr.text}</span></div>` : ''}
     ${flash ? html`<div class="flash ok ${flash.undo ? 'has-undo' : ''}" role="status" ${flash.undo ? raw(`data-undo-left="${Number(flash.undo.left) || 0}"`) : ''}>${icon('check')}<span>${flash.text}</span>${flash.undo ? html`
       <form method="post" action="/admin/undo/${flash.undo.token}"><button type="submit" class="flash-undo">${icon('undo')}Annuler<i data-undo-count></i></button></form>` : ''}</div>` : ''}
@@ -177,80 +193,65 @@ ${iconScript}
 <div class="side-shade" data-side-close hidden></div>
 <nav class="tabbar" aria-label="Accès rapide">
   ${tab('/admin', 'home', 'Accueil')}
-  ${tab('/admin/orders', 'orders', 'Commandes', counts.todo)}
-  ${tab('/admin/products', 'products', 'Produits')}
-  ${tab('/admin/messages', 'messages', 'Messages', counts.unread)}
+  ${A('orders') ? tab('/admin/orders', 'orders', 'Commandes', counts.todo) : ''}
+  ${A('products') ? tab('/admin/products', 'products', 'Produits') : ''}
+  ${A('messages') ? tab('/admin/messages', 'messages', 'Messages', counts.unread) : ''}
   <button type="button" class="${['home', 'orders', 'products', 'messages'].includes(active) ? '' : 'on'}" data-side-open aria-controls="side" aria-expanded="false">${icon('menus')}<span>Plus</span>${counts.returns ? html`<b class="dot" aria-label="${counts.returns} retour(s) à traiter"></b>` : ''}</button>
 </nav>
 </body>
 </html>`;
 }
 
-export const loginView = ({ error, noPassword, locked }) => html`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1a1a1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCO Admin"><link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
-<title>Connexion · Admin LOCO</title><link rel="stylesheet" href="/admin-assets/admin.css?v=63"></head>
-<body class="login-page">
-  <form class="login" method="post" action="/admin/login">
-    <h1>LOCO Clothings</h1>
-    <p class="sub">Connecte-toi pour gérer ta boutique.</p>
-    ${noPassword ? html`<p class="flash err">Aucun mot de passe n'est configuré. Ajoute le secret <code>ADMIN_PASSWORD</code> dans Cloudflare (Workers et Pages → loco-shop → Paramètres → Variables et secrets).</p>` : ''}
-    ${locked ? html`<p class="flash err">Trop d'essais. Réessaie dans 15 minutes.</p>` : ''}
-    ${error ? html`<p class="flash err">Mot de passe incorrect.</p>` : ''}
-    <label class="fld"><span>Mot de passe</span><input type="password" name="password" autocomplete="current-password" required autofocus></label>
-    <button class="btn primary" type="submit" ${noPassword ? raw('disabled') : ''}>Se connecter</button>
-  </form>
-</body></html>`;
-
 // ---------- Accueil ----------
-export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, chart, today, speed }) => {
+export const dashboardView = ({ stats, todo, lowStock, threshold, best, unread, chart, today, speed, wrapped, see = { money: true, orders: true, products: true, messages: true } }) => {
   const max = Math.max(1, ...chart.map((d) => d.cents));
   return html`
   <header class="ph"><h1>Accueil</h1></header>
-  ${today || ''}
-  <section class="kpis pm-k4">
+  ${see.money ? wrapped || '' : ''}
+  ${see.orders ? today || '' : ''}
+  ${see.money ? html`<section class="kpis pm-k4">
     <div class="kpi"><span>Aujourd'hui</span><b>${eur(stats.today)}</b><small>${stats.todayCount} commande${stats.todayCount > 1 ? 's' : ''}</small></div>
     <div class="kpi"><span>Ce mois-ci</span><b>${eur(stats.month)}</b><small>${stats.monthCount} commande${stats.monthCount > 1 ? 's' : ''}</small></div>
     <div class="kpi"><span>Panier moyen (mois)</span><b>${stats.monthCount ? eur(Math.round(stats.month / stats.monthCount)) : '—'}</b><small>par commande</small></div>
     <div class="kpi"><span>Mois dernier</span><b>${eur(stats.lastMonth)}</b><small>${stats.lastMonthCount} commande${stats.lastMonthCount > 1 ? 's' : ''}</small></div>
-  </section>
+  </section>` : ''}
 
-  ${speed || ''}
+  ${see.orders ? speed || '' : ''}
 
-  <section class="card">
+  ${see.money ? html`<section class="card">
     <h2>Ventes des 30 derniers jours</h2>
     <div class="bars" role="img" aria-label="Chiffre d'affaires par jour sur 30 jours">
       ${chart.map((d) => html`<div class="bar" title="${d.label} : ${eur(d.cents)}"><i style="height:${Math.round((d.cents / max) * 100)}%"></i></div>`)}
     </div>
     <div class="bars-axis"><span>${chart[0]?.label}</span><span>${chart[chart.length - 1]?.label}</span></div>
-  </section>
+  </section>` : ''}
 
   <div class="cols">
-    <section class="card">
+    ${see.orders ? html`<section class="card">
       <h2>À préparer <span class="muted">(${todo.length})</span></h2>
       ${todo.length ? html`<table class="tbl"><tbody>${todo.map((o) => html`<tr data-href="/admin/orders/${o.id}">
         <td><a href="/admin/orders/${o.id}"><b>${o.number}</b></a></td><td>${o.first_name} ${o.last_name}</td><td>${badge(o.status)}</td><td class="r">${eur(o.total_cents)}</td></tr>`)}</tbody></table>`
         : html`<p class="empty">Rien à préparer pour le moment.</p>`}
-    </section>
-    <section class="card">
+    </section>` : ''}
+    ${see.products ? html`<section class="card">
       <h2>Stock bas <span class="muted">(seuil : ${threshold})</span></h2>
       ${lowStock.length ? html`<table class="tbl"><tbody>${lowStock.map((v) => html`<tr>
         <td><a href="/admin/products/${v.product_id}">${v.name}</a>${v.label ? html` <span class="muted">${v.label}</span>` : ''}</td>
         <td class="r"><span class="badge ${v.stock <= 0 ? 'b-red' : 'b-orange'}">${v.stock <= 0 ? 'Épuisé' : `${v.stock} restant${v.stock > 1 ? 's' : ''}`}</span></td></tr>`)}</tbody></table>`
         : html`<p class="empty">Tous les stocks sont bons.</p>`}
-    </section>
+    </section>` : ''}
   </div>
 
   <div class="cols">
-    <section class="card">
+    ${see.money ? html`<section class="card">
       <h2>Meilleures ventes <span class="muted">(30 jours)</span></h2>
       ${best.length ? html`<table class="tbl"><tbody>${best.map((b) => html`<tr><td>${b.name}</td><td class="r">${b.qty} vendu${b.qty > 1 ? 's' : ''}</td><td class="r">${eur(b.cents)}</td></tr>`)}</tbody></table>`
         : html`<p class="empty">Pas encore de ventes sur la période.</p>`}
-    </section>
-    <section class="card">
+    </section>` : ''}
+    ${see.messages ? html`<section class="card">
       <h2>Messages</h2>
       <p>${unread ? html`<a href="/admin/messages"><b>${unread} message${unread > 1 ? 's' : ''} non lu${unread > 1 ? 's' : ''}</b></a>` : html`<span class="empty">Aucun nouveau message.</span>`}</p>
-    </section>
+    </section>` : ''}
   </div>`;
 };
 

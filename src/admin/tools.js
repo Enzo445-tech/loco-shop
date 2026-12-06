@@ -6,6 +6,7 @@ import { healthIssues } from './health.js';
 import { customerUrl } from './customers.js';
 import { addEvent, STATUS_FR } from '../labels.js';
 import { PUSH_KINDS, pushAll, pushPrefs, vapidKeys } from '../push.js';
+import { allowed, can } from '../team.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
@@ -90,16 +91,21 @@ async function alertsData(c) {
     db.prepare("SELECT id, number, total_cents, first_name, last_name FROM orders WHERE paid_at IS NOT NULL AND source = 'web' ORDER BY id DESC LIMIT 1").first(),
     healthIssues(c),
   ]);
+  const me = c.get('me');
   const items = [];
+  const devices = me?.isAdmin ? (await db.prepare("SELECT id, label, place, pair_code FROM staff_devices WHERE status = 'pending' AND created_at > datetime('now', '-15 minutes') ORDER BY id DESC LIMIT 3").all()).results : [];
+  for (const d of devices) items.push({ icon: 'desktop', level: 'warn', url: '/admin/team/devices', text: `${d.label} demande l'accès (code ${d.pair_code.slice(0, 2)} ${d.pair_code.slice(2)})` });
   if (todo?.n) items.push({ icon: 'orders', level: late?.n ? 'warn' : '', url: '/admin/orders', text: `${plural(todo.n, 'colis à préparer', 'colis à préparer')}${late?.n ? `, dont ${late.n} en retard` : ''}` });
   if (unread?.n) items.push({ icon: 'messages', url: '/admin/messages', text: plural(unread.n, 'message non lu', 'messages non lus') });
   if (returns?.n) items.push({ icon: 'returns', url: '/admin/returns', text: plural(returns.n, 'demande de retour à traiter', 'demandes de retour à traiter') });
   if (low?.n) items.push({ icon: 'products', url: '/admin/stock', text: `${plural(low.n, 'article', 'articles')} en stock bas` });
   if (stuck?.n) items.push({ icon: 'label', level: 'bad', url: '/admin/postmark', text: plural(stuck.n, 'étiquette bloquée', 'étiquettes bloquées') });
   if (health) items.push({ icon: 'pulse', level: 'warn', url: '/admin/health', text: `Santé de la boutique : ${plural(health, 'point', 'points')} à vérifier` });
+  const keep = { orders: can(me, 'orders'), messages: can(me, 'messages'), returns: can(me, 'returns'), products: can(me, 'products'), label: can(me, 'postmark', 2), pulse: Boolean(me?.isAdmin), desktop: true };
+  const shown = items.filter((it) => keep[it.icon]);
   return {
-    count: items.length, items,
-    last: last ? { id: last.id, number: last.number, total: eur(last.total_cents), name: `${last.first_name} ${last.last_name}`.trim() } : null,
+    count: shown.length, items: shown, devices: devices.map((d) => ({ id: d.id, label: d.label, place: d.place, code: d.pair_code })),
+    last: last && can(me, 'orders') ? { id: last.id, number: last.number, total: eur(last.total_cents), name: `${last.first_name} ${last.last_name}`.trim() } : null,
   };
 }
 
@@ -114,6 +120,7 @@ const PLACES = [
   ['Stock rapide', '/admin/stock', 'products', 'stock inventaire seuil stock bas'],
   ['Clients', '/admin/customers', 'customers', 'acheteurs'],
   ['Statistiques', '/admin/stats', 'chart', 'visites ventes globe'],
+  ['Mes Wrapped', '/admin/wrapped/all', 'star', 'wrapped bilan annee année recap'],
   ['Offres', '/admin/offers', 'promos', 'remise cadeau livraison offerte'],
   ['Codes promo', '/admin/shop/promos', 'promos', 'réduction code'],
   ['Retours', '/admin/returns', 'returns', 'remboursement échange'],
@@ -130,6 +137,10 @@ const PLACES = [
   ['Livraison', '/admin/shop/shipping', 'shipping', 'transporteurs mondial relay colissimo sendcloud tarifs'],
   ['Sauvegardes', '/admin/shop/backups', 'backups', 'backup'],
   ['Santé de la boutique', '/admin/health', 'pulse', 'vérification mise en ligne check-list'],
+  ['Équipe', '/admin/team', 'team', 'employés profils rôles personnes'],
+  ['Appareils autorisés', '/admin/team/devices', 'desktop', 'appareil iPad téléphone ordinateur accès'],
+  ['Historique de l\'équipe', '/admin/team/log', 'history', 'qui a fait quoi journal'],
+  ['Mon profil et mon code', '/admin/team/me', 'user', 'code pin profil'],
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -150,12 +161,17 @@ async function search(c, q) {
       WHERE p.name LIKE ? OR v.sku LIKE ? OR v.barcode = ? ORDER BY p.active DESC, p.name LIMIT 5`).bind(like, like, q).all(),
     db.prepare(`SELECT id, name, email, subject FROM messages WHERE name LIKE ? OR email LIKE ? OR subject LIKE ? ORDER BY id DESC LIMIT 3`).bind(like, like, like).all(),
   ]);
+  const me = c.get('me');
+  if (!can(me, 'orders')) orders.results = [];
+  if (!can(me, 'customers')) customers.results = [];
+  if (!can(me, 'products')) products.results = [];
+  if (!can(me, 'messages')) messages.results = [];
   if (orders.results.length) groups.push({ title: 'Commandes', items: orders.results.map((o) => ({ icon: 'orders', label: `${o.number} · ${o.first_name} ${o.last_name}`, sub: `${STATUS_FR[o.status] || o.status} · ${eur(o.total_cents)}${o.source === 'demo' ? ' · démo' : ''}`, url: `/admin/orders/${o.id}` })) });
   if (customers.results.length) groups.push({ title: 'Clients', items: customers.results.map((r) => ({ icon: 'user', label: r.name, sub: `${r.email} · ${plural(r.n, 'commande', 'commandes')}`, url: customerUrl(r.email) })) });
   if (products.results.length) groups.push({ title: 'Produits', items: products.results.map((p) => ({ icon: 'products', label: p.name, sub: p.active ? 'En ligne' : 'Masqué', url: `/admin/products/${p.id}` })) });
   if (messages.results.length) groups.push({ title: 'Messages', items: messages.results.map((m) => ({ icon: 'messages', label: m.name || m.email, sub: m.subject || '(sans sujet)', url: `/admin/messages/${m.id}` })) });
   const nq = norm(q);
-  const places = PLACES.filter(([label, , , kw]) => norm(`${label} ${kw}`).includes(nq)).slice(0, 5);
+  const places = PLACES.filter(([label, url, , kw]) => norm(`${label} ${kw}`).includes(nq) && allowed(me, 'GET', url.split(/[?#]/)[0])).slice(0, 5);
   if (places.length) groups.push({ title: 'Pages de l\'admin', items: places.map(([label, url, ic]) => ({ icon: ic, label, sub: '', url })) });
   return groups;
 }

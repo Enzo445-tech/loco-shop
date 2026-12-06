@@ -115,15 +115,15 @@ const securityCard = (sec) => html`
     <h2>Sécurité</h2>
     <ul class="seclist">
       <li>${icon(sec.strong ? 'check' : 'alert')}<span>${sec.strong
-        ? html`<b>Mot de passe solide.</b> Il fait au moins 12 caractères.`
-        : html`<b>Mot de passe trop court.</b> Choisis-en un d'au moins 12 caractères (une petite phrase, par exemple), puis remplace le secret <code>ADMIN_PASSWORD</code> dans Cloudflare. Tous les appareils seront déconnectés.`}</span></li>
+        ? html`<b>Clé de secours solide.</b> Le mot de passe ADMIN_PASSWORD (utilisé seulement en secours, si tu perds tes appareils ou ton code) fait au moins 12 caractères.`
+        : html`<b>Clé de secours trop courte.</b> Le mot de passe ADMIN_PASSWORD ne sert plus qu'en secours, mais il doit rester solide : choisis-en un d'au moins 12 caractères (une petite phrase, par exemple), puis remplace le secret <code>ADMIN_PASSWORD</code> dans Cloudflare.`}</span></li>
       <li>${icon(sec.failed >= 20 ? 'alert' : 'shield')}<span>${sec.failed
         ? html`<b>${sec.failed} essai${sec.failed > 1 ? 's' : ''} de connexion raté${sec.failed > 1 ? 's' : ''}</b> ces dernières 24 h, depuis ${sec.ips} adresse${sec.ips > 1 ? 's' : ''}. Après 5 erreurs, une adresse est bloquée 15 minutes.${sec.failed >= 20 ? ' C\'est beaucoup : si ce n\'est pas toi, change ton mot de passe.' : ''}`
         : html`<b>Aucun essai de connexion raté</b> ces dernières 24 h.`}</span></li>
     </ul>
-    <form method="post" action="/admin/security/logout-all" data-confirm="Déconnecter tous les appareils ? Tu devras te reconnecter ici aussi.">
+    <form method="post" action="/admin/security/logout-all" data-confirm="Déconnecter tous les appareils ? Seul celui-ci reste autorisé : les autres devront refaire une demande d'accès.">
       <button class="btn" type="submit">${icon('logout')}Déconnecter tous les appareils</button></form>
-    <p class="hint">Utile si tu t'es connectée sur un ordinateur qui n'est pas le tien, ou si tu as perdu ton téléphone.</p>
+    <p class="hint">Utile si tu as perdu ton téléphone ou ton iPad. Pour gérer les appareils un par un : <a href="/admin/team/devices">Équipe → Appareils</a>.</p>
   </section>`;
 
 // Carte « Prolongation des fêtes » : dates + page Holiday Returns (affichée sur le site seulement pendant la période)
@@ -223,7 +223,7 @@ export function shopRoutes(admin, page) {
       const offers = await quoteGrid(c.env, { to });
       return c.json({ ok: true, dest: COUNTRIES[to], weights: GRID_WEIGHTS, offers });
     } catch (e) {
-      return c.json({ ok: false, message: `${sendcloudReasonFr(e.message)}${e.status ? ` (code ${e.status})` : ''}` });
+      return c.json({ ok: false, message: `${sendcloudReasonFr(e.message)}${e.status ? ` (code ${e.status})` : ''}${e.code ? ` : ${e.code}` : ''}` });
     }
   });
 

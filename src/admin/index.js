@@ -1,9 +1,12 @@
 // Espace d'administration (/admin) — un seul utilisateur, protégé par mot de passe
 import { speedCard, speedData, todayBar } from './speed.js';
 import { Hono } from 'hono';
-import { checkPassword, endSession, hasPassword, isLoggedIn, sameOrigin, startSession, tooManyAttempts } from './auth.js';
+import { currentStaff, renewSession, sameOrigin } from './auth.js';
+import { gateRoutes } from './gate.js';
+import { teamRoutes, blockedView } from './team.js';
+import { actorStore, allowed, can, describeAction, hasOpt, logAction, maskMoney, needsMask } from '../team.js';
 import {
-  adminLayout, placeholderView, dashboardView, loginView, messagesView, conversationView, orderDetailView, ordersView, ORDER_TABS, STATUS,
+  adminLayout, placeholderView, dashboardView, messagesView, conversationView, orderDetailView, ordersView, ORDER_TABS, STATUS,
 } from './views.js';
 import { COUNTRIES, orderNumber } from '../orders.js';
 import { productRoutes } from './products.js';
@@ -13,6 +16,7 @@ import { customerRoutes } from './customers.js';
 import { offerRoutes } from './offers.js';
 import { domainRoutes } from './domain.js';
 import { statsRoutes } from './stats.js';
+import { wrappedBanner, wrappedNotice, wrappedRoutes } from './wrapped.js';
 import { manualOrderRoutes } from './manual.js';
 import { notificationRoutes } from './notifications.js';
 import { postmarkRoutes } from './postmark.js';
@@ -44,31 +48,41 @@ admin.use('*', async (c, next) => {
   c.header('x-frame-options', 'DENY');
 });
 
-// ---------- Connexion ----------
-admin.get('/login', async (c) => {
-  if (await isLoggedIn(c)) return c.redirect('/admin', 303);
-  return c.html(loginView({ noPassword: !hasPassword(c.env) }));
-});
+// ---------- Connexion : appareil de confiance, profil, code (src/admin/gate.js) ----------
+gateRoutes(admin);
 
-admin.post('/login', async (c) => {
-  if (!sameOrigin(c)) return c.text('Forbidden', 403);
-  if (!hasPassword(c.env)) return c.html(loginView({ noPassword: true }), 503);
-  if (await tooManyAttempts(c)) return c.html(loginView({ locked: true }), 429);
-  const f = await c.req.parseBody();
-  if (!(await checkPassword(c, String(f.password || '')))) return c.html(loginView({ error: true }), 401);
-  await startSession(c);
-  return c.redirect('/admin', 303);
-});
-
-admin.post('/logout', (c) => {
-  endSession(c);
-  return c.redirect('/admin/login', 303);
-});
-
-// Tout le reste demande d'être connecté
+// Tout le reste demande d'être connecté, avec les droits du rôle
 admin.use('*', async (c, next) => {
-  if (!(await isLoggedIn(c))) return c.redirect('/admin/login', 303);
-  if (c.req.method !== 'GET' && !sameOrigin(c)) return c.text('Forbidden', 403);
+  const me = await currentStaff(c, 'admin');
+  const path = c.req.path;
+  const isGet = c.req.method === 'GET' || c.req.method === 'HEAD';
+  const wantsPage = isGet && (c.req.header('accept') || '').includes('text/html');
+  if (!me) {
+    if (!(c.req.header('accept') || '').includes('text/html')) return c.json({ error: 'Connexion nécessaire.' }, 401);
+    const url = new URL(c.req.url);
+    return c.redirect(isGet ? `/admin/login?next=${encodeURIComponent(url.pathname + url.search)}` : '/admin/login', 303);
+  }
+  if (!isGet && !sameOrigin(c)) return c.text('Forbidden', 403);
+  c.set('me', me);
+  // Profil de la propriétaire pas encore réglé (prénom, rond, code)
+  if (wantsPage && me.is_owner && !me.pin_hash && !path.startsWith('/admin/team/welcome')) return c.redirect('/admin/team/welcome', 303);
+  // Seule utilisatrice : son code lui est redemandé une fois par mois, pour qu'elle s'en souvienne
+  if (wantsPage && !me.multi && me.pin_hash && !path.startsWith('/admin/team')) {
+    const old = (d) => !d || Date.now() - new Date(d.replace(' ', 'T') + 'Z').getTime() > 30 * 864e5;
+    const after = me.pin_remind_after ? new Date(me.pin_remind_after.replace(' ', 'T') + 'Z').getTime() : 0;
+    if (old(me.pin_checked_at) && Date.now() > after) {
+      const url = new URL(c.req.url);
+      return c.redirect(`/admin/login?remind=1&next=${encodeURIComponent(url.pathname + url.search)}`, 303);
+    }
+  }
+  if (!allowed(me, c.req.method, path)) {
+    if (wantsPage) return page(c, { title: 'Pas accessible', active: '', body: blockedView(), status: 403 });
+    if (!isGet && (c.req.header('accept') || '').includes('text/html')) {
+      return c.redirect(`/admin?err=${encodeURIComponent('Ton profil ne permet pas cette action.')}`, 303);
+    }
+    return c.json({ error: 'Ton profil ne permet pas cette action.' }, 403);
+  }
+  await renewSession(c, me);
   // Adresse du site utilisée dans les e-mails (liens, logo) : celle où l'admin est ouverte (après la bascule : lococlothings.com)
   const s = c.get('settings') || {};
   // Domaine basculé : toujours le vrai domaine, même si l'admin est ouverte sur l'ancienne adresse *.workers.dev
@@ -77,7 +91,23 @@ admin.use('*', async (c, next) => {
     await c.env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('site_url', ?)").bind(origin).run();
     s.site_url = origin;
   }
-  await next();
+  await actorStore.run({ id: me.id, name: me.first_name, multi: me.multi }, () => next());
+  // Historique de l'équipe : chaque action réussie, avec son auteur
+  if (!isGet && c.res.status < 400 && !(c.res.headers.get('location') || '').includes('err=') && !path.startsWith('/admin/team')) {
+    let f = {};
+    try { f = (c.req.header('content-type') || '').includes('json') ? await c.req.json() : await c.req.parseBody(); } catch { /* déjà lu ou vide */ }
+    const d = await describeAction(c.env.DB, 'admin', c.req.method, path, f).catch(() => null);
+    if (d) await logAction(c.env.DB, { staffId: me.id, app: 'admin', text: d.text, orderId: d.orderId || null, deviceId: me.device?.id });
+  }
+  // Sans « Voir les prix » : montants masqués
+  if (needsMask(me, path)) {
+    const type = c.res.headers.get('content-type') || '';
+    if (/text\/html|application\/json/.test(type)) {
+      const text = maskMoney(await c.res.text());
+      const h = new Headers(c.res.headers); h.delete('content-length');
+      c.res = new Response(text, { status: c.res.status, headers: h });
+    }
+  }
 });
 
 // E-mail envoyé après la réponse (la page ne l'attend pas)
@@ -85,7 +115,7 @@ const later = (c, p) => { p = p?.wait || p; if (!p) return undefined; try { c.ex
 
 // ---------- Outils ----------
 const FLASH = {
-  pm_logout: 'Postmark est déconnecté sur l\'iPad : il faudra retaper le mot de passe.',
+  pm_logout: 'Postmark est déconnecté sur l\'iPad : il devra de nouveau être autorisé (Équipe → Appareils).',
   pm_codes: 'Codes-barres créés. Ils sont cochés ci-dessous, prêts à imprimer.',
   pm_extras: 'Liste enregistrée : l\'iPad la reprendra à sa prochaine mise à jour.',
   pm_demo: 'Données de démonstration créées.',
@@ -137,7 +167,10 @@ async function page(c, { title, active, body, status = 200 }) {
   const undo = c.req.query('undo') ? await undoInfo(db, c.req.query('undo')) : null;
   const flash = undo ? { type: 'ok', text: undo.label, undo } : ok ? { type: 'ok', text: ok } : null;
   const flashErr = err ? { type: 'err', text: err.slice(0, 600) } : null;
-  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts: { todo: todo?.n, unread: unread?.n, returns: returns?.n }, flash, flashErr }), status);
+  const me = c.get('me');
+  const counts = { todo: can(me, 'orders') ? todo?.n : 0, unread: can(me, 'messages') ? unread?.n : 0, returns: can(me, 'returns') ? returns?.n : 0 };
+  const ro = me && !me.isAdmin && !allowed(me, 'POST', c.req.path); // « Voir » seulement : les formulaires sont cachés
+  return c.html(adminLayout({ title, active, body, settings: c.get('settings') || {}, counts, flash, flashErr, me, ro }), status);
 }
 
 const parisDate = (d = new Date()) => new Date(d.getTime() + parisOffset(d) * 60000).toISOString().slice(0, 10);
@@ -180,7 +213,8 @@ admin.get('/', async (c) => {
     title: 'Accueil', active: 'home',
     body: dashboardView({
       stats: { today: t.s, todayCount: t.n, month: m.s, monthCount: m.n, lastMonth: l.s, lastMonthCount: l.n },
-      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart, today: todayBar(speed), speed: speedCard(speed),
+      todo: todo.results, lowStock: low.results, threshold, best: best.results, unread: unread?.n || 0, chart, today: todayBar(speed), speed: speedCard(speed), wrapped: wrappedBanner(wrappedNotice(settings)),
+      see: { money: can(c.get('me'), 'stats'), orders: can(c.get('me'), 'orders'), products: can(c.get('me'), 'products'), messages: can(c.get('me'), 'messages') },
     }),
   });
 });
@@ -263,7 +297,7 @@ admin.get('/orders/:id{[0-9]+}', async (c) => {
   ]);
   return page(c, {
     title: order.number, active: 'orders',
-    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), docsCard: orderDocsCard(docs), countryName: COUNTRIES[order.country] || order.country, canRefund: isConfigured(c.env) || ['manual', 'demo'].includes(order.source), label: await labelInfo(c.env, order) }),
+    body: orderDetailView({ order, events, returnsCard: orderReturnsCard(returns), docsCard: orderDocsCard(docs), countryName: COUNTRIES[order.country] || order.country, canRefund: can(c.get('me'), 'refunds', 2) && (isConfigured(c.env) || ['manual', 'demo'].includes(order.source)), label: await labelInfo(c.env, order) }),
   });
 });
 
@@ -426,6 +460,7 @@ admin.post('/messages/:id{[0-9]+}/:action{(?:read|unread|delete)}', async (c) =>
 });
 
 // ---------- Autres pages ----------
+teamRoutes(admin, page);
 toolsRoutes(admin, page, { tabs: notifTabs, header: notifHeader }); // avant notificationRoutes (/notifications/devices)
 healthRoutes(admin, page);
 bulkRoutes(admin, { later, ordersCsv });
@@ -441,6 +476,7 @@ giftCardRoutes(admin, page);
 offerRoutes(admin, page);
 domainRoutes(admin, page);
 statsRoutes(admin, page);
+wrappedRoutes(admin, page);
 manualOrderRoutes(admin, page);
 notificationRoutes(admin, page);
 postmarkRoutes(admin, page);

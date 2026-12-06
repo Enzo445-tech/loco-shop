@@ -2,6 +2,8 @@ name = "loco-shop"
 account_id = "9a0cfd0fbfd07454a5dd11a8ef7b1f97"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+# AsyncLocalStorage seulement (pour signer l'historique des commandes avec le prénom de la personne connectée)
+compatibility_flags = ["nodejs_als"]
 # Garde les variables ajoutées depuis le tableau de bord Cloudflare
 keep_vars = true
 
