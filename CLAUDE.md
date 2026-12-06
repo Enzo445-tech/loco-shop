@@ -422,7 +422,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 ### Tout ce qui reste avant la publication (liste donnée le 6 décembre 2026)
 **De son côté (lui rappeler si besoin, sans jamais lui demander les valeurs) :**
 1. ~~**Paiement**~~ : fait (point 49 : Stripe, webhook, Apple Pay en test, paiement + remboursement test validés par elle).
-2. **Sendcloud** : ajouter un moyen de paiement (souci de carte, elle voit avec sa banque), puis faire **une vraie étiquette** (créer puis annuler) pour vérifier qu'il ne manque aucun champ.
+2. ~~**Sendcloud**~~ : fait (6 décembre : vraie étiquette Mondial Relay Locker créée depuis Postmark, PDF OK, annulée depuis l'admin, annulation confirmée chez Sendcloud ; facturation Sendcloud tous les 15 jours).
 3. **Livraison** : vérifier ses vrais prix au paiement (Réglages → Livraison) et que **tous les produits ont un poids** (produit dans son emballage + emballage d'expédition), sinon l'achat d'étiquette est bloqué.
 4. **Identité du vendeur** (Réglages → Paramètres → « Identité du vendeur ») : nom, statut, SIRET, adresse, e-mail (sur les factures) ; et l'**ajouter dans les CGV** (pas encore fait).
 5. **Sécurité** : mot de passe admin d'au moins 12 caractères (carte Sécurité des Paramètres ; sinon remplacer le Secret `ADMIN_PASSWORD` dans Cloudflare) ; **validation en deux étapes** sur Cloudflare et GitHub.
