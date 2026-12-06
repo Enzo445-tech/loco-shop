@@ -13,7 +13,7 @@ const TEMPLATES = [
 ];
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 2; // version de atelier.js / atelier.css
+const V = 3; // version de atelier.js / atelier.css
 
 function listView(stories) {
   return html`
@@ -35,7 +35,7 @@ function listView(stories) {
         <div class="at-meta"><b>${s.title || 'Sans titre'}</b><small>${new Date(s.updated_at.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' })}</small></div>
         <div class="at-acts">
           <form method="post" action="/admin/atelier/${s.id}/duplicate"><button class="btn small" type="submit" title="Dupliquer">${icon('copy')}Dupliquer</button></form>
-          <form method="post" action="/admin/atelier/${s.id}/delete" data-confirm="Supprimer cette story ?"><button class="btn small danger" type="submit" title="Supprimer">${icon('trash')}</button></form>
+          <form method="post" action="/admin/atelier/${s.id}/delete" data-confirm="Supprimer cette story ?"><button class="btn small icon danger" type="submit" title="Supprimer" aria-label="Supprimer">${icon('trash')}</button></form>
         </div>
       </div>`)}
     </div>` : html`<p class="hint">Aucune story pour l'instant. Choisis un modèle ci-dessus pour commencer.</p>`}
@@ -57,12 +57,13 @@ ${iconScript}
 <body class="at-body">
   <header class="at-top">
     <a class="at-back" href="/admin/atelier" title="Retour à l'Atelier">${icon('back')}<span>Atelier</span></a>
-    <input class="at-title" data-at-title value="${story.title}" maxlength="80" placeholder="Nom de la story" aria-label="Nom de la story">
+    <span class="at-div"></span>
+    <button type="button" class="at-ib" data-at-undo title="Annuler (⌘Z)">${icon('undo')}</button>
+    <button type="button" class="at-ib" data-at-redo title="Rétablir (⇧⌘Z)">${icon('redo')}</button>
     <span class="at-state" data-at-state></span>
+    <input class="at-title" data-at-title value="${story.title}" maxlength="80" placeholder="Nom de la story" aria-label="Nom de la story">
     <div class="at-top-r">
-      <button type="button" class="btn" data-at-undo title="Annuler (⌘Z)">${icon('undo')}</button>
-      <button type="button" class="btn" data-at-save>${icon('check')}Enregistrer</button>
-      <button type="button" class="btn primary" data-at-download>${icon('download')}Télécharger</button>
+      <button type="button" class="at-dl" data-at-download>${icon('download')}Télécharger</button>
     </div>
   </header>
   <div class="at-main" data-at-editor data-id="${story.id}"></div>

@@ -369,6 +369,13 @@ function measure(e) { measureCtx.save(); measureCtx.globalAlpha = 0; const b = D
 function drawTile(c, item) {
   const x = c.getContext('2d'), els = [].concat(item.make());
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b0b0b'; x.fillRect(0, 0, c.width, c.height);
+  if (item.fit) {
+    const bs = els.map(measure), x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y));
+    const bw = Math.max(...bs.map((b) => b.x + b.w)) - x0, bh = Math.max(...bs.map((b) => b.y + b.h)) - y0, pad = c.width * 0.1;
+    const k = Math.min((c.width - 2 * pad) / bw, (c.height - 2 * pad) / bh);
+    x.save(); x.translate(c.width / 2 - (x0 + bw / 2) * k, c.height / 2 - (y0 + bh / 2) * k); x.scale(k, k); els.forEach((e) => DRAW[e.t](x, e)); x.restore();
+    return;
+  }
   if (item.page) {
     const k = (c.height - 16) / H, ox = (c.width - W * k) / 2;
     x.save(); x.translate(ox, 8); x.scale(k, k); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
@@ -429,9 +436,9 @@ const GALLERY = {
   txt: [
     ['Styles de texte', Object.entries(STYLES).map(([k, s]) => ({ n: s.name, make: () => ({ t: 'text', style: k, text: s.sample, w: k === 'outline' || k === 'big' ? 700 : W - 2 * M }) }))],
     ['Ensembles', [
-      { n: 'Petit titre + titre', page: true, make: () => head({ label: 'Label', title: 'Your title.' }) },
-      { n: 'Titre + texte', page: true, make: () => [{ t: 'text', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: 'Your title.' }, { t: 'text', style: 'body', x: M, y: TITLE_Y + 140, w: W - 2 * M, text: 'A short sentence to explain.' }] },
-      { n: 'Grand chiffre + texte', page: true, make: () => [{ t: 'text', style: 'outline', x: M, y: 300, w: 700, text: '01' }, { t: 'text', style: 'title', x: M, y: 580, w: W - 2 * M, text: 'Choose your\npickup point.' }] },
+      { n: 'Petit titre + titre', page: true, fit: true, make: () => head({ label: 'Label', title: 'Your title.' }) },
+      { n: 'Titre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'title', x: M, y: TITLE_Y, w: W - 2 * M, text: 'Your title.' }, { t: 'text', style: 'body', x: M, y: TITLE_Y + 140, w: W - 2 * M, text: 'A short sentence to explain.' }] },
+      { n: 'Grand chiffre + texte', page: true, fit: true, make: () => [{ t: 'text', style: 'outline', x: M, y: 300, w: 700, text: '01' }, { t: 'text', style: 'title', x: M, y: 580, w: W - 2 * M, text: 'Choose your\npickup point.' }] },
     ]],
   ],
 };
@@ -452,20 +459,21 @@ function editor(root) {
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   const selBox = h('div', { class: 'at-sel', hidden: true }, HANDLES.map((k) => h('i', { class: `at-hd at-hd-${k}`, 'data-h': k })));
   const overlay = h('div', { class: 'at-ov' }, hoverBox, selBox);
-  const wrapEl = h('div', { class: 'at-canvas-wrap' }, canvas, overlay);
+  const actBar = h('div', { class: 'at-act', hidden: true });
+  const wrapEl = h('div', { class: 'at-canvas-wrap' }, canvas, overlay, actBar);
   const pad = h('div', { class: 'at-pad' }, wrapEl);
   const stage = h('div', { class: 'at-stage' }, pad);
   const zoomLbl = h('span', { class: 'at-zl' });
   const zoomBar = h('div', { class: 'at-zoom' },
-    h('button', { type: 'button', title: 'Dézoomer', onclick: () => setZoom(k() / 1.25) }, ICON('minus')), zoomLbl,
-    h('button', { type: 'button', title: 'Zoomer', onclick: () => setZoom(k() * 1.25) }, ICON('plus')),
-    h('button', { type: 'button', class: 'at-zfit', onclick: () => setZoom('fit') }, 'Ajuster'));
+    h('button', { type: 'button', title: 'Dézoomer (⌘−)', onclick: () => setZoom(k() / 1.25) }, ICON('minus')), zoomLbl,
+    h('button', { type: 'button', title: 'Zoomer (⌘+)', onclick: () => setZoom(k() * 1.25) }, ICON('plus')),
+    h('span', { class: 'at-zdiv' }),
+    h('button', { type: 'button', class: 'at-zfit', title: 'Ajuster à l\'écran (⌘0)', onclick: () => setZoom('fit') }, ICON('expand')));
   const center = h('div', { class: 'at-center' }, ctxBar, stage, zoomBar);
-  const props = h('aside', { class: 'at-props' });
-  root.append(rail, drawer, center, props);
+  root.append(rail, drawer, center);
 
   let sel = -1, hover = -1, guides = [], drag = null, editing = null, products = null, uploads = null;
-  let tab = 'el', dirty = false, saving = false, zoom = 'fit', dragItem = null, prodView = null;
+  let tab = 'el', panel = null, posTab = 'arrange', dirty = false, saving = false, zoom = 'fit', dragItem = null, prodView = null, query = '';
 
   // ----- Dessin -----
   let raf = 0;
@@ -492,11 +500,16 @@ function editor(root) {
         d.hidden = e.locked || (corner ? !rs.corners : (hd === 'e' || hd === 'w') ? !rs.sides : rs.sides !== 'xy');
       });
     } else selBox.hidden = true;
+    if (e?._box && !editing && !drag) {
+      const b = e._box, below = b.y < 190;
+      actBar.hidden = false; actBar.classList.toggle('below', below);
+      Object.assign(actBar.style, { left: `${(b.x + b.w / 2) / W * 100}%`, top: `${(below ? b.y + b.h : b.y) / H * 100}%` });
+    } else actBar.hidden = true;
     if (hv?._box && hover !== sel && !drag) { Object.assign(hoverBox.style, pct(hv._box)); hoverBox.hidden = false; } else hoverBox.hidden = true;
   }
 
   // ----- Zoom -----
-  const fitK = () => { const r = stage.getBoundingClientRect(); return Math.max(0.1, Math.min((r.width - 80) / W, (r.height - 64) / H)); };
+  const fitK = () => { const r = stage.getBoundingClientRect(); return Math.max(0.1, Math.min((r.width - 96) / W, (r.height - 150) / H)); };
   const k = () => (zoom === 'fit' ? fitK() : zoom);
   function setZoom(z) {
     zoom = z === 'fit' ? 'fit' : Math.min(2, Math.max(0.15, z));
@@ -516,14 +529,14 @@ function editor(root) {
     clearTimeout(commitT);
     const s = snap(); if (s === hist[hpos]) return;
     hist = hist.slice(0, hpos + 1); hist.push(s); if (hist.length > 120) hist.shift(); hpos = hist.length - 1;
-    markDirty();
+    markDirty(); syncHist();
   }
   const commitSoon = () => { clearTimeout(commitT); commitT = setTimeout(commit, 500); };
   function live() { redraw(); markDirty(); commitSoon(); }
   function restore(i) {
     hpos = i; const d = JSON.parse(hist[hpos]); story.tpl = d.tpl; story.els = d.els;
     if (sel >= story.els.length) sel = -1; hover = -1;
-    markDirty(); refresh();
+    markDirty(); syncHist(); refresh();
   }
   const undo = () => { if (editing) finishEdit(true); commit(); if (hpos > 0) restore(hpos - 1); };
   const redo = () => { if (hpos < hist.length - 1) restore(hpos + 1); };
@@ -542,8 +555,10 @@ function editor(root) {
     saving = false;
   }
   titleIn.addEventListener('input', markDirty);
-  document.querySelector('[data-at-save]').addEventListener('click', () => { commit(); save(); });
   document.querySelector('[data-at-undo]').addEventListener('click', undo);
+  document.querySelector('[data-at-redo]').addEventListener('click', redo);
+  const undoBtn = document.querySelector('[data-at-undo]'), redoBtn = document.querySelector('[data-at-redo]');
+  const syncHist = () => { undoBtn.disabled = hpos <= 0; redoBtn.disabled = hpos >= hist.length - 1; };
   window.addEventListener('beforeunload', (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 
   // Téléchargement : image nette, sans cadre de sélection
@@ -563,9 +578,11 @@ function editor(root) {
   function select(i) {
     if (editing) finishEdit(true);
     if (i === sel) return;
-    sel = i; renderCtx(); renderProps(); redraw();
+    sel = i;
+    if (panel && (sel < 0 || panel === 'edit' && !hasEdit(cur()))) panel = null, renderDrawer(); else renderProps();
+    renderCtx(); redraw();
   }
-  function refresh() { renderCtx(); renderProps(); redraw(); if (tab === 'prod' && prodView) renderDrawer(); }
+  function refresh() { renderCtx(); redraw(); if (panel || tab === 'layers' || (tab === 'prod' && prodView)) renderDrawer(); }
   const cur = () => story.els[sel];
 
   // ----- Ajouter des éléments -----
@@ -762,7 +779,7 @@ function editor(root) {
       const right = p && p[0] > b.x + b.w * 0.55;
       target = e.rows[i]; key = right ? 'v' : 'k'; font = right ? 40 : 26; align = right ? 'right' : 'left';
       rect = { x: right ? b.x + b.w * 0.5 : b.x + 30, y: b.y + i * ROW_H + 26, w: b.w * 0.5 - 30, h: ROW_H - 52 };
-    } else { renderProps(); return; }
+    } else { openPanel('edit'); return; }
     if (!target) return;
     const before = target[key] ?? '';
     const ta = h(multi ? 'textarea' : 'input', { class: `at-inline${exact ? ' exact' : ''}`, value: before, spellcheck: 'false' });
@@ -796,6 +813,7 @@ function editor(root) {
 
   // ----- Clavier -----
   document.addEventListener('keydown', (ev) => {
+    if (popEl && ev.key === 'Escape') { closePop(); return; }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     const mod = ev.metaKey || ev.ctrlKey, key = ev.key.toLowerCase();
     if (mod && key === 's') { ev.preventDefault(); commit(); save(); return; }
@@ -828,16 +846,19 @@ function editor(root) {
   });
 
   // ----- Colonne de gauche : onglets + galerie -----
-  const TABS = [['tpl', 'slides', 'Modèles'], ['el', 'grid', 'Éléments'], ['txt', 'text', 'Textes'], ['prod', 'products', 'Articles'], ['up', 'upload', 'Importer']];
+  const TABS = [['tpl', 'slides', 'Modèles'], ['el', 'grid', 'Éléments'], ['txt', 'text', 'Textes'], ['prod', 'products', 'Articles'], ['up', 'upload', 'Importer'], ['layers', 'layers', 'Calques']];
   function renderRail() {
-    rail.replaceChildren(...TABS.map(([key, ic, label]) => h('button', { type: 'button', class: tab === key ? 'on' : '', onclick: () => { tab = key; renderRail(); renderDrawer(); } }, ICON(ic), h('span', {}, label))));
+    rail.replaceChildren(...TABS.map(([key, ic, label]) => h('button', { type: 'button', class: !panel && tab === key ? 'on' : '', onclick: () => {
+      if (!panel && tab === key && key === 'prod' && prodView) prodView = null;
+      tab = key; panel = null; query = ''; renderDrawer(); renderCtx();
+    } }, ICON(ic), h('span', {}, label))));
   }
   const tileCanvases = [];
   let tileT;
   assetHooks.add(() => { clearTimeout(tileT); tileT = setTimeout(() => tileCanvases.forEach(([c, it]) => c.isConnected && (it.raw ? it.raw() : drawTile(c, it))), 80); });
-  function tile(item, wide) {
-    const c = h('canvas', { width: wide ? 600 : 300, height: item.page ? 360 : 200 });
-    const b = h('button', { type: 'button', class: `at-tile${wide ? ' wide' : ''}${item.page ? ' page' : ''}`, draggable: 'true', title: `${item.n} · clique ou glisse sur la story`, tabindex: '-1', onmousedown: (ev) => ev.preventDefault(), onclick: () => addItem(item) }, c, h('span', {}, item.n));
+  function tile(item) {
+    const c = h('canvas', { width: 320, height: 240 });
+    const b = h('button', { type: 'button', class: 'at-tile', draggable: 'true', title: `${item.n} · clique ou glisse sur la story`, tabindex: '-1', onmousedown: (ev) => ev.preventDefault(), onclick: () => addItem(item) }, h('span', { class: 'at-tbox' }, c), h('span', { class: 'at-tn' }, item.n));
     b.addEventListener('dragstart', (ev) => { dragItem = item; ev.dataTransfer.setData('text/plain', item.n); ev.dataTransfer.effectAllowed = 'copy'; });
     b.addEventListener('dragend', () => { dragItem = null; });
     tileCanvases.push([c, item]); drawTile(c, item);
@@ -845,39 +866,72 @@ function editor(root) {
   }
   const drawerHead = (t, sub) => h('div', { class: 'at-dh' }, h('b', {}, t), sub ? h('small', {}, sub) : null);
   function gallery(groups) {
+    const q = query.trim().toLowerCase();
     const out = [];
     groups.forEach(([g, items]) => {
-      out.push(h('p', { class: 'at-g' }, g));
-      out.push(h('div', { class: 'at-tiles' }, items.map((it) => {
-        const e = [].concat(it.make())[0];
-        const wide = !it.page && (e.w >= W - 2 * M) && e.t !== 'text';
-        return tile(it, wide);
-      })));
+      const list = items.filter((it) => !q || `${it.n} ${g}`.toLowerCase().includes(q));
+      if (!list.length) return;
+      out.push(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tiles' }, list.map(tile)));
     });
+    if (!out.length) out.push(h('p', { class: 'at-empty' }, 'Aucun élément ne correspond.'));
     return out;
   }
+  function searchBox(ph, onInput) {
+    const inp = h('input', { type: 'search', class: 'at-search', placeholder: ph, value: query });
+    inp.addEventListener('input', () => { query = inp.value; onInput(); });
+    return h('label', { class: 'at-sbox' }, ICON('search'), inp);
+  }
+  // Boutons « Ajouter un titre » de l'onglet Textes, écrits dans la police de la story
+  const quickText = (style, label, cls) => h('button', { type: 'button', class: `at-qt ${cls}`, onmousedown: (ev) => ev.preventDefault(), draggable: 'true',
+    ondragstart: (ev) => { dragItem = { n: label, make: () => ({ t: 'text', style, text: STYLES[style].sample, w: W - 2 * M }) }; ev.dataTransfer.setData('text/plain', label); },
+    onclick: () => addItem({ make: () => ({ t: 'text', style, text: STYLES[style].sample, w: W - 2 * M }) }) }, label);
   function renderDrawer() {
     tileCanvases.length = 0;
     drawer.replaceChildren();
+    renderRail();
+    if (panel === 'edit' && cur()) return editPanel(cur());
+    if (panel === 'pos' && cur()) return posPanel(cur());
+    panel = null;
     if (tab === 'tpl') {
-      drawer.append(drawerHead('Modèles', 'Les mises en page validées. Tout reste modifiable ensuite.'));
+      drawer.append(drawerHead('Modèles', 'Les mises en page validées. Tout reste modifiable.'));
       drawer.append(h('div', { class: 'at-tpl-grid' }, Object.entries(TEMPLATES).map(([key, T]) => {
         const c = h('canvas', { width: 270, height: 480 });
         const tc = c.getContext('2d'); tc.setTransform(270 / W, 0, 0, 480 / H, 0, 0);
         const doDraw = () => render(tc, { els: T.build(T.defaults) });
         doDraw(); tileCanvases.push([c, { make: () => [], page: true, raw: doDraw }]);
-        return h('button', { type: 'button', class: 'at-tplb', onclick: () => {
+        return h('button', { type: 'button', class: `at-tplb${story.tpl === key ? ' on' : ''}`, onclick: () => {
           if (story.els.length && !confirm(`Remplacer la page par le modèle « ${T.name} » ? (⌘Z pour revenir en arrière)`)) return;
           story.tpl = key; story.els = T.build(T.defaults); sel = -1; story.touched = true;
           if (autoTitle()) titleIn.value = T.name;
-          commit(); refresh();
-        } }, c, h('b', {}, T.name), h('small', {}, T.sub));
+          commit(); refresh(); renderDrawer();
+        } }, h('span', { class: 'at-tbox' }, c), h('b', {}, T.name));
       })));
     }
-    if (tab === 'el') drawer.append(drawerHead('Éléments', 'Clique pour ajouter, ou glisse sur la story.'), ...gallery(GALLERY.el));
-    if (tab === 'txt') drawer.append(drawerHead('Textes', 'Double-clique sur un texte de la story pour l\'écrire.'), ...gallery(GALLERY.txt));
+    if (tab === 'el') {
+      const box = h('div', {});
+      const fill = () => { tileCanvases.length = 0; box.replaceChildren(...gallery(GALLERY.el)); };
+      drawer.append(h('div', { class: 'at-dtop' }, searchBox('Rechercher un élément', fill)), box); fill();
+    }
+    if (tab === 'txt') {
+      drawer.append(h('div', { class: 'at-dtop' }, drawerHead('Textes', 'Clique pour ajouter, puis double-clique pour écrire.')),
+        h('div', { class: 'at-qts' }, quickText('title', 'Ajouter un titre', 'q-title'), quickText('label', 'AJOUTER UN PETIT TITRE', 'q-label'), quickText('body', 'Ajouter du texte', 'q-body')),
+        ...gallery([['Grands chiffres', GALLERY.txt[0][1].filter((it) => /Très grand|Contour/.test(it.n))], GALLERY.txt[1]]));
+    }
     if (tab === 'prod') productsDrawer();
     if (tab === 'up') uploadsDrawer();
+    if (tab === 'layers') drawer.append(h('div', { class: 'at-dtop' }, drawerHead('Calques', 'En haut de la liste = devant. Glisse une ligne pour changer l\'ordre.')), layersList());
+  }
+  // Panneaux qui s'ouvrent dans la colonne de gauche pour l'élément choisi
+  function openPanel(name) { panel = panel === name ? null : name; renderDrawer(); renderCtx(); }
+  const panelHead = (title) => h('div', { class: 'at-ph' },
+    h('b', {}, title),
+    h('button', { type: 'button', class: 'at-ib dark', title: 'Fermer', onclick: () => { panel = null; renderDrawer(); renderCtx(); } }, ICON('x')));
+  const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text'].includes(e.t);
+  function editPanel(e) { drawer.append(panelHead(elName(e)), contentSection(e)); }
+  function posPanel(e) {
+    drawer.append(panelHead('Position'),
+      h('div', { class: 'at-ptabs' }, [['arrange', 'Disposition'], ['layers', 'Calques']].map(([kk, l]) => h('button', { type: 'button', class: posTab === kk ? 'on' : '', onclick: () => { posTab = kk; renderDrawer(); } }, l))));
+    drawer.append(posTab === 'layers' ? layersList() : layoutSection(e));
   }
 
   // ----- Articles du catalogue -----
@@ -1015,31 +1069,116 @@ function editor(root) {
     if (files.length) { ev.preventDefault(); uploadFiles(files); }
   });
 
-  // ----- Barre d'outils au-dessus de la story -----
-  const tb = (ic, title, onclick, extra = {}) => h('button', { type: 'button', class: `at-tb${extra.on ? ' on' : ''}`, title, onclick, disabled: extra.disabled }, ICON(ic), extra.label ? h('span', {}, extra.label) : null);
-  const segBtns = (opts, val, set) => h('div', { class: 'at-tseg' }, opts.map(([v, label]) => h('button', { type: 'button', class: v === val ? 'on' : '', onclick: () => { set(v); commit(); refresh(); } }, label)));
+  // ----- Petites fenêtres sous un bouton (style, couleur, transparence…) -----
+  let popEl = null;
+  function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+  function pop(anchor, build) {
+    const again = popEl && popEl._anchor === anchor;
+    closePop(); if (again) return;
+    popEl = h('div', { class: 'at-pop' }); popEl._anchor = anchor;
+    build(popEl);
+    document.body.append(popEl);
+    const r = anchor.getBoundingClientRect(), pw = popEl.offsetWidth;
+    popEl.style.left = `${Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2))}px`;
+    popEl.style.top = `${r.bottom + 8}px`;
+  }
+  document.addEventListener('pointerdown', (ev) => { if (popEl && !popEl.contains(ev.target) && !popEl._anchor.contains(ev.target)) closePop(); }, true);
+  const popItem = (label, on, onclick, extra) => h('button', { type: 'button', class: `at-pi${on ? ' on' : ''}`, onclick }, extra || null, h('span', {}, label), on ? ICON('check') : null);
+
+  // ----- Barre d'outils flottante au-dessus de la story -----
+  const tb = (ic, title, onclick, extra = {}) => h('button', { type: 'button', class: `at-tb${extra.on ? ' on' : ''}${extra.label && !ic ? ' txt' : ''}`, title, onclick, disabled: extra.disabled }, ic ? ICON(ic) : null, extra.label ? h('span', {}, extra.label) : null);
+  const tdiv = () => h('span', { class: 'at-tdiv' });
+  const apply = (fn) => { fn(); commit(); refresh(); };
+  const stepper = (val, title, dec, inc) => h('div', { class: 'at-step', title }, tb('minus', 'Plus petit', dec), h('span', { class: 'at-tval' }, val), tb('plus', 'Plus grand', inc));
+  const scaleBy = (e, d, min = 0.3, max = 4) => apply(() => { e.scale = Math.max(min, Math.min(max, +((e.scale || 1) + d).toFixed(2))); });
+  const toggle = (label, on, fn, title) => tb(null, title || label, () => apply(fn), { label, on });
+  function opacityBtn(e) {
+    const b = tb('opacity', 'Transparence', () => pop(b, (p) => {
+      p.append(h('b', { class: 'at-pt' }, 'Transparence'), slider(() => Math.round((e.opacity ?? 1) * 100), (v) => { e.opacity = v / 100; }, 5, 100, 1, (v) => `${v} %`));
+    }));
+    return b;
+  }
   function renderCtx() {
     const e = cur();
+    closePop(); renderAct();
     ctxBar.replaceChildren();
-    if (!e) { ctxBar.append(h('span', { class: 'at-tip' }, 'Clique sur un élément pour le modifier · double-clic pour écrire dedans · glisse les éléments de la galerie sur la story')); return; }
-    ctxBar.append(h('b', { class: 'at-tname' }, elName(e)));
-    if (e.t === 'text') {
-      const s = h('select', { class: 'at-tsel', title: 'Style du texte' }, Object.entries(STYLES).map(([kk, v]) => h('option', { value: kk, selected: e.style === kk ? 'selected' : null }, v.name)));
-      s.addEventListener('change', () => { e.style = s.value; e.scale = 1; commit(); refresh(); });
-      const sz = (d) => { e.scale = Math.max(0.3, Math.min(4, +((e.scale || 1) + d).toFixed(2))); commit(); refresh(); };
-      ctxBar.append(s, h('div', { class: 'at-tgrp' }, tb('minus', 'Plus petit', () => sz(-0.1)), h('span', { class: 'at-tval' }, String(tsize(e))), tb('plus', 'Plus grand', () => sz(0.1))),
-        segBtns([['left', 'Gauche'], ['center', 'Centre'], ['right', 'Droite']], e.align || 'left', (v) => { e.align = v; }));
+    ctxBar.classList.toggle('idle', !e);
+    if (!e) { ctxBar.append(h('span', { class: 'at-tip' }, 'Clique sur un élément pour le modifier · double-clic pour écrire')); return; }
+    if (e.locked) {
+      ctxBar.append(h('span', { class: 'at-tip' }, ICON('lock'), 'Élément verrouillé'), tdiv(), tb('unlock', 'Déverrouiller', () => apply(() => { e.locked = false; }), { label: 'Déverrouiller' }));
+      return;
     }
-    if (e.t === 'image') ctxBar.append(h('button', { type: 'button', class: 'at-tb', onclick: () => { tab = 'prod'; renderRail(); renderDrawer(); } }, ICON('image'), h('span', {}, 'Remplacer')),
-      segBtns([['contain', 'Photo entière'], ['cover', 'Remplir le cadre']], e.fit || 'contain', (v) => { e.fit = v; }));
-    if (e.t === 'partner' || e.t === 'lockup') ctxBar.append(segBtns(Object.entries(LOGOS).filter(([kk]) => e.t === 'lockup' ? kk !== 'pay' : kk === 'mr' || kk === 'col').map(([kk, v]) => [kk, v.label]), e.logo, (v) => setCarrier(e, v)));
-    if (e.t === 'star' || e.t === 'ring') ctxBar.append(segBtns([[false, 'Plein'], [true, 'Contour']], Boolean(e.stroke), (v) => { e.stroke = v; }));
-    ctxBar.append(h('span', { class: 'at-sp' }),
-      tb('up', 'Mettre devant', () => order(1), { disabled: sel >= story.els.length - 1 }),
-      tb('down', 'Mettre derrière', () => order(-1), { disabled: sel <= 0 }),
-      tb('lock', e.locked ? 'Déverrouiller' : 'Verrouiller (ne bouge plus)', () => { e.locked = !e.locked; commit(); refresh(); }, { on: e.locked }),
-      tb('copy', 'Dupliquer (⌘D)', duplicate),
-      tb('trash', 'Supprimer (Suppr)', remove));
+    const items = [];
+    if (e.t === 'text') {
+      const s = st(e);
+      const styleBtn = h('button', { type: 'button', class: 'at-tdrop', title: 'Style du texte', onclick: () => pop(styleBtn, (p) => {
+        p.classList.add('wide');
+        Object.entries(STYLES).forEach(([kk, v]) => p.append(h('button', { type: 'button', class: `at-sty st-${kk}${e.style === kk ? ' on' : ''}`, onclick: () => apply(() => { e.style = kk; e.scale = 1; }) }, h('span', {}, v.sample), h('small', {}, v.name))));
+      }) }, h('span', {}, s.name), ICON('down'));
+      const al = e.align || 'left', next = { left: 'center', center: 'right', right: 'left' }[al];
+      const tone = e.tone || 'auto';
+      const colBtn = h('button', { type: 'button', class: 'at-tb', title: 'Couleur du texte', onclick: () => pop(colBtn, (p) => {
+        p.append(h('b', { class: 'at-pt' }, 'Couleur'));
+        [[undefined, 'Selon le style', 'auto'], ['white', 'Blanc', 'white'], ['grey', 'Gris', 'grey']].forEach(([v, l, c]) => p.append(popItem(l, (e.tone || undefined) === v, () => apply(() => { e.tone = v; }), h('i', { class: `at-sw sw-${c}` }))));
+      }) }, h('i', { class: `at-sw sw-${tone}` }));
+      items.push(styleBtn, stepper(String(tsize(e)), 'Taille du texte', () => scaleBy(e, -0.1), () => scaleBy(e, 0.1)), tdiv(),
+        colBtn,
+        tb({ left: 'alignl', center: 'alignc', right: 'alignr' }[al], 'Alignement', () => apply(() => { e.align = next; })),
+        tb('textcase', 'Tout en majuscules', () => apply(() => { e.upper = !(e.upper ?? s.upper); }), { on: e.upper ?? s.upper }));
+    }
+    if (e.t === 'image') {
+      items.push(tb('image', 'Remplacer la photo', () => { tab = 'prod'; panel = null; renderDrawer(); }, { label: 'Remplacer' }), tdiv(),
+        toggle('Photo entière', (e.fit || 'contain') === 'contain', () => { e.fit = 'contain'; }), toggle('Remplir le cadre', e.fit === 'cover', () => { e.fit = 'cover'; }), tdiv(),
+        toggle('Fond noir', Boolean(e.invert), () => { e.invert = !e.invert; }, 'Photo sur fond blanc : la passer sur fond noir'));
+    }
+    if (e.t === 'rows') items.push(tb('list', 'Modifier les lignes', () => openPanel('edit'), { label: 'Modifier les lignes', on: panel === 'edit' }));
+    if (e.t === 'partner') {
+      const lb = h('button', { type: 'button', class: 'at-tdrop', title: 'Transporteur', onclick: () => pop(lb, (p) => {
+        p.append(h('b', { class: 'at-pt' }, 'Transporteur'), h('div', { class: 'at-logos' }, ['mr', 'col', ''].map((kk) => logoTile(kk, (e.logo || '') === kk, () => apply(() => setCarrier(e, kk))))));
+      }) }, h('span', {}, LOGOS[e.logo]?.label || 'Sans logo'), ICON('down'));
+      items.push(lb, tb('edit', 'Modifier le texte', () => openPanel('edit'), { label: 'Texte', on: panel === 'edit' }));
+    }
+    if (e.t === 'lockup') {
+      const lb = h('button', { type: 'button', class: 'at-tdrop', title: 'Logo', onclick: () => pop(lb, (p) => {
+        p.append(h('b', { class: 'at-pt' }, 'Logo'), h('div', { class: 'at-logos' }, ['stripe', 'mr', 'col'].map((kk) => logoTile(kk, e.logo === kk, () => apply(() => { e.logo = kk; })))));
+      }) }, h('span', {}, LOGOS[e.logo]?.label || 'Logo'), ICON('down'));
+      items.push(lb, toggle('Carte', e.boxed ?? true, () => { e.boxed = !(e.boxed ?? true); }, 'Dans une carte à contour'));
+    }
+    if (e.t === 'logos') {
+      const lb = h('button', { type: 'button', class: 'at-tdrop', title: 'Logos affichés', onclick: () => pop(lb, (p) => {
+        p.append(h('b', { class: 'at-pt' }, 'Logos affichés'), h('div', { class: 'at-logos' }, Object.keys(LOGOS).map((kk) => logoTile(kk, (e.items || []).includes(kk), () => apply(() => {
+          const on = (e.items || []).includes(kk); e.items = on ? e.items.filter((q) => q !== kk) : [...(e.items || []), kk];
+        })))));
+      }) }, h('span', {}, 'Logos'), ICON('down'));
+      items.push(lb, toggle('Cartes', e.boxed ?? true, () => { e.boxed = !(e.boxed ?? true); }, 'Dans des cartes à contour'));
+    }
+    if (e.t === 'button') items.push(toggle('Flèche', Boolean(e.arrow), () => { e.arrow = !e.arrow; }));
+    if (e.t === 'pill') items.push(stepper(`${Math.round((e.scale || 1) * 100)} %`, 'Taille', () => scaleBy(e, -0.1, 0.5, 3), () => scaleBy(e, 0.1, 0.5, 3)));
+    if (e.t === 'price') items.push(stepper(`${Math.round((e.scale || 1) * 100)} %`, 'Taille', () => scaleBy(e, -0.1, 0.4, 2.5), () => scaleBy(e, 0.1, 0.4, 2.5)),
+      toggle('Prix barré', Boolean(e.was), () => { e.was = e.was ? '' : '€39.90'; }), tb('edit', 'Modifier les prix', () => openPanel('edit'), { label: 'Prix', on: panel === 'edit' }));
+    if (e.t === 'star' || e.t === 'ring') items.push(toggle('Plein', !e.stroke, () => { e.stroke = false; }), toggle('Contour', Boolean(e.stroke), () => { e.stroke = true; }));
+    if (e.t === 'arrow') items.push(...[['left', 'left'], ['up', 'up'], ['down', 'down'], ['right', 'right']].map(([d, ic]) => tb(ic, 'Direction', () => apply(() => { e.dir = d; }), { on: (e.dir || 'right') === d })));
+    if (e.t === 'box') {
+      const rb = tb(null, 'Arrondi des coins', () => pop(rb, (p) => p.append(h('b', { class: 'at-pt' }, 'Arrondi des coins'), slider(() => e.radius ?? 32, (v) => { e.radius = v; }, 0, 200, 2))), { label: 'Arrondi' });
+      items.push(rb);
+    }
+    if (items.length) items.push(tdiv());
+    items.push(opacityBtn(e), tb('position', 'Position, alignement et calques', () => openPanel('pos'), { label: 'Position', on: panel === 'pos' }));
+    ctxBar.append(...items);
+  }
+  // Petite barre au-dessus de l'élément choisi
+  function renderAct() {
+    const e = cur();
+    actBar.replaceChildren();
+    if (!e) return;
+    const ab = (ic, title, onclick, cls = '') => h('button', { type: 'button', class: cls, title, onmousedown: (ev) => ev.stopPropagation(), onpointerdown: (ev) => ev.stopPropagation(), onclick }, ICON(ic));
+    if (e.locked) { actBar.append(ab('lock', 'Déverrouiller', () => apply(() => { e.locked = false; }), 'on')); return; }
+    const more = ab('more', 'Plus', () => pop(more, (p) => {
+      p.append(popItem('Avancer', false, () => { closePop(); order(1); }, ICON('up')), popItem('Reculer', false, () => { closePop(); order(-1); }, ICON('down')),
+        popItem('Au premier plan', false, () => { closePop(); order('top'); }, ICON('front')), popItem('À l\'arrière-plan', false, () => { closePop(); order('bottom'); }, ICON('back2')),
+        h('hr'), popItem('Copier  ⌘C', false, () => { closePop(); copy(); }, ICON('copy')), popItem('Coller  ⌘V', false, () => { closePop(); paste(); }, ICON('clear')));
+    }));
+    actBar.append(ab('copy', 'Dupliquer (⌘D)', duplicate), ab('lock', 'Verrouiller', () => apply(() => { e.locked = true; })), ab('trash', 'Supprimer (Suppr)', remove), more);
   }
   function setCarrier(e, v) {
     const old = LOGOS[e.logo];
@@ -1093,7 +1232,7 @@ function editor(root) {
     return box;
   }
   function contentSection(e) {
-    const s = sec('Contenu');
+    const s = sec(null);
     switch (e.t) {
       case 'text':
         s.append(field('Texte', textIn(e, 'text', { multi: true, rows: 3, max: 400 }), 'Ou double-clique sur le texte de la story.'),
@@ -1149,23 +1288,33 @@ function editor(root) {
       inp.addEventListener('change', () => { e[key] = Math.round(Number(inp.value) || 0); commit(); refresh(); });
       return h('label', { class: 'at-num' }, h('span', {}, label), inp);
     };
-    const al = (where, label) => h('button', { type: 'button', class: 'btn small', disabled: e.locked, onclick: () => alignTo(where) }, label);
-    return sec('Position',
-      h('div', { class: 'at-nums' }, num('x', 'X'), num('y', 'Y'), e.w != null && e.t !== 'ring' ? num('w', 'Larg.') : null),
-      h('div', { class: 'at-align' }, al('left', 'Marge gauche'), al('hcenter', 'Centre'), al('right', 'Marge droite'), al('top', 'Haut'), al('vcenter', 'Milieu'), al('bottom', 'Bas')),
-      field('Transparence', slider(() => Math.round((e.opacity ?? 1) * 100), (v) => { e.opacity = v / 100; }, 5, 100, 1, (v) => `${v} %`)));
+    const al = (where, ic, label) => h('button', { type: 'button', class: 'at-albtn', disabled: e.locked, onclick: () => alignTo(where) }, ICON(ic), h('span', {}, label));
+    return h('div', { class: 'at-psec' },
+      h('p', { class: 'at-g' }, 'Aligner sur la page'),
+      h('div', { class: 'at-align' }, al('left', 'alignl', 'Gauche'), al('hcenter', 'alignc', 'Centre'), al('right', 'alignr', 'Droite'), al('top', 'up', 'Haut'), al('vcenter', 'position', 'Milieu'), al('bottom', 'down', 'Bas')),
+      h('p', { class: 'at-g' }, 'Ordre'),
+      h('div', { class: 'at-align two' },
+        h('button', { type: 'button', class: 'at-albtn', disabled: sel >= story.els.length - 1, onclick: () => order(1) }, ICON('front'), h('span', {}, 'Avancer')),
+        h('button', { type: 'button', class: 'at-albtn', disabled: sel <= 0, onclick: () => order(-1) }, ICON('back2'), h('span', {}, 'Reculer'))),
+      h('p', { class: 'at-g' }, 'Taille et position'),
+      h('div', { class: 'at-nums' }, num('x', 'X'), num('y', 'Y'), e.w != null && e.t !== 'ring' ? num('w', 'L') : null),
+      h('p', { class: 'at-g' }, 'Transparence'),
+      slider(() => Math.round((e.opacity ?? 1) * 100), (v) => { e.opacity = v / 100; }, 5, 100, 1, (v) => `${v} %`));
   }
-  function layersSection() {
-    const s = sec('Calques');
-    if (!story.els.length) { s.append(h('p', { class: 'hint' }, 'La page est vide : ajoute des éléments depuis la colonne de gauche.')); return s; }
+  function layersList() {
+    if (!story.els.length) return h('p', { class: 'at-empty' }, 'La page est vide : ajoute des éléments depuis Éléments ou Textes.');
     const list = h('div', { class: 'at-layers' });
     let from = -1;
     story.els.map((e, i) => [e, i]).reverse().forEach(([e, i]) => {
       const label = e.t === 'text' ? String(e.text || '').split('\n')[0].slice(0, 28) : e.t === 'partner' ? e.title : e.t === 'pill' || e.t === 'button' ? e.text : e.t === 'price' ? e.now : '';
+      const th = h('canvas', { width: 96, height: 64 });
+      const big = (e.t === 'star' && e.w > 500) || e.t === 'ring';
+      try { drawTile(th, { page: big, make: () => clone(e) }); } catch { /* vignette vide */ }
       const row = h('div', { class: `at-layer${i === sel ? ' on' : ''}${e.hidden ? ' off' : ''}`, draggable: 'true' },
-        h('button', { type: 'button', class: 'at-lname', onclick: () => select(i) }, h('span', {}, elName(e)), label ? h('small', {}, label) : null),
-        h('button', { type: 'button', class: 'iconbtn', title: e.hidden ? 'Afficher' : 'Masquer', onclick: () => { e.hidden = !e.hidden; commit(); refresh(); } }, ICON(e.hidden ? 'eyeoff' : 'eye')),
-        h('button', { type: 'button', class: `iconbtn${e.locked ? ' on' : ''}`, title: e.locked ? 'Déverrouiller' : 'Verrouiller', onclick: () => { e.locked = !e.locked; commit(); refresh(); } }, ICON('lock')));
+        h('span', { class: 'at-lgrip' }, ICON('grip')),
+        h('button', { type: 'button', class: 'at-lname', onclick: () => select(i) }, th, h('span', {}, h('b', {}, elName(e)), label ? h('small', {}, label) : null)),
+        h('button', { type: 'button', class: 'at-ib', title: e.hidden ? 'Afficher' : 'Masquer', onclick: () => { e.hidden = !e.hidden; commit(); refresh(); } }, ICON(e.hidden ? 'eyeoff' : 'eye')),
+        h('button', { type: 'button', class: `at-ib${e.locked ? ' on' : ''}`, title: e.locked ? 'Déverrouiller' : 'Verrouiller', onclick: () => { e.locked = !e.locked; commit(); refresh(); } }, ICON(e.locked ? 'lock' : 'unlock')));
       row.addEventListener('dragstart', (ev) => { from = i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', 'layer'); });
       row.addEventListener('dragover', (ev) => { if (from >= 0) { ev.preventDefault(); row.classList.add('over'); } });
       row.addEventListener('dragleave', () => row.classList.remove('over'));
@@ -1177,27 +1326,14 @@ function editor(root) {
       });
       list.append(row);
     });
-    s.append(list, h('small', { class: 'hint' }, 'En haut de la liste = devant. Glisse une ligne pour changer l\'ordre.'));
-    return s;
+    return list;
   }
-  function renderProps() {
-    props.replaceChildren();
-    const e = cur();
-    if (!e) {
-      props.append(sec('Page', h('p', { class: 'hint' }, 'Story Instagram 1080 × 1920, fond noir, police et marges de LOCO Clothings.')),
-        sec('Raccourcis', h('ul', { class: 'at-keys' },
-          [['Double-clic', 'écrire dans un texte'], ['⌘Z / ⇧⌘Z', 'annuler / rétablir'], ['⌘C / ⌘V', 'copier / coller'], ['⌘D', 'dupliquer'], ['Flèches', 'déplacer (⇧ = plus vite)'], ['⇧ en glissant', 'tout droit'], ['⌘ en glissant', 'sans aimant'], ['⌘+ / ⌘− / ⌘0', 'zoom'], ['Suppr', 'supprimer']]
-            .map(([a, b]) => h('li', {}, h('kbd', {}, a), h('span', {}, b))))),
-        layersSection());
-      return;
-    }
-    props.append(contentSection(e), layoutSection(e), layersSection());
-  }
+  function renderProps() { if (panel || tab === 'layers') renderDrawer(); }
 
   // ----- Départ -----
   setState('Enregistré', 'ok');
   setZoom('fit');
-  renderRail(); renderDrawer(); renderCtx(); renderProps();
+  syncHist(); renderDrawer(); renderCtx();
   fontReady.then(() => { redraw(); tileCanvases.forEach(([c, it]) => (it.raw ? it.raw() : drawTile(c, it))); });
 }
 
