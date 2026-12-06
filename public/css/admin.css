@@ -1267,7 +1267,7 @@ body.has-bulkbar .main { padding-bottom: 110px; }
 .dev-list form { margin: 0; }
 .dev-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #f1f1f1; }
 .dev-ic .ic { width: 18px; height: 18px; }
-.row-end { display: flex; justify-content: flex-end; margin-top: 8px; }
+.row-end { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 
 /* ---------- Santé de la boutique ---------- */
 .hl-sum { display: flex; align-items: center; gap: 14px; }
