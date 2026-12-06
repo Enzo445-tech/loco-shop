@@ -441,6 +441,7 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
 6. ~~Claude **fusionne** `etape-1-site-public` dans `main`~~ : fait le 6 décembre (histoires sans lien : `main` ne contenait que 5 fichiers envoyés à la main — logo-360.gif, 3 photos de collier, `no` — gardés ; fusion `--allow-unrelated-histories`). On continue de travailler sur `etape-1-site-public` puis on fusionne dans `main`.
 
 ## Astuces de test (pour Claude)
+- **Colissimo / transporteurs absents au paiement** : tester `POST /api/quote` (`{"items":[{"v":1,"q":1}],"country":"BE"}`, lecture seule). Si seuls les tarifs fixes restent, Sendcloud refuse (6 décembre : clés invalidées côté Sendcloud, code 401 visible dans Livraison → transporteur → « Ce que ça te coûte » ; elle a recréé les clés). Ce n'était pas la livraison de test.
 - Connexion admin en local : mot de passe `test1234` (`.dev.vars`). En local l'IP vue est `127.0.0.1` : après 5 mauvais essais, débloquer avec `npx wrangler d1 execute DB --local --command "DELETE FROM login_attempts WHERE ip='127.0.0.1'"`.
 - Les limites de requêtes (`RL_*`) se testent en local seulement (en ligne, l'IP de sortie de l'environnement cloud change à chaque requête).
 - Ne pas laisser de données de test en ligne : un appel à `/api/hit` depuis l'environnement cloud crée une visite dans `stats_hits` / `stats_live` (à supprimer ensuite). Ne pas tester la connexion admin en ligne (remplit `login_attempts`).
