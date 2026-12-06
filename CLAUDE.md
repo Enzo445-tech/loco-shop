@@ -416,11 +416,11 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Historique** (Équipe → Historique, `staff_log`, gardé 2 ans) : connexions, sécurité, et actions écrites automatiquement par le middleware (`describeAction`) dans l'admin et Postmark ; l'historique des commandes ajoute « (Prénom) » quand l'équipe a plusieurs personnes (`actorSuffix`, AsyncLocalStorage : `compatibility_flags = ["nodejs_als"]`).
    - Profil dans la barre du haut (rond + prénom) : Mon profil et mon code, Changer de profil, Se déconnecter. Menu, recherche ⌘K, cloche et accueil filtrés selon le rôle.
    - Cookies de session `s2.<personne>.<appareil>.<fin>.<signature>` ; s'il y a plusieurs cookies du même nom, `currentStaff` prend celui au format `s2.` ; garde-fou Postmark : 3 allers-retours vers la connexion en 1 min max. « Déconnecter tous les appareils » retire aussi la confiance des autres appareils. Les tables de l'équipe ne sont **pas** dans les sauvegardes (codes).
-   - Postmark 2.3.0, admin.css v=67, admin.js v=35.
+   - Postmark 2.3.0, admin.css v=68, admin.js v=35.
 
 ## Où on en est (mis à jour le 6 décembre 2026)
 - Tout ce qui est listé dans « Déjà fait » (points 1 à 54) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0029 appliquées en local et en ligne. Rien en attente de déploiement.
-- Versions des fichiers : site.css v=41, site.js v=35, giftcard.js v=6, pay.js v=1, terminal.js v=3, terminal.css v=3, admin.css v=67, admin.js v=35, gate.js v=1, gate.css v=1, wrapped.js v=3, wrapped.css v=2, editor.js v=25, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
+- Versions des fichiers : site.css v=41, site.js v=35, giftcard.js v=6, pay.js v=1, terminal.js v=3, terminal.css v=3, admin.css v=68, admin.js v=35, gate.js v=1, gate.css v=1, wrapped.js v=3, wrapped.css v=2, editor.js v=25, editor-frame.js v=8, seasons.js v=10, returns.js v=5.
 - Expédition : **Sendcloud** (point 30) + Mondial Relay (point relais / locker) et Colissimo (domicile). Boxtal abandonné (Secrets Boxtal encore dans Cloudflare, inutilisés : elle peut les effacer). La Poste / Lettre suivie abandonnées.
 - Cartes cadeaux : **désactivées** par elle (décision à prendre plus tard).
 - Mode test **supprimé par elle** le 6 décembre (0 commande, prochaine #100, première facture F-2026-0001) : la livraison de test a disparu.

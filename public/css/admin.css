@@ -1635,12 +1635,12 @@ tr.is-off td { opacity: .55; }
 .avp-mode label { display: inline-flex; align-items: center; padding: 5px 14px; border-radius: 8px; color: var(--muted); font-weight: 550; cursor: pointer; }
 .avp-mode input { position: absolute; opacity: 0; pointer-events: none; }
 .avp-mode label:has(input:checked) { background: #fff; color: var(--strong); box-shadow: var(--shadow); }
-.avp-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 8px; max-width: 560px; }
+.avp-icons { display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
 .avp-icons[hidden], .avp-ini[hidden] { display: none; }
-.avp-ic { cursor: pointer; }
+.avp-ic { cursor: pointer; display: block; position: relative; width: 44px; height: 44px; flex: none; }
 .avp-ic input { position: absolute; opacity: 0; pointer-events: none; }
-.avp-ic span { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: #f1f1f1; color: #303030; border: 1.5px solid transparent; transition: border-color .1s; }
-.avp-ic span svg { width: 54%; height: 54%; }
+.avp-ic span { display: grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: #f1f1f1; color: #303030; border: 1.5px solid transparent; transition: border-color .1s; }
+.avp-ic span svg { width: 22px; height: 22px; }
 .avp-ic:hover span { border-color: #bbb; }
 .avp-ic input:checked + span { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
 .avp-ic input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
