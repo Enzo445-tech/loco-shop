@@ -1871,6 +1871,44 @@ function editor(root) {
   fontReady.then(() => { redraw(); tileCanvases.forEach(([c, it]) => (it.raw ? it.raw() : drawTile(c, it))); });
 }
 
+// ---------- Page d'accueil de l'Atelier : onglets, recherche, défilement, menu « … » ----------
+function home(el) {
+  const strip = el.querySelector('[data-atl-strip]'), q = el.querySelector('[data-atl-q]');
+  let group = 'all';
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function filter() {
+    const s = norm(q.value.trim());
+    let nt = 0, ns = 0;
+    el.querySelectorAll('.atl-tpl').forEach((f) => { const on = (group === 'all' || f.dataset.group === group || f.dataset.group === 'all') && (!s || norm(f.dataset.name).includes(s)); f.hidden = !on; nt += on; });
+    const cards = el.querySelectorAll('.atl-card');
+    cards.forEach((c) => { const on = !s || norm(c.dataset.name).includes(s); c.hidden = !on; ns += on; });
+    el.querySelector('[data-atl-none-tpl]').hidden = nt > 0;
+    const none = el.querySelector('[data-atl-none-st]'); if (none) none.hidden = ns > 0 || !cards.length;
+    strip.scrollLeft = 0; arrows();
+  }
+  el.querySelectorAll('[data-atl-tab]').forEach((b) => b.addEventListener('click', () => {
+    group = b.dataset.atlTab; el.querySelectorAll('[data-atl-tab]').forEach((x) => x.classList.toggle('on', x === b)); filter();
+  }));
+  q.addEventListener('input', filter);
+  const [prev, next] = el.querySelectorAll('[data-atl-scroll]');
+  function arrows() { prev.disabled = strip.scrollLeft < 4; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4; }
+  [prev, next].forEach((b) => b.addEventListener('click', () => strip.scrollBy({ left: Number(b.dataset.atlScroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
+  strip.addEventListener('scroll', arrows, { passive: true }); addEventListener('resize', arrows); arrows();
+  // Menu « … » d'une story
+  let open = null;
+  const close = () => { if (open) { open.hidden = true; open.closest('.atl-card').classList.remove('menu'); open = null; } };
+  el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-atl-menu]');
+    if (!b) { if (open && !open.contains(ev.target)) close(); return; }
+    const pop = b.nextElementSibling, was = open === pop;
+    close(); if (was) return;
+    pop.hidden = false; open = pop; b.closest('.atl-card').classList.add('menu');
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+  // « / » pour aller dans la recherche, comme sur Canva
+  document.addEventListener('keydown', (ev) => { if (ev.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { ev.preventDefault(); q.focus(); } });
+}
+
 const root = document.querySelector('[data-at-editor]');
-if (root) editor(root); else thumbs();
+if (root) editor(root); else { thumbs(); const hm = document.querySelector('[data-atl]'); if (hm) home(hm); }
 })();
