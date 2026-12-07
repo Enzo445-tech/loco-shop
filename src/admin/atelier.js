@@ -162,7 +162,7 @@ function editorPage(story, sample) {
 <link rel="stylesheet" href="/admin-assets/admin.css?v=77">
 <link rel="stylesheet" href="/admin-assets/atelier.css?v=${V}">
 ${iconScript}
-<script src="/admin-assets/admin.js?v=38" defer></script>
+<script src="/admin-assets/admin.js?v=39" defer></script>
 <script src="/admin-assets/atelier.js?v=${V}" defer></script>
 </head>
 <body class="at-body">

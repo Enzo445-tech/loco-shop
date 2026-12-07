@@ -81,7 +81,7 @@ const editorPage = ({ state, data, hasDraft }) => html`<!doctype html>
 <link rel="stylesheet" href="/admin-assets/admin.css?v=77">
 <style>${raw(fontFaces(FONTS))}</style>
 ${iconScript}
-<script src="/admin-assets/admin.js?v=38" defer></script>
+<script src="/admin-assets/admin.js?v=39" defer></script>
 <script src="/admin-assets/editor.js?v=29" defer></script>
 </head>
 <body class="editor-body">
