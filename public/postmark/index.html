@@ -285,14 +285,18 @@ body:not(.test-mode) .test-only{display:none!important}
 @media(max-width:760px){.prefs{grid-template-columns:1fr;gap:14px}.prefs-nav{position:static;display:flex;overflow-x:auto;scrollbar-width:none;padding:6px}.prefs-nav::-webkit-scrollbar{display:none}.pn-item{flex:none;white-space:nowrap}}
 .boot{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:var(--bg);transition:opacity .4s var(--ease),visibility .4s;-webkit-tap-highlight-color:transparent}
 .boot.done{opacity:0;visibility:hidden;pointer-events:none}
-.boot-center{display:grid;justify-items:center;gap:26px;width:min(320px,80vw);transform:translateY(-4vh)}
-.boot-brand{display:flex;align-items:center;gap:14px}
-.boot-mark{display:grid;place-items:center;width:64px;height:64px;border-radius:15px;background:#0e0e0e;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.12)}.boot-mark svg{width:64px;height:64px;display:block}
-.boot-word{font-size:34px;font-weight:700;letter-spacing:-.035em}
-.boot-bar{width:100%;height:5px;border-radius:99px;background:var(--border);overflow:hidden}.boot-bar i{display:block;width:0;height:100%;border-radius:inherit;background:var(--text);transition:width .35s var(--ease)}
-.boot-step{margin:-10px 0 0;min-height:20px;color:var(--muted);font-size:13.5px;text-align:center}
+.bt{position:absolute;inset:max(56px,env(safe-area-inset-top)) max(80px,env(safe-area-inset-right)) max(56px,env(safe-area-inset-bottom)) max(80px,env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:flex-end}
+.bt-hello{margin:0;font-size:min(14.5vw,21vh);font-weight:800;letter-spacing:-.06em;line-height:.88;animation:btIn .7s var(--ease) both}.bt-hello.long{font-size:min(10.5vw,16vh)}.bt-hello span{color:#2c2c31}
+.bt-date{margin:.25em 0 0;font-size:min(8.6vw,14vh);font-weight:800;letter-spacing:-.055em;line-height:1;color:#2c2c31;white-space:nowrap;animation:btIn .7s .08s var(--ease) both}
+.bt-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:34px;padding-top:24px;border-top:1px solid var(--border);animation:btIn .7s .16s var(--ease) both}
+.bt-sub{margin:0 0 20px;font-size:21px;color:var(--muted)}.bt-sub b{color:var(--text);font-weight:600}
+.bt-n{display:flex;gap:44px}.bt-n b{display:block;font:600 40px/1.1 "Roboto Mono",ui-monospace,Menlo,monospace;letter-spacing:-.03em;transition:color .3s}.bt-n b.dim{color:#3a3a40}.bt-n span{color:var(--muted);font-size:13px}
+.bt-pc{display:grid;justify-items:end;gap:6px;text-align:right}.bt-pc b{font:600 46px/1 "Roboto Mono",ui-monospace,Menlo,monospace;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.boot-step{margin:0;min-height:18px;color:#6f6f75;font:500 13px "Roboto Mono",ui-monospace,Menlo,monospace}
+@keyframes btIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(max-width:700px){.bt{inset:max(40px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom))}.bt-foot{flex-direction:column;align-items:flex-start}.bt-pc{justify-items:start;text-align:left}.bt-n{gap:26px}.bt-n b{font-size:30px}.bt-sub{font-size:17px}}
 .boot-version{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));color:var(--muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){.boot,.boot-bar i{transition:none}}
+@media(prefers-reduced-motion:reduce){.boot{transition:none}.bt-hello,.bt-date,.bt-foot{animation:none}}
 .update-card .row{border-top:0;padding-top:4px}.update-card #upd-state.ok{color:var(--ok)}.update-card #upd-state.err{color:var(--danger)}
 .label-next{display:flex;align-items:center;gap:18px}
 #sync-orders[aria-busy="true"] svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
@@ -462,10 +466,16 @@ body:not(.test-mode) .test-only{display:none!important}
 </head>
 <body data-print-target="none" data-screen="home">
   <div id="boot" class="boot" role="status" aria-live="polite" aria-label="Démarrage de Postmark">
-    <div class="boot-center">
-      <div class="boot-brand"><span class="boot-mark"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg></span><span class="boot-word">Postmark</span></div>
-      <div class="boot-bar" aria-hidden="true"><i id="boot-fill"></i></div>
-      <p id="boot-step" class="boot-step">Démarrage…</p>
+    <div class="bt">
+      <h1 id="boot-hello" class="bt-hello">Bonjour<span>.</span></h1>
+      <p id="boot-date" class="bt-date"></p>
+      <div class="bt-foot">
+        <div class="bt-left">
+          <p id="boot-sub" class="bt-sub">On prépare ta journée…</p>
+          <div class="bt-n"><div><b id="bt-todo">–</b><span>À préparer</span></div><div><b id="bt-progress">–</b><span>En cours</span></div><div><b id="bt-done">–</b><span>Terminées aujourd’hui</span></div></div>
+        </div>
+        <div class="bt-pc"><b id="boot-pct">0%</b><span id="boot-step" class="boot-step">Démarrage…</span></div>
+      </div>
     </div>
     <span id="boot-version" class="boot-version"></span>
   </div>
@@ -2028,7 +2038,7 @@ body:not(.test-mode) .test-only{display:none!important}
   const me = { multi: false, last: Date.now() };
   function showMe(m) {
     if (!m) return;
-    me.multi = !!m.multi; me.first = m.first || '';
+    me.multi = !!m.multi; me.first = m.first || ''; LS.set('postmark.first', me.first);
     const b = $('home-me'); b.hidden = false;
     b.innerHTML = `${m.avatar}<span>${esc(m.first || '')}</span>`;
     renderHomeSummary();
@@ -2327,8 +2337,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.7.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.8.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.8.0', 'Nouvel écran de démarrage : grande salutation selon l’heure et la personne, date du jour, colis qui t’attendent et pourcentage de chargement.'],
     ['2.7.1', 'L’ancienne liste « Préparation de commande » a disparu : « File », le retour depuis une commande et « Retour à l’accueil » ramènent toujours à l’accueil.'],
     ['2.7.0', 'Catalogue en tableau (filtres, stock, poids), réglages et « Étiquette seule » redessinés, avec les dernières étiquettes à réimprimer. La barre de gauche reste visible partout.'],
     ['2.6.0', 'Nouvel accueil (sombre) : salutation selon l’heure, file de préparation de la plus ancienne à la plus récente, encadré « À faire maintenant ». Après « Terminer » : « Commande suivante » ou « Quitter ».'],
@@ -2830,11 +2841,43 @@ body:not(.test-mode) .test-only{display:none!important}
   /* ---------- Démarrage : écran avec barre de progression et étapes ----------
      Chaque étape s'affiche sous la barre ; rien ne bloque (délai maximal par étape, toucher pour passer).
      Les problèmes rencontrés sont annoncés ensuite par des notifications, une par problème. */
-  const boot = { closed: false };
+  const boot = { closed: false, synced: false };
   const SYNC_BOOT_LIMIT = 20000; // sécurité : au-delà, l'app s'ouvre quand même et la récupération continue
+  // Écran de démarrage : grande salutation, date du jour, chiffres des colis et pourcentage qui monte
+  const bootPct = { cur: 0, to: 0, raf: 0 };
   function bootStep(done, total, text) {
-    $('boot-fill').style.width = `${Math.round((done / total) * 100)}%`;
+    bootPct.to = Math.round((done / total) * 100);
+    if (!bootPct.raf) {
+      const tick = () => {
+        bootPct.cur += Math.max(1, Math.round((bootPct.to - bootPct.cur) / 3));
+        if (bootPct.cur >= bootPct.to) bootPct.cur = bootPct.to;
+        $('boot-pct').textContent = bootPct.cur + '%';
+        bootPct.raf = bootPct.cur < bootPct.to ? requestAnimationFrame(tick) : 0;
+      };
+      if (bootPct.to < bootPct.cur) bootPct.cur = bootPct.to;
+      bootPct.raf = requestAnimationFrame(tick);
+    }
     if (text) $('boot-step').textContent = text;
+    bootInfo();
+  }
+  function bootInfo() {
+    const h = new Date().getHours();
+    const first = me.first || LS.get('postmark.first', '');
+    const word = h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : h >= 18 && h < 23 ? 'Bonsoir' : 'Bonne nuit';
+    const el = $('boot-hello');
+    el.innerHTML = esc(word) + (first ? '<br>' + esc(first) : '') + '<span>.</span>';
+    el.classList.toggle('long', word.length > 8);
+    const d = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long' });
+    $('boot-date').textContent = d.charAt(0).toUpperCase() + d.slice(1);
+    const part = h >= 5 && h < 12 ? 'ta matinée' : h >= 12 && h < 18 ? 'ta journée' : h >= 18 && h < 23 ? 'ta soirée' : 'ta nuit';
+    const ready = state.ready && boot.synced;
+    const q = ready ? prepQueue().filter((o) => !o.isTest) : [];
+    $('boot-sub').innerHTML = !ready ? `On prépare ${part}…` : q.length ? `On prépare ${part}… <b>${q.length} colis</b> ${q.length > 1 ? 't’attendent' : 't’attend'}.` : `Aucun colis à préparer. Tout est parti.`;
+    const today = new Date().toDateString();
+    const set = (id, v) => { const b = $(id); b.textContent = ready ? v : '–'; b.classList.toggle('dim', !ready || !v); };
+    set('bt-todo', allOrders().filter((o) => o.status === 'a_preparer' && !o.isTest).length);
+    set('bt-progress', allOrders().filter((o) => o.status === 'en_cours' && !o.isTest).length);
+    set('bt-done', state.orders.filter((o) => o.status === 'terminee' && o.completedAt && new Date(o.completedAt).toDateString() === today).length);
   }
   function closeBoot() {
     if (boot.closed) return; boot.closed = true;
@@ -2909,7 +2952,7 @@ body:not(.test-mode) .test-only{display:none!important}
   setInterval(() => { if (document.visibilityState === 'visible') checkUpdateInBackground(); }, 15 * 60e3);
   async function start() {
     bootQueue = [];
-    $('boot-version').textContent = 'Version ' + APP_VERSION;
+    $('boot-version').textContent = 'v' + APP_VERSION;
     const TOTAL = 5; let n = 0;
     const pause = (ms) => wait(ms);
     const step = async (text, fn, ms = 260) => { bootStep(n, TOTAL, text); try { await Promise.all([fn(), pause(ms)]); } catch (_) { /* déjà signalé */ } n += 1; bootStep(n, TOTAL); };
@@ -2933,9 +2976,11 @@ body:not(.test-mode) .test-only{display:none!important}
       if (!r) { $('boot-step').textContent = 'La boutique ne répond pas'; toast('La boutique ne répond pas : la mise à jour continue en arrière-plan.', 'err'); return; }
       if (sync.error) { $('boot-step').textContent = 'Échec de la mise à jour'; toast('Boutique : ' + sync.error, 'err'); }
       else $('boot-step').textContent = r.added ? (r.added === 1 ? '1 nouvelle commande' : r.added + ' nouvelles commandes') : `${state.orders.filter((o) => o.status !== 'terminee').length} commande(s) à préparer`;
+      boot.synced = true; bootInfo();
       await pause(350);
     }, 300);
     await step('Prêt', async () => {
+      if (!needLogin) { boot.synced = true; bootInfo(); }
       if (!needLogin && state.orders.some((o) => o.status !== 'terminee' && o.items.some((it) => !productOf(it) && !it.gift))) toast('Des articles à préparer ne sont plus dans le catalogue : ils devront être validés à la main.');
       try { const u = sessionStorage.getItem('postmark.updatedTo'); if (u) { sessionStorage.removeItem('postmark.updatedTo'); if (u === APP_VERSION) toast(`Postmark est à jour : version ${APP_VERSION}.`); } } catch (_) { /* sans effet */ }
     }, 220);
