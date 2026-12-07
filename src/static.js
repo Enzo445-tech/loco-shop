@@ -2,6 +2,7 @@
 import siteCss from '../public/css/site.css';
 import siteJs from '../public/js/site.js';
 import returnsJs from '../public/js/returns.js';
+import contactJs from '../public/js/contact.js';
 import terminalJs from '../public/js/terminal.js';
 import terminalCss from '../public/css/terminal.css';
 import seasonsJs from '../public/js/seasons.js';
@@ -46,6 +47,7 @@ const files = {
   '/js/giftcard.js': [giftcardJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/js/pay.js': [payJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/js/returns.js': [returnsJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
+  '/js/contact.js': [contactJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.css': [adminCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/admin.js': [adminJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   // Notifications de l'admin : doit pouvoir agir sur tout /admin

@@ -510,22 +510,36 @@ export const orderView = ({ order, docs = [], countryName, vatFree }) => {
 };
 
 // ---------- Contact ----------
+// Page Contact : une conversation (public/js/contact.js remplace le formulaire simple par les bulles)
 export const contactView = ({ sent, error, values = {}, siteKey }) => html`
   <div class="container page contact">
-    <h1 class="h1">Contact Us</h1>
-    ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you shortly.</p>` : ''}
-    ${error ? html`<p class="notice err" role="alert">${error}</p>` : ''}
-    <form method="post" action="/contact" class="form">
-      <label class="field"><span class="label">Name</span><input name="name" required maxlength="100" autocomplete="name" value="${values.name || ''}"></label>
-      <label class="field"><span class="label">Email</span><input name="email" type="email" required maxlength="200" autocomplete="email" value="${values.email || ''}"></label>
-      <label class="field"><span class="label">Subject</span><input name="subject" maxlength="200" value="${values.subject || ''}"></label>
-      <label class="field"><span class="label">Message</span><textarea name="message" required rows="7" maxlength="5000">${values.message || ''}</textarea></label>
-      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-      <label class="consent"><input type="checkbox" name="consent" required>
-        <span>By sending a message, I accept the <a href="/page/terms-and-conditions">Terms and Conditions</a>, and the <a href="/page/privacy-policy">Privacy Policy</a>, and I authorize LOCO Clothings to process my data in order to respond to my message.</span></label>
-      ${siteKey ? html`<div class="cf-turnstile captcha" data-sitekey="${siteKey}" data-appearance="interaction-only" data-theme="auto" data-language="en"></div>` : ''}
-      <button class="btn btn-light" type="submit">Send</button>
-    </form>
+    <h1 class="h1">Contact us</h1>
+    <p class="ct-lead">Answers within 24 to 48 hours.</p>
+    <div class="ct-chat" data-chat data-key="${siteKey || ''}" data-sent="${sent ? '1' : ''}" hidden>
+      <div class="ct-thread" data-thread aria-live="polite"></div>
+      <div class="ct-bar" data-bar>
+        <div class="ct-chips" data-chips hidden></div>
+        <form class="ct-input" data-input>
+          <textarea rows="1" data-field aria-label="Your answer" autocomplete="off"></textarea>
+          <button type="submit" aria-label="Send">${icons.arrowRight()}</button>
+        </form>
+      </div>
+      <div class="ct-steps" data-steps aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="ct-plain" data-plain>
+      ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you shortly.</p>` : ''}
+      ${error ? html`<p class="notice err" role="alert">${error}</p>` : ''}
+      <form method="post" action="/contact" class="form">
+        <label class="field"><span class="label">Name</span><input name="name" required maxlength="100" autocomplete="name" value="${values.name || ''}"></label>
+        <label class="field"><span class="label">Email</span><input name="email" type="email" required maxlength="200" autocomplete="email" value="${values.email || ''}"></label>
+        <label class="field"><span class="label">Subject</span><input name="subject" maxlength="200" value="${values.subject || ''}"></label>
+        <label class="field"><span class="label">Message</span><textarea name="message" required rows="7" maxlength="5000">${values.message || ''}</textarea></label>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <label class="consent"><input type="checkbox" name="consent" required>
+          <span>By sending a message, I accept the <a href="/page/terms-and-conditions">Terms and Conditions</a>, and the <a href="/page/privacy-policy">Privacy Policy</a>, and I authorize LOCO Clothings to process my data in order to respond to my message.</span></label>
+        <button class="btn btn-light" type="submit">Send</button>
+      </form>
+    </div>
   </div>`;
 
 // Conversation privée avec la boutique (lien reçu par e-mail)
