@@ -852,8 +852,8 @@ TEMPLATES.product.group = 'Produit';
 // Couvertures de stories à la une : un pictogramme au centre (Instagram rogne un rond au milieu de l'image)
 const COVERS = [['hl_comm', 'Communauté', 'group'], ['hl_ship', 'Livraison', 'box'], ['hl_size', 'Dimensions', 'ruler'], ['hl_pay', 'Paiement', 'card'], ['hl_reviews', 'Avis', 'review'], ['hl_new', 'Nouveautés', 'sparkle'], ['hl_faq', 'Questions', 'question'], ['hl_returns', 'Retours', 'returns']];
 COVERS.forEach(([key, n, icon]) => {
-  TEMPLATES[key] = { name: `À la une · ${n}`, sub: 'Couverture de story à la une', group: 'À la une', formats: ['story'],
-    build: () => [{ t: 'icon', name: icon, x: 270, y: Math.round(H / 2 - 270), w: 540, sw: 1.2 }] };
+  TEMPLATES[key] = { name: `À la une · ${n}`, sub: 'Couverture de story à la une', group: 'À la une', formats: ['square'],
+    build: () => [{ t: 'icon', name: icon, x: 140, y: 140, w: 800, sw: 1.2 }] };
 });
 const TPL_GROUPS = ['À la une', 'Drops', 'Produit', 'Infos boutique', 'Communauté'];
 Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; T.formats = T.formats || ['story']; });
