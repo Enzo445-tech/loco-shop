@@ -332,6 +332,8 @@ export function legalHtml(body) {
   // Pages écrites avec des paragraphes en gras comme titres (AI Disclosure, Holiday…) :
   // un paragraphe entièrement en gras, court et sans point final = un titre.
   if (!/<h2[\s>]/i.test(src)) {
+    // Titres faits avec le bouton « Titre » de l'éditeur (<h3>) : même rôle.
+    src = src.replace(/<h3>/gi, '<h2>').replace(/<\/h3>/gi, '</h2>');
     src = src.replace(/<p>\s*<strong>([^<]{1,70})<\/strong>\s*<\/p>/gi, (all, t) => (/[.!?:]\s*$/.test(t) ? all : `<h2>${t.trim()}</h2>`));
   }
   const parts = src.split(/<h2>/i);
