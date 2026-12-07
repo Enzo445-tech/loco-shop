@@ -12,7 +12,7 @@ import { hasLabel, productWeights, weighItems } from '../labels.js';
 import { APP_VERSION, cleanExtras, readExtras, saveExtras } from '../postmark.js';
 import { createDemo, deleteDemo, demoCounts } from '../demo.js';
 import { testRemoved } from './golive.js';
-import { eanCreate, eanSvg, eanValid } from '../barcode.js';
+import { eanCreate, eanLabelSvg, eanValid } from '../barcode.js';
 
 const VAT = 1.2;
 const LATE_H = 48; // au-delà de 2 jours d'attente : en retard
@@ -286,7 +286,7 @@ const barcodesView = (rows, sel) => {
           <td class="m-hide"><input type="checkbox" name="id" value="${v.id}" ${sel.has(v.id) ? 'checked' : ''} ${ok ? '' : 'disabled'} aria-label="Imprimer ${v.name}"></td>
           <td><b>${v.name}</b>${v.active ? '' : html` <span class="badge b-grey">masqué</span>`}<br><small class="muted">${vName(v) || 'Article unique'}</small></td>
           <td class="m-hide"><code>${v.sku || '—'}</code></td>
-          <td>${ok ? html`<span class="pm-bc">${raw(eanSvg(v.barcode, { height: 34 }))}</span>` : html`<span class="badge b-orange">aucun</span>`}</td>
+          <td>${ok ? html`<span class="pm-bc">${raw(eanLabelSvg(v.barcode, 50, 15))}</span>` : html`<span class="badge b-orange">aucun</span>`}</td>
           <td class="pm-num"><input class="pm-qty" type="number" name="q_${v.id}" value="1" min="1" max="200" ${ok ? '' : 'disabled'} aria-label="Exemplaires"></td>
         </tr>`; })}</tbody>
     </table>
@@ -294,23 +294,29 @@ const barcodesView = (rows, sel) => {
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function printPage(labels, w, h, sheet) {
-  const one = (v) => `<div class="lab"><div class="t"><b>${esc(v.name)}</b>${vName(v) ? `<span>${esc(vName(v))}</span>` : ''}</div><div class="c">${eanSvg(v.barcode, { height: 50 })}</div></div>`;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Codes-barres · LOCO</title><meta name="robots" content="noindex">
+  // Étiquette thermique : seulement le code (style « chiffres au-dessus », adapté au format).
+  // Feuille A4 : petit nom de l'article en plus, pour savoir quelle étiquette coller où.
+  const pad = Math.min(2, w * 0.05, h * 0.08);
+  const cap = sheet ? Math.min(3.2, h * 0.16) : 0;
+  const iw = w - 2 * pad; const ih = h - 2 * pad - cap;
+  const one = (v) => `<div class="lab">${sheet ? `<div class="t">${esc([v.name, vName(v)].filter(Boolean).join(' · '))}</div>` : ''}<div class="c">${eanLabelSvg(v.barcode, iw, ih)}</div></div>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Codes-barres · LOCO Clothings</title><meta name="robots" content="noindex">
+<link rel="preload" href="/fonts/roboto-mono-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face { font-family: 'Roboto Mono'; font-weight: 700; src: url(/fonts/roboto-mono-700.woff2) format('woff2'); }
 @page { ${sheet ? 'size: A4; margin: 8mm;' : `size: ${w}mm ${h}mm; margin: 0;`} }
 * { box-sizing: border-box; } body { margin: 0; font: 11px -apple-system, system-ui, sans-serif; color: #000; background: #fff; }
 .bar { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #1a1a1a; color: #fff; font-size: 13px; }
 .bar button { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 8px; border: 0; cursor: pointer; }
 .wrap { ${sheet ? `display: grid; grid-template-columns: repeat(auto-fill, ${w}mm); gap: 2mm; padding: 8mm;` : ''} }
-.lab { width: ${w}mm; height: ${h}mm; padding: 1.5mm 2mm; display: flex; flex-direction: column; overflow: hidden; ${sheet ? 'outline: 0.2mm dashed #bbb;' : 'page-break-after: always; break-after: page;'} }
-.t { display: flex; flex-direction: column; line-height: 1.15; font-size: ${Math.max(6, Math.min(10, h / 4))}pt; white-space: nowrap; overflow: hidden; }
-.t b { overflow: hidden; text-overflow: ellipsis; } .t span { color: #333; }
-.c { flex: 1; min-height: 0; display: flex; } .c svg { width: 100%; height: 100%; }
+.lab { width: ${w}mm; height: ${h}mm; padding: ${pad}mm; display: flex; flex-direction: column; overflow: hidden; ${sheet ? 'outline: 0.2mm dashed #bbb;' : 'page-break-after: always; break-after: page;'} }
+.t { height: ${cap}mm; font: 400 ${Math.max(5, cap * 2.1).toFixed(1)}pt 'Roboto Mono', ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c { width: ${iw}mm; height: ${ih}mm; } .c svg { display: block; width: 100%; height: 100%; }
 @media print { .bar { display: none; } .wrap { padding: 0; } }
 </style></head><body>
 <div class="bar"><span>${labels.length} étiquette${labels.length > 1 ? 's' : ''} · ${w} × ${h} mm${sheet ? ' · feuille A4' : ''}</span><button type="button" onclick="print()">Imprimer</button></div>
 <div class="wrap">${labels.map(one).join('')}</div>
-<script>addEventListener('load', () => setTimeout(() => print(), 300));</script>
+<script>addEventListener('load', () => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(() => print(), 300)));</script>
 </body></html>`;
 }
 

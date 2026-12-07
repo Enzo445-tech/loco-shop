@@ -19,6 +19,7 @@
 :root{color-scheme:light dark;--bg:#efefef;--panel:#fff;--soft:#f5f5f5;--desk:#e3e3e3;--text:#0e0e0e;--muted:#6a6a6a;--border:#d9d9d9;--accent:#0e0e0e;--accent-ink:#fff;--danger:#b3261e;--success:#0e0e0e}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{min-width:320px;background:var(--bg)}
+@font-face{font-family:'Roboto Mono';font-weight:700;src:url(/fonts/roboto-mono-700.woff2) format('woff2')}
 body{margin:0;color:var(--text);background:var(--bg);font:13px/1.45 ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 html{-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit}button{color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -1559,12 +1560,35 @@ body:not(.test-mode) .test-only{display:none!important}
       digits.forEach(([d, x]) => g.fillText(d, x * scale, (h + fs * 0.95) * scale));
       return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('PNG'))), 'image/png'));
     }
-    return { valid, create, svg, png };
+    // Style « chiffres au-dessus » adapté au format de l'étiquette (mm) : même calcul que eanLayout() de src/barcode.js
+    function fit(w, h) {
+      const m = w / W; const fs = Math.min(h * 0.2, (95 * m) / (13 * 0.62)); const gap = fs * 0.35;
+      const bh = Math.min(h - fs - gap, 95 * m * 0.75); const y0 = (h - (fs + gap + bh)) / 2;
+      return { m, fs, gap, bh, y0, x0: QL * m };
+    }
+    const FONT = "'Roboto Mono',ui-monospace,Menlo,Consolas,monospace";
+    function label(c, w = 50, h = 25) {
+      const { m, fs, gap, bh, y0, x0 } = fit(w, h); const b = bits(c); const r = (n) => Math.round(n * 1000) / 1000;
+      let path = ''; for (let i = 0; i < 95; i += 1) if (b[i] === '1') path += `M${r(x0 + i * m)} ${r(y0 + fs + gap)}h${r(m)}v${r(bh)}h${r(-m)}z`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r(w)} ${r(h)}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" role="img" aria-label="Code-barres ${c}"><rect width="${r(w)}" height="${r(h)}" fill="#fff"/><text x="${r(x0)}" y="${r(y0 + fs * 0.8)}" font-family="${FONT}" font-weight="700" font-size="${r(fs)}" fill="#000">${c}</text><path d="${path}" fill="#000"/></svg>`;
+    }
+    async function labelPng(c, w = 60, h = 30, px = 12) {
+      try { await document.fonts.load("700 10px 'Roboto Mono'"); } catch (_) { /* police de secours */ }
+      const { m, fs, gap, bh, y0, x0 } = fit(w, h); const b = bits(c);
+      const cv = document.createElement('canvas'); cv.width = Math.round(w * px); cv.height = Math.round(h * px);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+      for (let i = 0; i < 95; i += 1) if (b[i] === '1') g.fillRect((x0 + i * m) * px, (y0 + fs + gap) * px, m * px, bh * px);
+      g.font = `700 ${fs * px}px ${FONT}`; g.textBaseline = 'alphabetic'; g.fillText(c, x0 * px, (y0 + fs * 0.8) * px);
+      return new Promise((res, rej) => cv.toBlob((bl) => (bl ? res(bl) : rej(new Error('PNG'))), 'image/png'));
+    }
+    return { valid, create, svg, png, label, labelPng };
   })();
   // Code affiché/imprimé : EAN-13 si présent, sinon repli sur le SKU en Code 128
   const BC = {
     svg: (code, opts) => (EAN13.valid(code) ? EAN13.svg(code, opts) : Code128.svg(code, opts)),
-    png: (code, scale) => (EAN13.valid(code) ? EAN13.png(code, Math.max(scale, 8)) : Code128.png(code, scale))
+    png: (code, scale) => (EAN13.valid(code) ? EAN13.labelPng(code) : Code128.png(code, scale)),
+    // Étiquette au format w × h mm (EAN-13 : chiffres au-dessus, adapté au format)
+    label: (code, w, h, opts) => (EAN13.valid(code) ? EAN13.label(code, w, h) : Code128.svg(code, opts))
   };
 
   /* ---------- Sons discrets (WebAudio, aucun fichier) ----------
@@ -1936,7 +1960,7 @@ body:not(.test-mode) .test-only{display:none!important}
   $('set-print-test').addEventListener('click', () => window.Postmark.printTest());
 
   /* ---------- Catalogue (lecture seule : les produits se gèrent dans l'admin de la boutique) ---------- */
-  function barcodeSvg(p, opts) { try { return BC.svg(p.barcode || p.sku, opts); } catch (_) { return '<span class="inline-note">Code-barres indisponible</span>'; } }
+  function barcodeSvg(p, opts) { try { return BC.label(p.barcode || p.sku, 60, 18, opts); } catch (_) { return '<span class="inline-note">Code-barres indisponible</span>'; } }
   function renderCatalog() {
     const q = lc(ui.filter);
     const list = state.products.filter((p) => !q || [p.name, p.variant, p.sku, p.barcode].some((v) => lc(v).includes(q)));
@@ -1974,10 +1998,11 @@ body:not(.test-mode) .test-only{display:none!important}
       setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Code-barres téléchargé');
     } catch (e) { toast(e.message || 'Téléchargement impossible.', 'err'); }
   }
-  function printBarcode(p) {
+  async function printBarcode(p) {
+    try { await document.fonts.load("700 10px 'Roboto Mono'"); } catch (_) { /* police de secours */ }
     try {
       const { w, h } = bcSize();
-      const node = document.createElement('article'); node.className = 'printable-label barcode-label'; node.innerHTML = BC.svg(p.barcode || p.sku, { height: 60, textSize: 12 });
+      const node = document.createElement('article'); node.className = 'printable-label barcode-label'; node.innerHTML = BC.label(p.barcode || p.sku, Math.max(5, w - 4), Math.max(5, h - 4), { height: 60, textSize: 12 });
       window.Postmark.printElement(node, w, h);
     } catch (e) { toast(e.message || 'Impression impossible.', 'err'); }
   }
@@ -2124,8 +2149,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.4.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.5.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.5.0', 'Codes-barres : nouveau style (chiffres en gras au-dessus du code, police de la boutique), qui s’adapte tout seul à la taille d’étiquette choisie.'],
     ['2.4.0', 'Paramètres › Mode test : commande d’entraînement (n’importe quel code-barres, boutons « Code valable / non valable », pas d’étiquette, rien n’est envoyé à la boutique). La scanette remplit le champ sans toucher l’écran ni ouvrir le clavier.'],
     ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
     ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],

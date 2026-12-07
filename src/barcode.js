@@ -25,15 +25,22 @@ function bits(c) {
   return out + '101';
 }
 
-// Dessin SVG du code (barres + chiffres dessous)
-export function eanSvg(c, { height = 60 } = {}) {
-  const QL = 11; const QR = 7; const W = QL + 95 + QR; const h = height; const fs = 12;
-  const b = bits(c); const isGuard = (i) => i < 3 || (i >= 45 && i < 50) || i >= 92;
+// Style « chiffres au-dessus » (choisi le 7 décembre 2026) : chiffres en gras alignés à gauche au-dessus des barres.
+// Le dessin s'adapte au format de l'étiquette (en mm) : le code prend toute la largeur utile,
+// la taille des chiffres et la hauteur des barres suivent, et le tout est centré.
+// Même calcul dans l'appli Postmark (public/postmark/index.html, EAN13.label) : garder les deux pareils.
+export function eanLayout(w, h) {
+  const m = w / 113;                                   // largeur d'une barre fine (11 + 95 + 7 modules)
+  const fs = Math.min(h * 0.2, (95 * m) / (13 * 0.62)); // chiffres : 20 % de la hauteur, sans dépasser la largeur du code
+  const gap = fs * 0.35;
+  const bh = Math.min(h - fs - gap, 95 * m * 0.75);     // barres pas plus hautes que les 3/4 de leur largeur
+  const y0 = (h - (fs + gap + bh)) / 2;
+  return { m, fs, gap, bh, y0, x0: 11 * m };
+}
+export function eanLabelSvg(c, w = 50, h = 25) {
+  const { m, fs, gap, bh, y0, x0 } = eanLayout(w, h);
+  const b = bits(c); const r = (n) => Math.round(n * 1000) / 1000;
   let path = '';
-  for (let i = 0; i < 95; i += 1) if (b[i] === '1') path += `M${QL + i} 0h1v${isGuard(i) ? h + fs * 0.55 : h}h-1z`;
-  const digits = [[c[0], QL - 4]];
-  for (let i = 0; i < 6; i += 1) digits.push([c[1 + i], QL + 6.5 + i * 7]);
-  for (let i = 0; i < 6; i += 1) digits.push([c[7 + i], QL + 53.5 + i * 7]);
-  const txt = digits.map(([d, x]) => `<text x="${x}" y="${h + fs * 0.95}" text-anchor="middle">${d}</text>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${h + fs + 2}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" role="img" aria-label="Code-barres ${c}"><rect width="${W}" height="${h + fs + 2}" fill="#fff"/><path d="${path}" fill="#000"/><g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="${fs}" fill="#000">${txt}</g></svg>`;
+  for (let i = 0; i < 95; i += 1) if (b[i] === '1') path += `M${r(x0 + i * m)} ${r(y0 + fs + gap)}h${r(m)}v${r(bh)}h${r(-m)}z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r(w)} ${r(h)}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" role="img" aria-label="Code-barres ${c}"><rect width="${r(w)}" height="${r(h)}" fill="#fff"/><text x="${r(x0)}" y="${r(y0 + fs * 0.8)}" font-family="'Roboto Mono',ui-monospace,Menlo,Consolas,monospace" font-weight="700" font-size="${r(fs)}" fill="#000">${c}</text><path d="${path}" fill="#000"/></svg>`;
 }
