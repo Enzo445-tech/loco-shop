@@ -2342,8 +2342,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.9.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.9.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.9.1', 'Démarrage un peu plus long (environ 4 secondes) pour laisser aux iPad plus anciens le temps de tout préparer.'],
     ['2.9.0', 'Au démarrage : photos des articles chargées d’avance, alerte si un poids manque ou si Sendcloud ne répond pas, rangement des préparations de plus de 30 jours.'],
     ['2.8.1', 'Écran de démarrage : salutation sans prénom (plusieurs profils possibles).'],
     ['2.8.0', 'Nouvel écran de démarrage : grande salutation selon l’heure et la personne, date du jour, colis qui t’attendent et pourcentage de chargement.'],
@@ -2960,7 +2961,8 @@ body:not(.test-mode) .test-only{display:none!important}
     bootQueue = [];
     $('boot-version').textContent = 'v' + APP_VERSION;
     const TOTAL = 8; let n = 0;
-    const pause = (ms) => wait(ms);
+    // Démarrage volontairement un peu plus long (environ 4 s au minimum) : laisse aux vieux iPad le temps de tout préparer
+    const pause = (ms) => wait(ms * 2.4);
     const step = async (text, fn, ms = 260) => { bootStep(n, TOTAL, text); try { await Promise.all([fn(), pause(ms)]); } catch (_) { /* déjà signalé */ } n += 1; bootStep(n, TOTAL); };
     let update = null;
     await step('Recherche de mise à jour…', async () => {
