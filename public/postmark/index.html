@@ -1389,8 +1389,13 @@ body:not(.test-mode) .test-only{display:none!important}
   showScreen('home');
 
   // Petite API pour les rubriques Paramètres / Catalogue / Préparation
+  async function pruneRecentLabels(days) {
+    try { const db = await recentDb(); const old = (await recentAll()).filter((x) => Date.now() - x.at > days * 864e5); if (!old.length) return 0;
+      const tx = db.transaction('recent', 'readwrite'); old.forEach((x) => tx.objectStore('recent').delete(x.id)); await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; }); return old.length; } catch (_) { return 0; }
+  }
   window.Postmark = {
     showScreen,
+    pruneRecentLabels,
     printTest: startTestPrint,
     printLabelPdf,
     openLabelOnly,
@@ -2337,8 +2342,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.8.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.9.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.9.0', 'Au démarrage : photos des articles chargées d’avance, alerte si un poids manque ou si Sendcloud ne répond pas, rangement des préparations de plus de 30 jours.'],
     ['2.8.1', 'Écran de démarrage : salutation sans prénom (plusieurs profils possibles).'],
     ['2.8.0', 'Nouvel écran de démarrage : grande salutation selon l’heure et la personne, date du jour, colis qui t’attendent et pourcentage de chargement.'],
     ['2.7.1', 'L’ancienne liste « Préparation de commande » a disparu : « File », le retour depuis une commande et « Retour à l’accueil » ramènent toujours à l’accueil.'],
@@ -2953,7 +2959,7 @@ body:not(.test-mode) .test-only{display:none!important}
   async function start() {
     bootQueue = [];
     $('boot-version').textContent = 'v' + APP_VERSION;
-    const TOTAL = 5; let n = 0;
+    const TOTAL = 8; let n = 0;
     const pause = (ms) => wait(ms);
     const step = async (text, fn, ms = 260) => { bootStep(n, TOTAL, text); try { await Promise.all([fn(), pause(ms)]); } catch (_) { /* déjà signalé */ } n += 1; bootStep(n, TOTAL); };
     let update = null;
@@ -2979,6 +2985,35 @@ body:not(.test-mode) .test-only{display:none!important}
       boot.synced = true; bootInfo();
       await pause(350);
     }, 300);
+    // Photos des articles à préparer chargées d'avance (affichage immédiat ensuite, même avec un wifi lent)
+    await step('Photos des articles…', async () => {
+      if (needLogin) return;
+      const urls = [...new Set(prepQueue().flatMap((o) => o.items.map((it) => it.imageUrl || (productOf(it) || {}).imageUrl)).filter(Boolean))].slice(0, 60);
+      await Promise.race([Promise.all(urls.map((u) => new Promise((res) => { const im = new Image(); im.onload = im.onerror = res; im.decoding = 'async'; im.src = u; }))), wait(4000)]);
+    }, 150);
+    // Poids manquants (achat d'étiquette bloqué) et Sendcloud
+    await step('Vérification des poids et de Sendcloud…', async () => {
+      if (needLogin || !boot.synced) return;
+      const q = prepQueue().filter((o) => !o.isTest && !o.demo);
+      const gaps = [...new Set(q.filter((o) => o.service && !o.labelId && Array.isArray(o.weightGaps) && o.weightGaps.length).flatMap((o) => o.weightGaps))];
+      if (gaps.length) toast(`Il manque ${gaps.join(' et ')}. Complète la fiche produit dans l’admin, sinon l’étiquette ne pourra pas être achetée.`, 'err');
+      const stuck = q.filter((o) => o.labelPending);
+      if (stuck.length) toast(`Étiquette en cours d’achat bloquée sur ${stuck.map((o) => o.number).join(', ')} : réessaie dans quelques minutes.`, 'err');
+      if (q.some((o) => o.service && !o.labelId)) {
+        try {
+          const r = await Promise.race([api('/check'), wait(7000).then(() => ({ sendcloud: 'error', message: 'Sendcloud ne répond pas pour le moment.' }))]);
+          if (r.sendcloud !== 'ok') toast(`Sendcloud : ${r.message || 'indisponible'} Les étiquettes ne pourront pas être achetées.`, 'err');
+        } catch (e) { /* boutique injoignable : déjà signalé */ }
+      }
+    }, 150);
+    // Ménage : préparations terminées depuis plus de 30 jours et vieilles étiquettes importées
+    await step('Rangement de l’iPad…', async () => {
+      const limit = Date.now() - 30 * 864e5;
+      for (const [id, p] of Object.entries(state.preps)) {
+        if (id !== TEST_ID && p.completedAt && new Date(p.completedAt).getTime() < limit) { delete state.preps[id]; try { await repo.deletePrep(id); } catch (_) { /* sans effet */ } }
+      }
+      if (window.Postmark.pruneRecentLabels) await window.Postmark.pruneRecentLabels(30);
+    }, 120);
     await step('Prêt', async () => {
       if (!needLogin) { boot.synced = true; bootInfo(); }
       if (!needLogin && state.orders.some((o) => o.status !== 'terminee' && o.items.some((it) => !productOf(it) && !it.gift))) toast('Des articles à préparer ne sont plus dans le catalogue : ils devront être validés à la main.');
