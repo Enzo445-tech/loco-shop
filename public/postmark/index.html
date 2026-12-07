@@ -2038,7 +2038,7 @@ body:not(.test-mode) .test-only{display:none!important}
   const me = { multi: false, last: Date.now() };
   function showMe(m) {
     if (!m) return;
-    me.multi = !!m.multi; me.first = m.first || ''; LS.set('postmark.first', me.first);
+    me.multi = !!m.multi; me.first = m.first || '';
     const b = $('home-me'); b.hidden = false;
     b.innerHTML = `${m.avatar}<span>${esc(m.first || '')}</span>`;
     renderHomeSummary();
@@ -2337,8 +2337,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.8.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.8.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.8.1', 'Écran de démarrage : salutation sans prénom (plusieurs profils possibles).'],
     ['2.8.0', 'Nouvel écran de démarrage : grande salutation selon l’heure et la personne, date du jour, colis qui t’attendent et pourcentage de chargement.'],
     ['2.7.1', 'L’ancienne liste « Préparation de commande » a disparu : « File », le retour depuis une commande et « Retour à l’accueil » ramènent toujours à l’accueil.'],
     ['2.7.0', 'Catalogue en tableau (filtres, stock, poids), réglages et « Étiquette seule » redessinés, avec les dernières étiquettes à réimprimer. La barre de gauche reste visible partout.'],
@@ -2862,10 +2863,9 @@ body:not(.test-mode) .test-only{display:none!important}
   }
   function bootInfo() {
     const h = new Date().getHours();
-    const first = me.first || LS.get('postmark.first', '');
     const word = h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : h >= 18 && h < 23 ? 'Bonsoir' : 'Bonne nuit';
     const el = $('boot-hello');
-    el.innerHTML = esc(word) + (first ? '<br>' + esc(first) : '') + '<span>.</span>';
+    el.innerHTML = esc(word) + '<span>.</span>';
     el.classList.toggle('long', word.length > 8);
     const d = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long' });
     $('boot-date').textContent = d.charAt(0).toUpperCase() + d.slice(1);
