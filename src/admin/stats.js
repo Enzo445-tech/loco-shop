@@ -205,7 +205,7 @@ const statsView = (st, period, live) => {
     <section class="card globe-card">
       <div class="globe-head"><h2>En ce moment</h2><span class="live-dot"></span><b data-live-count>${num(live.count)}</b><span class="muted" data-live-label>${live.count > 1 ? 'visiteurs' : 'visiteur'} en ligne</span></div>
       <div class="globe-wrap"><canvas data-globe width="440" height="440" aria-label="Globe des visiteurs"></canvas></div>
-      <p class="globe-legend"><span class="lg live"></span>En ligne (5 dernières minutes)<span class="lg today"></span>Visiteurs des dernières 24 h</p>
+      <p class="globe-legend"><span class="lgi"><span class="lg live"></span>En ligne (5 dernières minutes)</span><span class="lgi"><span class="lg today"></span>Visiteurs des dernières 24 h</span></p>
       <ul class="live-list" data-live-list></ul>
     </section>
     <div class="stats-right"><div class="kpis">

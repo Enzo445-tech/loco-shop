@@ -141,7 +141,7 @@ export function adminLayout({ title, active, body, settings = {}, counts = {}, f
 <link rel="apple-touch-icon" href="/admin-assets/icon-180.png"><link rel="manifest" href="/admin-assets/manifest.webmanifest">
 <title>${title} · Admin LOCO</title>
 ${settings.favicon_key ? html`<link rel="icon" href="${media(settings.favicon_key)}">` : ''}
-<link rel="stylesheet" href="/admin-assets/admin.css?v=74">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=75">
 <script src="/admin-assets/admin.js?v=36" defer></script>
 ${me ? raw(`<script>try{if(!sessionStorage.getItem('loco_admin_boot')&&self===top&&!/[?&]ecran=1/.test(location.search))document.documentElement.classList.add('boot-on')}catch(e){}</script>`) : ''}
 </head>
