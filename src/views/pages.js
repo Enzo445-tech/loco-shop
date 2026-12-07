@@ -259,7 +259,7 @@ export function productView({ product: p, others, url }) {
     <div class="pdp">
       <div class="gallery" data-gallery>
         <div class="gallery-main" data-gallery-main>
-          ${p.images.map((k, i) => html`<img src="${media(k)}" alt="${p.name} – image ${i + 1}" width="640" height="640" ${i === 0 ? '' : raw('loading="lazy"')}>`)}
+          ${p.images.map((k, i) => html`<img src="${media(k)}" alt="${i === 0 ? `${p.name}${p.category_name ? ` – ${p.category_name.toLowerCase().replace(/s$/, '')}` : ''} by LOCO Clothings` : `${p.name} – photo ${i + 1}`}" width="640" height="640" ${i === 0 ? '' : raw('loading="lazy"')}>`)}
         </div>
         ${p.images.length > 1 ? html`<div class="thumbs">${p.images.map((k, i) => html`
           <button type="button" class="${i === 0 ? 'is-on' : ''}" data-thumb="${i}" aria-label="Show image ${i + 1}"><img src="${media(k)}" alt="" loading="lazy" width="85" height="85"></button>`)}</div>` : ''}

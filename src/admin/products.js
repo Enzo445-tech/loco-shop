@@ -1,4 +1,5 @@
 // Admin : produits, photos, variantes (tailles / couleurs / stock) et catégories
+import { pingIndexNow } from '../seo.js';
 import { html, raw } from 'hono/html';
 import { media } from '../views/layout.js';
 import { eur, icon } from './views.js';
@@ -436,14 +437,14 @@ export function productRoutes(admin, page) {
     let id = old?.id;
     const fields = [v.slug, v.name, v.description_html, v.seo_description, v.price_cents, v.compare_at_cents, v.badge_on, v.badge_text, v.category_id, v.active, v.featured, v.weight_g, v.ship_pack_g, v.publish_at, v.sales_at, v.dimensions, v.compare_on, v.compare_kind];
     if (isNew) {
-      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at, dimensions, compare_on, compare_kind)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...fields).run();
+      const r = await db.prepare(`INSERT INTO products (slug, name, description_html, seo_description, price_cents, compare_at_cents, badge_on, badge_text, category_id, active, featured, weight_g, ship_pack_g, publish_at, sales_at, dimensions, compare_on, compare_kind, updated_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`).bind(...fields).run();
       id = r.meta.last_row_id;
     }
     const keepIds = new Set(v.variants.map((x) => x.id).filter((x) => old?.variants.some((o) => o.id === x)));
     await db.batch([
       ...(isNew ? [] : [db.prepare(`UPDATE products SET slug = ?, name = ?, description_html = ?, seo_description = ?, price_cents = ?, compare_at_cents = ?, badge_on = ?, badge_text = ?, category_id = ?,
-                                    active = ?, featured = ?, weight_g = ?, ship_pack_g = ?, publish_at = ?, sales_at = ?, dimensions = ?, compare_on = ?, compare_kind = ? WHERE id = ?`).bind(...fields, id)]),
+                                    active = ?, featured = ?, weight_g = ?, ship_pack_g = ?, publish_at = ?, sales_at = ?, dimensions = ?, compare_on = ?, compare_kind = ?, updated_at = datetime('now') WHERE id = ?`).bind(...fields, id)]),
       db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
       ...v.images.map((k, i) => db.prepare('INSERT INTO product_images (product_id, image_key, position) VALUES (?, ?, ?)').bind(id, k, i)),
       ...(old?.variants || []).filter((o) => !keepIds.has(o.id)).map((o) => db.prepare('DELETE FROM variants WHERE id = ?').bind(o.id)),
@@ -454,11 +455,14 @@ export function productRoutes(admin, page) {
           .bind(id, x.size, x.color, x.sku, x.price_cents, x.stock, i))),
     ]);
     if (old) await cleanupMedia(c.env, old.images.filter((k) => !v.images.includes(k)));
+    // Prévenir Bing / IndexNow (seulement si le produit est en ligne, ou s'il vient d'être retiré)
+    if (v.active || old?.active) c.executionCtx.waitUntil(pingIndexNow(c.env, [`/product/${v.slug}`, ...(old && old.slug !== v.slug ? [`/product/${old.slug}`] : []), '/products']));
     return c.redirect(`/admin/products/${id}?ok=saved`, 303);
   });
 
   admin.post('/products/:id{[0-9]+}/toggle', async (c) => {
-    await c.env.DB.prepare('UPDATE products SET active = 1 - active WHERE id = ?').bind(Number(c.req.param('id'))).run();
+    const row = await c.env.DB.prepare("UPDATE products SET active = 1 - active, updated_at = datetime('now') WHERE id = ? RETURNING slug").bind(Number(c.req.param('id'))).first();
+    if (row) c.executionCtx.waitUntil(pingIndexNow(c.env, [`/product/${row.slug}`, '/products']));
     let back = '/admin/products';
     try { const u = new URL(c.req.header('referer') || ''); if (u.pathname.startsWith('/admin/products')) back = u.pathname + u.search; } catch { /* Referer absent ou cassé */ }
     return c.redirect(back, 303);
