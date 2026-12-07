@@ -38,6 +38,18 @@ const TEMPLATES = [
   ['hl_new', 'À la une · Nouveautés', 'Couverture de story à la une, carrée, pictogramme en grand', 'une', 'minimal', 'square'],
   ['hl_faq', 'À la une · Questions', 'Couverture de story à la une, carrée, pictogramme en grand', 'une', 'minimal', 'square'],
   ['hl_returns', 'À la une · Retours', 'Couverture de story à la une, carrée, pictogramme en grand', 'une', 'minimal', 'square'],
+  ['xmas_advent', 'Calendrier de l\'Avent', '24 cases, la case du jour en blanc', 'fetes', 'typo'],
+  ['xmas_wrap', 'Paquet cadeau', 'La photo emballée avec un ruban et une étiquette', 'fetes', 'photo'],
+  ['xmas_deadline', 'Dernier jour pour Noël', 'La date limite en très gros, dates par transporteur', 'fetes', 'typo'],
+  ['hw_missing', 'Avis de disparition', 'Affiche « Missing » façon film d\'horreur', 'fetes', 'photo'],
+  ['hw_specimen', 'Radiographie', 'Toile d\'araignée, étiquettes fléchées, chauves-souris', 'fetes', 'photo'],
+  ['hw_trick', 'Trick or Treat', 'Deux cartes pour le sondage d\'Instagram', 'fetes', 'minimal'],
+  ['jul_fireworks', 'Feu d\'artifice', 'La photo dans un éclat, touches bleu et rouge', 'fetes', 'photo'],
+  ['jul_liberte', 'Liberté, égalité, silver', 'Le jeu de mots en très gros, trait tricolore', 'fetes', 'typo'],
+  ['ny_receipt', 'Le ticket de l\'année', 'Les chiffres de ton année sur un ticket', 'fetes', 'minimal'],
+  ['ny_countdown', 'Compte à rebours du nouvel an', 'Un énorme « 10 » et des confettis', 'fetes', 'typo'],
+  ['bday_candle', 'Anniversaire LOCO Clothings', 'Le nombre d\'années en très grand, une flamme', 'fetes', 'typo'],
+  ['black_friday', 'Black Friday tout en noir', 'Texte presque invisible, sans promo', 'fetes', 'minimal'],
   ['free', 'Page vide', 'Une page à composer avec la galerie', 'infos', 'minimal'],
 ];
 // Photos d'exemple pour les modèles : la première photo des articles en ligne
@@ -50,9 +62,9 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 14; // version de atelier.js / atelier.css
+const V = 16; // version de atelier.js / atelier.css
 
-const GROUPS = [['all', 'Tous'], ['une', 'À la une'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
+const GROUPS = [['all', 'Tous'], ['une', 'À la une'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté'], ['fetes', 'Fêtes']];
 // « il y a 5 min », « hier à 18:02 », « 3 déc. »
 function when(iso) {
   const d = new Date(iso.replace(' ', 'T') + 'Z'), diff = (Date.now() - d) / 60000;

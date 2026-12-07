@@ -397,6 +397,24 @@ const DRAW = {
     x.restore();
     return { x: e.x, y: e.y, w: e.w, h: e.w };
   },
+  // Calendrier de l'Avent : 24 cases, jours passés barrés, case du jour pleine avec une étoile
+  advent(x, e) {
+    const cols = 4, n = 24, gap = e.w * 0.035, cw2 = (e.w - gap * (cols - 1)) / cols, ch = cw2 * 0.7, day = Math.max(1, Math.min(n, e.day || 1));
+    const size = cw2 * 0.17;
+    x.save(); x.textBaseline = 'top'; x.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+      const a = e.x + (i % cols) * (cw2 + gap), b = e.y + Math.floor(i / cols) * (ch + gap), d = i + 1;
+      const past = d < day, now = d === day;
+      rrect(x, a + 1, b + 1, cw2 - 2, ch - 2, cw2 * 0.09);
+      if (now) { x.fillStyle = '#fff'; x.fill(); } else { x.strokeStyle = past ? '#444' : '#fff'; x.stroke(); }
+      x.fillStyle = now ? '#000' : past ? '#555' : '#fff';
+      spaced(x, String(d), a + cw2 * 0.1, b + ch * 0.12 + size / 2, size, 0);
+      if (past) { x.strokeStyle = '#444'; x.beginPath(); x.moveTo(a + cw2 * 0.08, b + ch * 0.9); x.lineTo(a + cw2 * 0.92, b + ch * 0.1); x.stroke(); }
+      if (now) star(x, a + cw2 * 0.6, b + ch * 0.42, cw2 * 0.28, { stroke: true, color: '#000' });
+    }
+    x.restore();
+    return { x: e.x, y: e.y, w: e.w, h: ch * 6 + gap * 5 };
+  },
   // Pictogramme au trait
   icon(x, e) {
     const col = e.tone === 'black' ? '#000' : '#fff', im = picto(e.name, col, e.sw || 1.5), w = e.w;
@@ -406,7 +424,7 @@ const DRAW = {
     return { x: e.x, y: e.y, w, h: w };
   },
 };
-const FILLS = { white: '#fff', black: '#000', grey: '#8f8f8f', light: '#f2f2f2' };
+const FILLS = { white: '#fff', black: '#000', grey: '#8f8f8f', light: '#f2f2f2', blue: '#2f5bff', red: '#ff3b3b' };
 
 // ---------- Pictogrammes (dessins au trait, 24 × 24) ----------
 const PICTOS = {
@@ -534,6 +552,14 @@ const PICTOS = {
   mic: ['Micro', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
   snow: ['Flocon', '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2"/>'],
   tree: ['Sapin', '<path d="M12 3 7 9h3l-4 5h4l-5 5h14l-5-5h4l-4-5h3z"/><path d="M12 19v2.5"/>'],
+  pumpkin: ['Citrouille', '<path d="M12 6.5c-5 0-8.5 3-8.5 7.2S7 21 12 21s8.5-3.1 8.5-7.3S17 6.5 12 6.5z"/><path d="M12 6.5c-2 0-3.2 3.4-3.2 7.2S10 21 12 21M12 6.5c2 0 3.2 3.4 3.2 7.2S14 21 12 21"/><path d="M12 6.5V4c0-.8.6-1.4 1.6-1.4"/>'],
+  ghost: ['Fantôme', '<path d="M5.5 21V10.5a6.5 6.5 0 0 1 13 0V21l-2.2-1.7-2.1 1.7-2.2-1.7-2.2 1.7-2.1-1.7z"/><circle cx="9.6" cy="11" r=".5"/><circle cx="14.4" cy="11" r=".5"/>'],
+  web: ['Toile', '<path d="M3 3l18 18M3 3v18M3 3h18"/><path d="M3 9.5q3.5-.6 6.5-6.5M3 15q6.3-1.2 12-12M3 20.5q9-2 17.5-17.5"/>'],
+  bat: ['Chauve-souris', '<path d="M12 9.5c-.9-1.3-1.1-2.2-1-3l1 1 1-1c.1.8-.1 1.7-1 3z"/><path d="M12 9.5c1.6-2.3 4.5-3.2 9-3-1.5 1.2-2 2.4-1.8 4-1.6-.7-3-.5-4 .7-.9-.6-2-.6-3.2 1.3-1.2-1.9-2.3-1.9-3.2-1.3-1-1.2-2.4-1.4-4-.7.2-1.6-.3-2.8-1.8-4 4.5-.2 7.4.7 9 3z"/>'],
+  candle: ['Bougie', '<path d="M8.5 21V11h7v10"/><path d="M6 21h12"/><path d="M12 11V8.6"/><path d="M12 2.5c1.6 1.9 2.3 3 2.3 4.1a2.3 2.3 0 0 1-4.6 0c0-1.1.7-2.2 2.3-4.1z"/>'],
+  burst: ['Feu d\'artifice', '<path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M4.9 4.9l2.5 2.5M16.6 16.6l2.5 2.5M4.9 19.1l2.5-2.5M16.6 7.4l2.5-2.5"/><path d="M8.2 2.7l.7 2M15.1 19.3l.7 2M2.7 15.8l2-.7M19.3 8.2l2-.7M2.7 8.2l2 .7M19.3 15.8l2 .7M8.2 21.3l.7-2M15.1 4.7l.7-2"/><circle cx="12" cy="12" r="1.2"/>'],
+  bow: ['Nœud', '<path d="M12 12c-2.5-3.8-6.8-5.5-8.3-3.8-1.4 1.6.3 5.6 8.3 3.8z"/><path d="M12 12c2.5-3.8 6.8-5.5 8.3-3.8 1.4 1.6-.3 5.6-8.3 3.8z"/><path d="M12 12l-3.5 8.5M12 12l3.5 8.5"/><circle cx="12" cy="12" r="1.3"/>'],
+  ornament: ['Boule de Noël', '<circle cx="12" cy="14" r="7"/><path d="M10 7V5h4v2"/><path d="M12 5V3"/><path d="M5.5 12.5c3.5 1.4 9.5 1.4 13 0"/>'],
 };
 const pictoCache = new Map();
 function picto(name, col, sw) {
@@ -548,7 +574,7 @@ function picto(name, col, sw) {
   }
   return e.ok ? e.img : null;
 }
-const NAMES = { text: 'Texte', star: 'Étoile', ring: 'Cercle Europe', image: 'Photo', rows: 'Dimensions', button: 'Bouton', pill: 'Pastille', price: 'Prix', partner: 'Transporteur', logos: 'Logos', lockup: 'Étoile × logo', line: 'Trait', arrow: 'Flèche', box: 'Cadre', circle: 'Cercle', rect: 'Forme', shade: 'Dégradé', ticker: 'Texte répété', tape: 'Ruban', starphoto: 'Photo dans l\'étoile', tag: 'Étiquette fléchée', steps: 'Étapes', polaroid: 'Polaroïd', badge: 'Badge', stamp: 'Tampon', icon: 'Pictogramme' };
+const NAMES = { advent: 'Calendrier de l\'Avent', text: 'Texte', star: 'Étoile', ring: 'Cercle Europe', image: 'Photo', rows: 'Dimensions', button: 'Bouton', pill: 'Pastille', price: 'Prix', partner: 'Transporteur', logos: 'Logos', lockup: 'Étoile × logo', line: 'Trait', arrow: 'Flèche', box: 'Cadre', circle: 'Cercle', rect: 'Forme', shade: 'Dégradé', ticker: 'Texte répété', tape: 'Ruban', starphoto: 'Photo dans l\'étoile', tag: 'Étiquette fléchée', steps: 'Étapes', polaroid: 'Polaroïd', badge: 'Badge', stamp: 'Tampon', icon: 'Pictogramme' };
 // Photos d'exemple (premières photos des articles en ligne), pour que les modèles ne soient pas vides
 const SAMPLES = (() => { try { return JSON.parse(document.querySelector('[data-at-samples]')?.textContent || '[]'); } catch { return []; } })();
 const ph = (i) => SAMPLES.length ? SAMPLES[i % SAMPLES.length] : '';
@@ -847,6 +873,161 @@ const TEMPLATES = {
     ],
   },
 };
+// ---------- Fêtes (Noël, Halloween, 14 juillet, nouvel an, anniversaire, Black Friday) ----------
+const confettiBits = (y0, y1, n, seed = 7) => Array.from({ length: n }, (_, i) => {
+  const r = (k) => ((Math.sin((i + 1) * (seed + k) * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  return { t: 'rect', fill: 'white', x: Math.round(40 + r(1) * 1000), y: Math.round(y0 + r(2) * (y1 - y0)), w: 14 + Math.round(r(3) * 16), h: 7, rot: Math.round(r(4) * 180), opacity: +(0.35 + r(5) * 0.6).toFixed(2) };
+});
+Object.assign(TEMPLATES, {
+  xmas_advent: {
+    name: 'Calendrier de l\'Avent', sub: '24 cases, la case du jour en blanc', group: 'Fêtes',
+    build: () => [
+      ...head({ label: 'Advent calendar · Day 12', title: 'Door N°12\nis open.' }),
+      { t: 'advent', day: 12, x: 130, y: 610, w: 820 },
+      { t: 'text', style: 'body', x: M, y: 1580, w: W - 2 * M, text: 'A new piece every day\nuntil Christmas.' },
+    ],
+  },
+  xmas_wrap: {
+    name: 'Paquet cadeau', sub: 'La photo emballée avec un ruban et une étiquette', group: 'Fêtes',
+    build: () => [
+      ...head({ label: 'The gift guide', title: 'Wrapped\nin silver.' }),
+      { t: 'image', role: 'photo', src: ph(0), x: 140, y: 680, w: 800, h: 800, fit: 'cover', round: false },
+      { t: 'rect', fill: 'white', x: 524, y: 620, w: 32, h: 940 },
+      { t: 'rect', fill: 'white', x: 80, y: 1064, w: 920, h: 32 },
+      { t: 'icon', name: 'bow', x: 400, y: 940, w: 280, sw: 2.6 },
+      { t: 'rect', fill: 'black', radius: 24, rot: -6, x: 600, y: 1510, w: 400, h: 190 },
+      { t: 'box', radius: 24, rot: -6, x: 600, y: 1510, w: 400, h: 190 },
+      { t: 'text', style: 'label', tone: 'white', rot: -6, x: 640, y: 1545, w: 330, text: 'To: you\nFrom: LOCO\nClothings' },
+    ],
+  },
+  xmas_deadline: {
+    name: 'Dernier jour pour Noël', sub: 'La date limite en très gros, dates par transporteur', group: 'Fêtes',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'Order before' },
+      { t: 'text', style: 'heavyline', x: 80, y: 360, w: 1000, text: '18.12' },
+      { t: 'text', role: 'title', style: 'title', x: M, y: 740, w: W - 2 * M, text: 'For it to be\nunder the tree.' },
+      { t: 'rows', x: M, y: 1010, w: W - 2 * M, rows: rows(['Mondial Relay', '18 Dec'], ['Colissimo', '20 Dec']) },
+      { t: 'text', style: 'body', tone: 'grey', x: M, y: 1330, w: W - 2 * M, text: 'Orders placed after that\narrive in time for New Year.' },
+      { t: 'star', stroke: true, x: 560, y: 1440, w: 640 },
+    ],
+  },
+  hw_missing: {
+    name: 'Avis de disparition', sub: 'Affiche « Missing » façon film d\'horreur', group: 'Fêtes',
+    build: () => [
+      { t: 'text', style: 'heavy', scale: 0.72, align: 'center', x: 0, y: 250, w: W, text: 'MISSING' },
+      { t: 'text', style: 'label', align: 'center', x: 0, y: 500, w: W, text: 'Since October 31' },
+      { t: 'image', role: 'photo', src: ph(0), x: 214, y: 594, w: 652, h: 652, fit: 'cover', round: false },
+      { t: 'box', radius: 0, x: 190, y: 570, w: 700, h: 700 },
+      { t: 'text', style: 'body', scale: 1.1, tone: 'white', x: M, y: 1350, w: W - 2 * M, text: 'LAST SEEN: around your neck.\nANSWERS TO: "silver".\nREWARD: compliments.' },
+      { t: 'text', style: 'label', align: 'center', x: 0, y: 1700, w: W, text: 'If found, keep it.' },
+    ],
+  },
+  hw_specimen: {
+    name: 'Radiographie', sub: 'Toile d\'araignée, étiquettes fléchées, chauves-souris', group: 'Fêtes',
+    build: () => [
+      { t: 'icon', name: 'web', x: -30, y: -30, w: 440, sw: 0.8, opacity: 0.6 },
+      { t: 'icon', name: 'bat', x: 760, y: 250, w: 170, opacity: 0.8 },
+      { t: 'icon', name: 'bat', x: 900, y: 400, w: 110, opacity: 0.5 },
+      { t: 'text', role: 'label', style: 'label', x: M, y: 430, w: W - 2 * M, text: 'Specimen N°031 · Oct 31' },
+      { t: 'text', role: 'title', style: 'title', x: M, y: 492, w: W - 2 * M, text: 'Do not\nopen after\nmidnight.' },
+      { t: 'image', role: 'photo', src: ph(0), x: 200, y: 880, w: 680, h: 680, fit: 'cover', round: false },
+      { t: 'tag', x: 330, y: 1000, dx: -150, dy: -60, text: 'Clasp' },
+      { t: 'tag', x: 560, y: 1470, dx: 120, dy: 170, text: '50 cm · cursed' },
+    ],
+  },
+  hw_trick: {
+    name: 'Trick or Treat', sub: 'Deux cartes pour le sondage d\'Instagram', group: 'Fêtes',
+    build: () => [
+      ...head({ label: 'October 31', title: 'Trick\nor treat?' }),
+      { t: 'box', x: M, y: 700, w: 420, h: 760 },
+      { t: 'rect', fill: 'white', radius: 32, x: 560, y: 700, w: 420, h: 760 },
+      { t: 'icon', name: 'pumpkin', x: 190, y: 880, w: 240, sw: 1.2 },
+      { t: 'icon', name: 'ghost', tone: 'black', x: 650, y: 880, w: 240, sw: 1.2 },
+      { t: 'text', style: 'body', tone: 'white', align: 'center', x: M, y: 1340, w: 420, text: 'TRICK' },
+      { t: 'text', style: 'body', tone: 'black', align: 'center', x: 560, y: 1340, w: 420, text: 'TREAT' },
+      { t: 'text', style: 'body', tone: 'grey', x: M, y: 1560, w: W - 2 * M, text: 'Vote with the sticker.\nResults tomorrow.' },
+    ],
+  },
+  jul_fireworks: {
+    name: 'Feu d\'artifice', sub: 'La photo dans un éclat, touches bleu et rouge', group: 'Fêtes',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'Bastille Day' },
+      { t: 'text', style: 'heavyline', x: 80, y: 340, w: 1000, text: '14.07' },
+      { t: 'icon', name: 'burst', x: 40, y: 610, w: 1000, sw: 0.22 },
+      { t: 'image', role: 'photo', src: ph(0), shape: 'circle', fit: 'cover', x: 350, y: 920, w: 380, h: 380 },
+      ...[[250, 760, 'blue'], [820, 760, 'red'], [200, 1420, 'red'], [860, 1430, 'blue'], [540, 640, 'blue'], [540, 1580, 'red']].map(([x, y, fill]) => ({ t: 'rect', fill, radius: 12, x, y, w: 24, h: 24 })),
+      { t: 'text', role: 'title', style: 'title', x: M, y: 1660, w: W - 2 * M, text: 'Shine like\nfireworks.' },
+    ],
+  },
+  jul_liberte: {
+    name: 'Liberté, égalité, silver', sub: 'Le jeu de mots en très gros, trait tricolore', group: 'Fêtes',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: '14 juillet' },
+      { t: 'text', style: 'heavyline', scale: 0.74, x: 80, y: 400, w: 1000, text: 'LIBERTÉ' },
+      { t: 'text', style: 'heavyline', scale: 0.74, x: 80, y: 620, w: 1000, text: 'ÉGALITÉ' },
+      { t: 'text', role: 'title', style: 'heavy', scale: 0.74, x: 80, y: 840, w: 1000, text: 'SILVER.' },
+      { t: 'image', role: 'photo', src: ph(0), x: 140, y: 1100, w: 800, h: 560, fit: 'cover', round: false },
+      { t: 'rect', fill: 'blue', x: M, y: 1730, w: 294, h: 12 },
+      { t: 'rect', fill: 'white', x: M + 294, y: 1730, w: 293, h: 12 },
+      { t: 'rect', fill: 'red', x: M + 587, y: 1730, w: 293, h: 12 },
+    ],
+  },
+  ny_receipt: {
+    name: 'Le ticket de l\'année', sub: 'Les chiffres de ton année sur un ticket', group: 'Fêtes',
+    build: () => {
+      const bars = []; let bx = 230;
+      [3, 1, 2, 1, 4, 1, 1, 3, 2, 1, 1, 2, 3, 1, 2, 4, 1, 1, 2, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2, 2, 1, 3, 1].forEach((g, i) => { bx += g * 8; bars.push({ t: 'rect', fill: 'black', x: bx, y: 1250, w: i % 3 ? 5 : 10, h: 150 }); });
+      return [
+        { t: 'rect', fill: 'white', x: 150, y: 260, w: 780, h: 1320 },
+        { t: 'text', style: 'bold', scale: 0.55, tone: 'black', align: 'center', x: 150, y: 340, w: 780, text: 'LOCO CLOTHINGS' },
+        { t: 'text', style: 'label', tone: 'black', align: 'center', x: 150, y: 430, w: 780, text: 'Receipt · 2026' },
+        { t: 'line', tone: 'black', dashed: true, x: 210, y: 520, w: 660 },
+        ...[['Parcels shipped', '312'], ['Countries', '11'], ['Necklaces', '208'], ['Sleepless nights', 'many']].flatMap(([k, v], i) => [
+          { t: 'text', style: 'body', tone: 'black', x: 210, y: 570 + i * 72, w: 460, text: k.toUpperCase() },
+          { t: 'text', style: 'body', tone: 'black', align: 'right', x: 630, y: 570 + i * 72, w: 240, text: v.toUpperCase() },
+        ]),
+        { t: 'line', tone: 'black', dashed: true, x: 210, y: 890, w: 660 },
+        { t: 'text', style: 'bold', scale: 0.5, tone: 'black', x: 210, y: 935, w: 400, text: 'THANK YOU' },
+        { t: 'text', style: 'bold', scale: 0.5, tone: 'black', align: 'right', x: 470, y: 935, w: 400, text: 'FOREVER' },
+        { t: 'line', tone: 'black', dashed: true, x: 210, y: 1050, w: 660 },
+        ...bars,
+        { t: 'text', style: 'label', tone: 'black', align: 'center', x: 150, y: 1460, w: 780, text: 'See you in 2027' },
+        { t: 'star', x: 505, y: 1660, w: 70 },
+      ];
+    },
+  },
+  ny_countdown: {
+    name: 'Compte à rebours du nouvel an', sub: 'Un énorme « 10 » et des confettis', group: 'Fêtes',
+    build: () => [
+      ...confettiBits(120, 560, 14, 3), ...confettiBits(1440, 1840, 14, 5),
+      { t: 'text', style: 'label', align: 'center', x: 0, y: TOP(), w: W, text: 'December 31 · 23:59' },
+      { t: 'text', style: 'heavy', scale: 2, align: 'center', x: 0, y: 600, w: W, text: '10' },
+      { t: 'text', style: 'label', align: 'center', x: 0, y: 1210, w: W, text: '9 · 8 · 7 · 6 · 5 · 4 · 3 · 2 · 1' },
+      { t: 'text', role: 'title', style: 'heavyline', scale: 0.5, align: 'center', x: 0, y: 1300, w: W, text: 'HAPPY 2027' },
+    ],
+  },
+  bday_candle: {
+    name: 'Anniversaire LOCO Clothings', sub: 'Le nombre d\'années en très grand, une flamme', group: 'Fêtes',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'Est. 2025' },
+      { t: 'icon', name: 'fire', x: 470, y: 400, w: 140, sw: 1.3 },
+      { t: 'text', style: 'heavyline', scale: 2.6, align: 'center', x: 0, y: 560, w: W, text: '1' },
+      { t: 'text', role: 'title', style: 'title', x: M, y: 1400, w: W - 2 * M, text: 'One year of\nLOCO Clothings.' },
+      { t: 'text', style: 'body', tone: 'grey', x: M, y: 1620, w: W - 2 * M, text: 'Thank you for every order,\nevery story, every share.' },
+    ],
+  },
+  black_friday: {
+    name: 'Black Friday tout en noir', sub: 'Texte presque invisible, sans promo', group: 'Fêtes',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', opacity: 0.18, x: M, y: TOP(), w: W - 2 * M, text: 'Black Friday' },
+      { t: 'text', role: 'title', style: 'title', scale: 1.15, tone: 'white', opacity: 0.09, x: M, y: titleY(), w: W - 2 * M, text: 'Everything\nis black\ntoday.' },
+      { t: 'text', style: 'body', tone: 'white', opacity: 0.09, x: M, y: 760, w: W - 2 * M, text: 'Even this text.' },
+      { t: 'image', role: 'photo', src: ph(0), x: 180, y: 900, w: 720, h: 720, fit: 'cover', round: false },
+      { t: 'shade', flat: true, x: 180, y: 900, w: 720, h: 720, a: 0.65 },
+      { t: 'text', style: 'label', tone: 'white', x: M, y: 1720, w: W - 2 * M, text: '(Turn up your brightness)' },
+    ],
+  },
+});
 TEMPLATES.product.group = TEMPLATES.shipping.group = TEMPLATES.payment.group = TEMPLATES.europe.group = TEMPLATES.free.group = 'Infos boutique';
 TEMPLATES.product.group = 'Produit';
 // Couvertures de stories à la une : un pictogramme au centre (Instagram rogne un rond au milieu de l'image)
@@ -855,7 +1036,7 @@ COVERS.forEach(([key, n, icon]) => {
   TEMPLATES[key] = { name: `À la une · ${n}`, sub: 'Couverture de story à la une', group: 'À la une', formats: ['square'],
     build: () => [{ t: 'icon', name: icon, x: 140, y: 140, w: 800, sw: 1.2 }] };
 });
-const TPL_GROUPS = ['À la une', 'Drops', 'Produit', 'Infos boutique', 'Communauté'];
+const TPL_GROUPS = ['À la une', 'Drops', 'Produit', 'Infos boutique', 'Communauté', 'Fêtes'];
 Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; T.formats = T.formats || ['story']; });
 TEMPLATES.free.formats = Object.keys(FORMATS);
 
@@ -975,6 +1156,7 @@ const PICTO_THEMES = (() => {
     ['Bijoux et vêtements', ['necklace', 'pendant', 'ring', 'earring', 'bracelet', 'watch', 'diamond', 'crown', 'tshirt', 'hoodie', 'cap', 'pants', 'sneaker', 'bag', 'cart']],
     ['Drops et nouveautés', ['sparkle', 'star5', 'fire', 'bolt', 'rocket', 'alarm', 'hourglass', 'calendar', 'clock', 'bell', 'key', 'infinity', 'flag', 'eye']],
     ['Infos et entretien', ['info', 'question', 'book', 'bulb', 'check', 'drop', 'wash', 'leaf', 'sun', 'moon', 'mirror', 'snow', 'tree']],
+    ['Fêtes', ['tree', 'gift', 'bow', 'ornament', 'snow', 'candle', 'burst', 'pumpkin', 'ghost', 'bat', 'web', 'moon', 'star5', 'sparkle']],
     ['Contact et réseaux', ['mail', 'phone', 'at', 'hashtag', 'link', 'search', 'play', 'music', 'mic']],
   ];
   const used = new Set(T.flatMap(([, k]) => k));
@@ -1053,6 +1235,15 @@ const GALLERY = {
       { n: 'Bouton avec flèche', make: () => ({ t: 'button', w: W - 2 * M, h: 110, text: 'Link in bio', arrow: true }) },
       { n: 'Bouton plein avec flèche', make: () => ({ t: 'button', w: 600, h: 110, text: 'Link in bio', arrow: true, filled: true }) },
       { n: 'Petit bouton', make: () => ({ t: 'button', w: 420, h: 90, text: 'Vote below' }) },
+    ]],
+    ['Fêtes', [
+      { n: 'Calendrier de l\'Avent', make: () => ({ t: 'advent', day: 1, w: 820 }) },
+      { n: 'Feu d\'artifice', make: () => ({ t: 'icon', name: 'burst', w: 700, sw: 0.3 }) },
+      { n: 'Nœud cadeau', small: true, make: () => ({ t: 'icon', name: 'bow', w: 260, sw: 2.4 }) },
+      { n: 'Point bleu', small: true, make: () => ({ t: 'rect', fill: 'blue', radius: 20, w: 40, h: 40 }) },
+      { n: 'Point rouge', small: true, make: () => ({ t: 'rect', fill: 'red', radius: 20, w: 40, h: 40 }) },
+      { n: 'Bande bleue', make: () => ({ t: 'rect', fill: 'blue', w: 294, h: 12 }) },
+      { n: 'Bande rouge', make: () => ({ t: 'rect', fill: 'red', w: 294, h: 12 }) },
     ]],
     ['Formes', [
       { n: 'Carré blanc', make: () => ({ t: 'rect', w: 400, h: 400, fill: 'white' }) },
@@ -1403,7 +1594,7 @@ function editor(root) {
     rows: { sides: 'x' }, partner: { sides: 'x' }, line: { sides: 'x' },
     button: { sides: 'xy' }, logos: { sides: 'xy' }, lockup: { sides: 'xy' }, box: { sides: 'xy', corners: 'free' },
     rect: { sides: 'xy', corners: 'free' }, shade: { sides: 'xy', corners: 'free' }, ticker: { sides: 'xy', corners: 'free' },
-    starphoto: { corners: 'ratio' }, badge: { corners: 'ratio' }, stamp: { corners: 'ratio' }, icon: { corners: 'ratio' }, polaroid: { corners: 'ratio' },
+    starphoto: { corners: 'ratio' }, badge: { corners: 'ratio' }, advent: { corners: 'ratio' }, stamp: { corners: 'ratio' }, icon: { corners: 'ratio' }, polaroid: { corners: 'ratio' },
     steps: { sides: 'x' }, tape: {}, tag: {},
   };
   const rsOf = (e) => (e.rot ? (RS[e.t]?.corners === 'ratio' ? { corners: 'ratio' } : {}) : e.t === 'line' && e.v ? { sides: 'y' } : RS[e.t] || {});
@@ -1493,7 +1684,7 @@ function editor(root) {
     switch (e.t) {
       case 'text': if (corner) { e.scale = +(((s.scale || 1) * f).toFixed(3)); e.w = Math.round(s.w * f); } else e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'line': if (e.v) { e.h = Math.round(nb.h); e.y = Math.round(s.y + oy); } else { e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); } break;
-      case 'starphoto': case 'badge': case 'stamp': case 'icon': case 'polaroid': e.w = Math.round(s.w * f); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
+      case 'starphoto': case 'badge': case 'advent': case 'stamp': case 'icon': case 'polaroid': e.w = Math.round(s.w * f); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'image': case 'box': case 'rect': case 'shade': case 'ticker': Object.assign(e, { x: Math.round(nb.x), y: Math.round(nb.y), w: Math.round(nb.w), h: Math.round(nb.h) }); break;
       case 'star': case 'circle': e.w = Math.round(s.w * f); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'arrow': e.w = Math.max(60, Math.round(s.w * f)); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
@@ -1703,7 +1894,7 @@ function editor(root) {
   const panelHead = (title) => h('div', { class: 'at-ph' },
     h('b', {}, title),
     h('button', { type: 'button', class: 'at-ib dark', title: 'Fermer', onclick: () => { panel = null; renderDrawer(); renderCtx(); phoneDone(); } }, ICON('x')));
-  const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text', 'rect', 'shade', 'ticker', 'tape', 'starphoto', 'tag', 'steps', 'polaroid', 'badge', 'stamp', 'icon'].includes(e.t);
+  const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text', 'rect', 'shade', 'ticker', 'tape', 'starphoto', 'tag', 'steps', 'polaroid', 'badge', 'advent', 'stamp', 'icon'].includes(e.t);
   function editPanel(e) { drawer.append(panelHead(elName(e)), contentSection(e)); }
   function posPanel(e) {
     drawer.append(panelHead('Position'),
@@ -2036,6 +2227,7 @@ function editor(root) {
     if (e.t === 'steps') items.push(editBtn('Modifier les étapes', 'list'));
     if (e.t === 'badge') items.push(editBtn('Texte'), toggle('Noir', Boolean(e.dark), () => { e.dark = !e.dark; }), toggle('Gras', Boolean(e.bold), () => { e.bold = !e.bold; }));
     if (e.t === 'stamp') items.push(editBtn('Texte'));
+    if (e.t === 'advent') items.push(sliderPop('Jour', () => e.day || 1, (v) => { e.day = v; }, 1, 24, 1, (v) => `Jour ${v}`));
     if (e.t === 'icon') {
       const pb = h('button', { type: 'button', class: 'at-tdrop', title: 'Changer de pictogramme', onclick: () => pop(pb, (p) => {
         p.classList.add('wide'); p.append(h('b', { class: 'at-pt' }, 'Pictogramme'), pictoGrid(e));
@@ -2170,7 +2362,7 @@ function editor(root) {
         field('Taille des étoiles', slider(() => e.s || 72, (v) => { e.s = v; }, 24, 160, 2))); break;
       case 'arrow': s.append(field('Direction', seg([['right', 'Droite'], ['down', 'Bas'], ['left', 'Gauche'], ['up', 'Haut']], e.dir || 'right', (v) => { e.dir = v; }))); break;
       case 'box': s.append(field('Arrondi des coins', slider(() => e.radius ?? 32, (v) => { e.radius = v; }, 0, 200, 2))); break;
-      case 'rect': s.append(field('Couleur', seg([['white', 'Blanc'], ['light', 'Gris clair'], ['grey', 'Gris'], ['black', 'Noir']], e.fill || 'white', (v) => { e.fill = v; })),
+      case 'rect': s.append(field('Couleur', seg([['white', 'Blanc'], ['light', 'Gris clair'], ['grey', 'Gris'], ['black', 'Noir'], ['blue', 'Bleu'], ['red', 'Rouge']], e.fill || 'white', (v) => { e.fill = v; })),
         field('Arrondi des coins', slider(() => e.radius || 0, (v) => { e.radius = v; }, 0, 400, 2))); break;
       case 'shade': s.append(field('Type', seg([[false, 'Dégradé'], [true, 'Voile uni']], Boolean(e.flat), (v) => { e.flat = v; })),
         ...(e.flat ? [] : [check(e, 'up', 'Sombre en haut (au lieu d\'en bas)')]),
@@ -2207,6 +2399,7 @@ function editor(root) {
           field('Espace entre les étapes', slider(() => e.gap || 250, (v) => { e.gap = v; }, 140, 400, 5)));
         break;
       }
+      case 'advent': s.append(field('Case du jour', slider(() => e.day || 1, (v) => { e.day = v; }, 1, 24, 1, (v) => `${v}`)), h('p', { class: 'at-hint' }, 'Les jours d\'avant sont barrés, la case du jour est blanche avec une étoile.')); break;
       case 'badge': s.append(field('Texte', textIn(e, 'text', { max: 8 })), check(e, 'dark', 'Badge noir'), check(e, 'bold', 'Texte en gras')); break;
       case 'stamp': s.append(field('Texte qui tourne', textIn(e, 'text', { max: 30 }))); break;
       case 'icon': s.append(field('Pictogramme', pictoGrid(e)), field('Couleur', seg([[undefined, 'Blanc'], ['black', 'Noir']], e.tone, (v) => { e.tone = v; })),
