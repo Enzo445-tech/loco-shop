@@ -976,3 +976,4 @@ html.relay-open { overflow: hidden; }
   .lg-intro + .lg-sec { border-top: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); padding-top: 30px; }
 }
 .lg-toc li::before { content: none !important; }
+.legal-page .rich > .lg-wrap:first-child { margin-top: 26px; }

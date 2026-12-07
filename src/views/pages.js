@@ -328,7 +328,13 @@ export function faqHtml(body) {
 // numéro à part, « Last updated » en petit sous le titre. Le texte enregistré n'est pas modifié (mise en page seulement).
 const stripTags = (x) => String(x).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 export function legalHtml(body) {
-  const parts = String(body || '').replace(isEmptyP, '').split(/<h2>/i);
+  let src = String(body || '').replace(isEmptyP, '');
+  // Pages écrites avec des paragraphes en gras comme titres (AI Disclosure, Holiday…) :
+  // un paragraphe entièrement en gras, court et sans point final = un titre.
+  if (!/<h2[\s>]/i.test(src)) {
+    src = src.replace(/<p>\s*<strong>([^<]{1,70})<\/strong>\s*<\/p>/gi, (all, t) => (/[.!?:]\s*$/.test(t) ? all : `<h2>${t.trim()}</h2>`));
+  }
+  const parts = src.split(/<h2>/i);
   if (parts.length < 4) return null;
   let intro = parts.shift().trim(), updated = '';
   intro = intro.replace(/^<p>\s*<em>(Last updated[^<]*)<\/em>\s*<\/p>/i, (_, t) => { updated = t; return ''; }).trim();
