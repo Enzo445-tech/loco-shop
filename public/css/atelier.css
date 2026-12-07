@@ -542,3 +542,4 @@
 .atl .atl-row.open .atl-tpl[data-fmt="square"] { width: var(--th); }
 .atl .atl-tag { padding: 0; background: none; }
 @media (max-width: 760px) { .atl .atl-tpl { --th: 180px; } }
+.at-hint { margin: 6px 0 12px; color: #8a8a8a; font-size: 12.5px; line-height: 1.45; }
