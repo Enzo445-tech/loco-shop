@@ -38,8 +38,11 @@ button,input,textarea{font:inherit}button{color:inherit;cursor:pointer;touch-act
 button:disabled{cursor:not-allowed;opacity:.45}
 .text-button{padding:0;border:0;color:var(--accent);background:none;font-size:12px;font-weight:550}.text-button.danger{color:var(--danger)}
 
-.home-shell{max-width:none;height:calc(100dvh - var(--kb-h,0px));display:grid;grid-template-columns:88px minmax(0,1fr);padding:0}
-.hn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:max(16px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));border-right:1px solid var(--border)}
+.home-shell{max-width:none;height:calc(100dvh - var(--kb-h,0px));display:grid;grid-template-columns:minmax(0,1fr);padding:0}
+.hn{display:none}body.with-nav{padding-left:88px}body.with-nav .hn{display:flex;position:fixed;left:0;top:0;bottom:0;width:88px;z-index:40;background:var(--bg)}body.with-nav .back-home{display:none}
+.ph-head{align-items:flex-end;margin-bottom:18px}.ph-head h1{font-size:25px;font-weight:700;letter-spacing:-.02em}.ph-head p{margin:4px 0 0;color:var(--muted);font-size:13.5px}.ph-head .ph-r{margin-left:auto;display:flex;gap:8px}
+body.with-nav .app-shell.page{max-width:none;padding-left:28px;padding-right:28px}
+.hn{flex-direction:column;align-items:center;gap:6px;padding:max(16px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));border-right:1px solid var(--border)}
 .home-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:11px;color:#0e0e0e;background:#fff;margin-bottom:16px}.home-mark svg{width:44px;height:44px;display:block}
 .hn-item{width:70px;padding:11px 0 9px;border:0;border-radius:12px;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:550;-webkit-tap-highlight-color:transparent}
 .hn-item svg{width:23px;height:23px}.hn-item.on{background:var(--soft);color:var(--text)}.hn-item:active{background:var(--soft)}
@@ -74,7 +77,7 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .hx-gap{flex:1;min-height:18px}
 .hx-done{flex:1;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;color:var(--muted);font-size:13px}.hx-done .done-badge{margin-bottom:6px}.hx-done strong{color:var(--text);font-size:17px}
 @media(max-width:900px){.hm-wrap{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.hx-items,.hx-dl,.hx-gap{display:none}.hx{padding:16px 18px;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px}.hx-lb{grid-column:1}.hx-num{font-size:30px;margin:6px 0 2px;grid-column:1}.hx-who{grid-column:1}.hx-start{grid-column:2;grid-row:1/4;margin:0;padding:0 26px}}
-@media(max-width:700px){.home-shell{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:auto;min-height:100dvh}.hn{flex-direction:row;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 10px 8px;border-right:0;border-bottom:1px solid var(--border)}.hn .spacer,.home-version{display:none}.home-mark{margin:0;width:36px;height:36px}.home-mark svg{width:36px;height:36px}.hn-item{width:auto;padding:8px 10px}.home-me{margin:0}.hm{padding:14px}.hm-head{flex-wrap:wrap}.hm-sync{margin-left:0}.hq-t{display:none}.hs-stat{padding:12px}.hs-stat b{font-size:22px}.hq{min-height:300px}}
+@media(max-width:700px){body.with-nav{padding-left:0}body.with-nav .hn{position:sticky;top:auto;bottom:auto;width:auto}.home-shell{height:auto;min-height:100dvh}.hn{flex-direction:row;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 10px 8px;border-right:0;border-bottom:1px solid var(--border)}.hn .spacer,.home-version{display:none}.home-mark{margin:0;width:36px;height:36px}.home-mark svg{width:36px;height:36px}.hn-item{width:auto;padding:8px 10px}.home-me{margin:0}.hm{padding:14px}.hm-head{flex-wrap:wrap}.hm-sync{margin-left:0}.hq-t{display:none}.hs-stat{padding:12px}.hs-stat b{font-size:22px}.hq{min-height:300px}}
 
 .form-section{padding:20px 22px;border-bottom:1px solid var(--border)}.form-section:last-child{border-bottom:0}
 .section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -108,6 +111,20 @@ input:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0
 
 #import-screen{height:calc(100dvh - var(--kb-h,0px));display:flex;flex-direction:column}
 .carrier-workspace{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.lab-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}.lab-wrap>.carrier-workspace{min-width:0}
+.lab-wrap.busy{grid-template-columns:minmax(0,1fr)}.lab-wrap.busy .lab-side{display:none}
+.lab-side{display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--panel);overflow:auto}
+.lab-sec{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.lab-stp{display:flex;gap:12px;align-items:flex-start}.lab-stp i{width:26px;height:26px;border-radius:50%;border:1.5px solid #3a3a40;display:grid;place-items:center;font:600 12px "Roboto Mono",ui-monospace,monospace;font-style:normal;flex:none;color:var(--muted)}.lab-stp:first-of-type i{background:#fff;color:#111;border-color:#fff}
+.lab-stp b{display:block;font-size:14px}.lab-stp small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.lab-recent{display:grid}.lab-rec{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #212125;font-size:13px}.lab-rec>span{flex:1;min-width:0}.lab-rec b{display:block;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lab-rec small{display:block;color:var(--muted);font-size:12px}
+.lab-rec .lab-th{width:30px;height:42px;flex:none;border-radius:3px;background:#fff;object-fit:contain}.lab-rec button{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;border-radius:9px;background:var(--soft);color:#ccc}.lab-rec button .i{width:17px;height:17px}
+.lab-none{color:var(--muted);font-size:13px}
+#carrier-upload-stage{padding:0}#carrier-drop-zone{border-color:#34343a;background:#131315;border-radius:12px;cursor:pointer}#carrier-drop-zone .dz-ic{display:grid;place-items:center;width:64px;height:64px;border-radius:16px;background:var(--soft);margin-bottom:10px}#carrier-drop-zone .dz-ic .i{width:28px;height:28px;margin:0;color:var(--text)}
+#carrier-drop-zone h2{font-size:20px}#carrier-drop-zone p{font-size:13.5px}#carrier-drop-zone .primary-button{margin-top:6px;height:46px;padding:0 22px}
+body.with-nav #import-screen{max-width:none;padding-left:28px;padding-right:28px}
+#import-screen:has(#carrier-upload-stage:not([hidden])) .carrier-workspace{border:0;background:none}
+@media(max-width:900px){.lab-wrap{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.lab-side{max-height:240px}}
 .carrier-stage{flex:1;min-height:0;padding:16px}
 .carrier-drop-zone{height:100%;display:grid;place-content:center;justify-items:center;gap:6px;padding:32px;text-align:center}
 .carrier-drop-zone .i{width:26px;height:26px;margin-bottom:6px;color:var(--muted)}
@@ -121,6 +138,7 @@ input:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0
 .carrier-editor-scroll{place-items:center}
 .carrier-result-stage{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 24px;background:var(--desk)}
 .carrier-preview-header,.carrier-result-meta,.carrier-result-actions{width:100%;max-width:720px;margin-inline:auto}
+.carrier-result-actions{justify-content:flex-start;gap:10px}.carrier-result-actions #print-carrier{margin-left:auto}
 .carrier-label-viewport{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding:8px}
 .carrier-result-meta{margin-top:8px;color:var(--muted);text-align:center;font-size:12px}
 @media(max-width:900px){.crop-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.crop-side{overflow:visible}.crop-side .carrier-instruction{display:none}.crop-prepare{margin-top:0}}
@@ -175,6 +193,7 @@ input,textarea{font-size:16px}input{height:44px}.dpi-field input{height:36px}
 @media print {
   html, body { width: var(--print-width,150mm) !important; height: var(--print-height,100mm) !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
   body > *:not(#print-stage) { display: none !important; }
+  body { padding: 0 !important; }
   #print-stage { display: block !important; width: var(--print-width,150mm) !important; height: var(--print-height,100mm) !important; margin: 0 !important; padding: 0 !important; }
   .print-page { position: relative !important; width: var(--print-width,150mm) !important; height: var(--print-height,100mm) !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
   .print-page > .printable-label { position: relative !important; left: 0 !important; top: 0 !important; width: var(--print-width,150mm) !important; height: var(--print-height,100mm) !important; margin: 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; zoom: 1 !important; }
@@ -253,15 +272,15 @@ body:not(.test-mode) .test-only{display:none!important}
 .diag-list strong{display:block;font-size:13.5px}.diag-list span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
 .scan-test{display:grid;gap:6px;margin-top:14px;padding:14px 16px;border:1.5px dashed var(--border);border-radius:12px}.scan-test.ok{border-color:var(--ok)}.scan-test.warn{border-color:#d08a00}
 .scan-test code{font:600 15px ui-monospace,Menlo,monospace;min-height:20px;overflow-wrap:anywhere}
-.prefs{display:grid;grid-template-columns:236px minmax(0,1fr);gap:22px;max-width:1120px;margin:0 auto;align-items:start}
+.prefs{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;max-width:1180px;margin:0;align-items:start}
 .prefs-nav{position:sticky;top:max(12px,env(safe-area-inset-top));display:grid;gap:2px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
 .pn-item{display:flex;align-items:center;gap:11px;min-height:40px;padding:6px 10px;border:0;border-radius:9px;background:none;color:var(--text);font-size:14px;font-weight:550;text-align:left;-webkit-tap-highlight-color:transparent}
 .pn-item:active{background:var(--soft)}
 .pn-ico{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:7px;background:#0e0e0e;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.pn-ico svg{width:17px;height:17px}
-.pn-item[aria-current="page"]{background:var(--text);color:var(--panel)}.pn-item[aria-current="page"] .pn-ico{background:var(--panel);color:var(--text)}
+.pn-item{color:#b8b8be}.pn-item[aria-current="page"]{background:#26262b;color:#fff}.pn-ico{background:none;box-shadow:none;color:var(--muted)}.pn-item[aria-current="page"] .pn-ico{color:#fff}
 .prefs-body{min-width:0}
 .pane{display:grid;gap:16px;padding-bottom:calc(28px + var(--kb-h,0px))}
-.pane-title{margin:6px 0 0;font-size:24px;font-weight:700;letter-spacing:-.02em}
+.pane-title{margin:2px 0 0;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .pane:not([data-pane="general"]) .card>h2:first-child{display:none}
 @media(max-width:760px){.prefs{grid-template-columns:1fr;gap:14px}.prefs-nav{position:static;display:flex;overflow-x:auto;scrollbar-width:none;padding:6px}.prefs-nav::-webkit-scrollbar{display:none}.pn-item{flex:none;white-space:nowrap}}
 .boot{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:var(--bg);transition:opacity .4s var(--ease),visibility .4s;-webkit-tap-highlight-color:transparent}
@@ -293,6 +312,20 @@ body:not(.test-mode) .test-only{display:none!important}
 .empty{display:grid;justify-items:center;gap:10px;padding:56px 20px;border:1.5px dashed var(--border);border-radius:16px;color:var(--muted);text-align:center}
 .empty strong{color:var(--text);font-size:15px}
 
+.ck{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:14px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+.ck div{padding:13px 18px;border-left:1px solid var(--border)}.ck div:first-child{border-left:0}.ck b{display:block;font:600 24px "Roboto Mono",ui-monospace,Menlo,monospace}.ck span{color:var(--muted);font-size:12.5px}
+.ctb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.ctb .search{flex:1;min-width:200px;max-width:440px}
+.ctbl{border:1px solid var(--border);border-radius:14px;background:var(--panel);overflow:hidden;margin-bottom:calc(24px + var(--kb-h,0px))}
+.ctr{display:grid;grid-template-columns:52px minmax(0,1.6fr) minmax(0,1.1fr) 150px 70px 64px 86px;align-items:center;gap:14px;padding:0 16px;min-height:66px;border-top:1px solid #212125;font-size:13.5px}
+.ctr.hd{min-height:40px;border-top:0;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#6f6f75;font-weight:600}
+.ctr>span{min-width:0}.ctr b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctr small{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctr .mono{font-family:"Roboto Mono",ui-monospace,Menlo,monospace;color:#b8b8be;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.cph{width:44px;height:44px;border-radius:9px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#888}.cph img{width:100%;height:100%;object-fit:contain}.cph .i{width:18px;height:18px}
+.cmiss{color:#ff8f8f;font-size:12.5px}.cpill{display:inline-block;font-size:11.5px;font-weight:600;border-radius:6px;padding:3px 7px;background:#3d1717;color:#ff8f8f}.cpill.amb{background:#3a2c0d;color:#f3c46b}.cpill.mut{background:var(--soft);color:var(--muted)}
+.cact{display:flex;gap:6px;justify-content:flex-end}.cact button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:9px;background:var(--soft);color:#ccc}.cact button:active{background:var(--border)}.cact .i{width:17px;height:17px}
+.ctbl .empty{border:0;border-radius:0}
+@media(max-width:900px){.ctr{grid-template-columns:48px minmax(0,1fr) 120px 60px 80px;gap:12px}.ctr>.c-ref,.ctr>.c-w{display:none}}
+@media(max-width:640px){.ck{grid-template-columns:1fr 1fr}.ck div:nth-child(3){border-left:0}.ck div:nth-child(n+3){border-top:1px solid var(--border)}.ctr{grid-template-columns:44px minmax(0,1fr) 80px}.ctr>.c-bc,.ctr>.c-st{display:none}}
 .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding-bottom:calc(24px + var(--kb-h,0px))}
 .pcard{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--panel);animation:cardIn .3s var(--ease) both;animation-delay:calc(min(var(--i,0),10)*30ms)}
 .pimg{height:120px;display:grid;place-items:center;padding:8px;background:#fff;border-bottom:1px solid var(--border);color:var(--muted)}.pimg img{width:100%;height:100%;min-height:0;object-fit:contain;display:block}.pimg .i{width:28px;height:28px;opacity:.5}
@@ -460,8 +493,7 @@ body:not(.test-mode) .test-only{display:none!important}
       <a class="primary-button" href="./login">Se connecter</a>
     </div>
   </main>
-  <main id="home-screen" class="app-shell home-shell" data-screen-id="home">
-    <nav class="hn" aria-label="Menu">
+  <nav id="side-nav" class="hn" aria-label="Menu">
       <span class="home-mark"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg></span>
       <button id="open-prep" class="hn-item on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8l-8-4.5L4 8v8.5L12 21l8-4.5z"/><path d="M4 8l8 4.5L20 8M12 12.5V21M8 5.8l8 4.5"/></svg><span>File</span></button>
       <button id="open-labels" class="hn-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 9.5h6M6.5 13h4M6.5 15.5h8"/><rect x="15" y="8" width="3.5" height="3" rx=".5" fill="currentColor"/></svg><span>Étiquette</span></button>
@@ -471,6 +503,7 @@ body:not(.test-mode) .test-only{display:none!important}
       <button id="home-me" class="home-me" type="button" hidden aria-label="Profil connecté"></button>
       <button id="home-version" class="home-version" type="button" aria-label="Version de l’application et nouveautés"></button>
     </nav>
+  <main id="home-screen" class="app-shell home-shell" data-screen-id="home">
     <section class="hm" aria-label="Accueil">
       <header class="hm-head"><div><h1 id="home-hello">Bonjour</h1><p id="home-sub">Chargement des commandes…</p></div><button type="button" id="hs-sync" class="hm-sync" data-go="sync"></button></header>
       <div class="hm-wrap">
@@ -490,14 +523,15 @@ body:not(.test-mode) .test-only{display:none!important}
 
 
   <main id="import-screen" class="app-shell" data-screen-id="import" hidden>
-    <header class="app-header">
+    <header class="app-header ph-head">
       <button class="btn-icon back-home" type="button" aria-label="Accueil" title="Accueil"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button>
-      <h1>Étiquette transporteur</h1>
+      <div><h1>Étiquette seule</h1><p>Importer, recadrer et imprimer une étiquette faite ailleurs</p></div><div class="ph-r"><span class="pill">Format 10 × 15</span></div>
     </header>
+    <div id="lab-wrap" class="lab-wrap">
     <section class="carrier-workspace">
       <div id="carrier-upload-stage" class="carrier-stage">
         <input id="carrier-input" type="file" accept="application/pdf,.pdf,image/png,image/jpeg,.jpg,.jpeg" hidden>
-        <div id="carrier-drop-zone" class="carrier-drop-zone"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg><h2>Importez votre étiquette</h2><p>PDF, PNG ou JPEG</p><button id="choose-carrier" class="primary-button" type="button">Choisir un fichier</button></div>
+        <div id="carrier-drop-zone" class="carrier-drop-zone"><span class="dz-ic"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></span><h2>Dépose ton étiquette ici</h2><p>PDF, PNG ou JPEG · ou touche pour choisir un fichier</p><button id="choose-carrier" class="primary-button" type="button">Choisir un fichier</button></div>
       </div>
       <div id="carrier-crop-stage" class="carrier-stage crop-layout" hidden>
         <div class="crop-main">
@@ -516,15 +550,24 @@ body:not(.test-mode) .test-only{display:none!important}
         <div class="preview-header carrier-preview-header"><h2>Aperçu</h2><span class="orientation">100 × 150 mm</span></div>
         <div id="carrier-label-viewport" class="carrier-label-viewport"><article id="carrier-label" class="carrier-label printable-label" aria-label="Aperçu de l’étiquette 100 par 150 millimètres"><img id="carrier-result-image" alt="Étiquette préparée"></article></div>
         <p id="carrier-result-meta" class="carrier-result-meta"></p>
-        <div class="actions carrier-result-actions"><button id="modify-carrier-crop" class="secondary-button" type="button">Modifier le cadrage</button><button id="print-carrier" class="primary-button" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg>Imprimer<kbd>⌘P</kbd></button></div>
+        <div class="actions carrier-result-actions"><button id="new-carrier" class="secondary-button" type="button">Nouvelle étiquette</button><button id="modify-carrier-crop" class="secondary-button" type="button">Modifier le cadrage</button><button id="print-carrier" class="primary-button" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg>Imprimer<kbd>⌘P</kbd></button></div>
       </div>
     </section>
+    <aside class="lab-side" aria-label="Aide et dernières étiquettes">
+      <span class="lab-sec">Comment ça marche</span>
+      <div class="lab-stp"><i>1</i><span><b>Importer</b><small>Le PDF du transporteur ou une photo</small></span></div>
+      <div class="lab-stp"><i>2</i><span><b>Recadrer</b><small>Le cadre se place tout seul sur l’étiquette</small></span></div>
+      <div class="lab-stp"><i>3</i><span><b>Imprimer</b><small>Au format 10 × 15 de ton imprimante</small></span></div>
+      <span class="lab-sec" style="margin-top:10px">Dernières étiquettes</span>
+      <div id="lab-recent" class="lab-recent"><span class="lab-none">Aucune pour l’instant.</span></div>
+    </aside>
+    </div>
   </main>
 
   <main id="settings-screen" class="app-shell page" data-screen-id="settings" hidden>
-    <header class="app-header">
+    <header class="app-header ph-head">
       <button class="btn-icon back-home" type="button" aria-label="Accueil" title="Accueil"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button>
-      <h1>Paramètres</h1>
+      <div><h1>Réglages</h1><p>Préparation, boutique, étiquettes, clavier et sons</p></div>
     </header>
     <div class="prefs">
       <nav class="prefs-nav" aria-label="Catégories de réglages">
@@ -650,14 +693,13 @@ body:not(.test-mode) .test-only{display:none!important}
   </main>
 
   <main id="catalog-screen" class="app-shell page" data-screen-id="catalog" hidden>
-    <header class="app-header">
+    <header class="app-header ph-head">
       <button class="btn-icon back-home" type="button" aria-label="Accueil" title="Accueil"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button>
-      <h1>Catalogue</h1><span class="spacer"></span>
+      <div><h1>Catalogue</h1><p>Les articles de la boutique et leurs codes-barres</p></div>
     </header>
-    <div class="page-body wide">
-      <div class="toolbar"><input id="catalog-search" class="search" type="search" autocomplete="off" data-enter="next" placeholder="Rechercher un produit ou un SKU"><span id="catalog-count" class="inline-note"></span></div>
-      <div id="product-grid" class="product-grid"></div>
-    </div>
+    <div id="catalog-kpis" class="ck"></div>
+    <div class="ctb"><input id="catalog-search" class="search" type="search" autocomplete="off" data-enter="next" placeholder="Rechercher un article, une référence ou un code"><div class="seg" id="catalog-filter"><button type="button" data-f="" aria-pressed="true">Tous</button><button type="button" data-f="nocode" aria-pressed="false">Sans code-barres</button><button type="button" data-f="noweight" aria-pressed="false">Sans poids</button></div><span id="catalog-count" class="inline-note"></span></div>
+    <div id="product-grid" class="ctbl"></div>
   </main>
 
   <main id="prep-screen" class="app-shell page" data-screen-id="prep" hidden>
@@ -849,6 +891,10 @@ body:not(.test-mode) .test-only{display:none!important}
       } else if (!show) screen.hidden = true;
     });
     document.body.dataset.screen = name;
+    document.body.classList.toggle('with-nav', ['home', 'catalog', 'settings', 'import'].includes(name));
+    const NAVON = { home: 'open-prep', import: 'open-labels', catalog: 'open-catalog', settings: 'open-settings' };
+    document.querySelectorAll('#side-nav .hn-item').forEach((b) => b.classList.toggle('on', b.id === NAVON[name]));
+    syncLabWrap();
     window.scrollTo(0, 0);
     if (name === 'import' && !el.carrierResultStage.hidden) requestAnimationFrame(fitCarrierPreview);
     document.dispatchEvent(new CustomEvent('postmark:screen', { detail: name }));
@@ -869,7 +915,7 @@ body:not(.test-mode) .test-only{display:none!important}
 
   function resetCarrierWorkflow() {
     clearCarrierSource();
-    el.carrierUploadStage.hidden = false;
+    el.carrierUploadStage.hidden = false; syncLabWrap();
     el.carrierCropStage.hidden = true;
     el.carrierResultStage.hidden = true;
     el.carrierRenderStatus.textContent = '';
@@ -887,7 +933,7 @@ body:not(.test-mode) .test-only{display:none!important}
       return;
     }
     clearCarrierSource();
-    el.carrierUploadStage.hidden = true;
+    el.carrierUploadStage.hidden = true; syncLabWrap();
     el.carrierCropStage.hidden = false;
     el.carrierResultStage.hidden = true;
     $('carrier-filename').textContent = file.name;
@@ -1195,6 +1241,7 @@ body:not(.test-mode) .test-only{display:none!important}
     printImage.src = carrierState.preparedDataUrl;
     if (printImage.decode) await printImage.decode().catch(() => {});
     document.body.dataset.printTarget = 'carrier';
+    saveRecentLabel(carrierState.fileName, carrierState.preparedDataUrl);
     requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   }
 
@@ -1235,7 +1282,61 @@ body:not(.test-mode) .test-only{display:none!important}
     }
   }
 
-  function openLabelOnly() { showScreen('import'); if (!carrierState) chooseCarrier(); }
+  function openLabelOnly() { showScreen('import'); renderRecentLabels(); }
+  function syncLabWrap() { const w = $('lab-wrap'); if (w && el.carrierUploadStage) w.classList.toggle('busy', el.carrierUploadStage.hidden); }
+
+  /* Dernières étiquettes imprimées (gardées sur l'iPad, 6 au plus) : réimpression en un toucher */
+  const RECENT = { db: null };
+  function recentDb() {
+    if (RECENT.db) return RECENT.db;
+    RECENT.db = new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('indisponible'));
+      const r = indexedDB.open('postmark-labels', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('recent', { keyPath: 'id' });
+      r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+    });
+    RECENT.db.catch(() => { RECENT.db = null; });
+    return RECENT.db;
+  }
+  async function recentAll() {
+    try { const db = await recentDb(); return await new Promise((res) => { const q = db.transaction('recent').objectStore('recent').getAll(); q.onsuccess = () => res((q.result || []).sort((a, b) => b.at - a.at)); q.onerror = () => res([]); }); } catch (_) { return []; }
+  }
+  async function saveRecentLabel(name, url) {
+    try {
+      const db = await recentDb(); const list = await recentAll();
+      const same = list.find((x) => x.url === url);
+      const tx = db.transaction('recent', 'readwrite'); const st = tx.objectStore('recent');
+      if (same) st.delete(same.id);
+      st.put({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: name || 'Étiquette', at: Date.now(), url });
+      list.filter((x) => x !== same).slice(5).forEach((x) => st.delete(x.id));
+      await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; });
+    } catch (_) { /* pas grave */ }
+    renderRecentLabels();
+  }
+  function recentWhen(t) {
+    const d = new Date(t); const now = new Date(); const hm = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(now) - day(d)) / 864e5);
+    return diff === 0 ? `Aujourd’hui ${hm}` : diff === 1 ? `Hier ${hm}` : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${hm}`;
+  }
+  const escH = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  async function renderRecentLabels() {
+    const box = $('lab-recent'); if (!box) return;
+    const list = await recentAll();
+    box.innerHTML = list.length ? list.map((x) => `<div class="lab-rec" data-id="${escH(x.id)}"><img class="lab-th" src="${escH(x.url)}" alt=""><span><b>${escH(x.name)}</b><small>${escH(recentWhen(x.at))}</small></span><button type="button" data-act="reprint" aria-label="Réimprimer" title="Réimprimer"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg></button></div>`).join('') : '<span class="lab-none">Aucune pour l’instant.</span>';
+  }
+  $('lab-recent').addEventListener('click', async (e) => {
+    const row = e.target.closest('.lab-rec'); if (!row) return;
+    const x = (await recentAll()).find((r) => r.id === row.dataset.id); if (!x) return;
+    const art = document.createElement('article'); art.className = 'carrier-label printable-label';
+    const img = document.createElement('img'); img.alt = 'Étiquette'; img.src = x.url; art.append(img);
+    if (img.decode) await img.decode().catch(() => {});
+    setPrintFormat(100, 150);
+    $('print-stage').replaceChildren(makePrintPage(art));
+    document.body.dataset.printTarget = 'carrier';
+    saveRecentLabel(x.name, x.url);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  });
 
   $('open-labels').addEventListener('click', openLabelOnly);
   document.querySelectorAll('.back-home').forEach((button) => button.addEventListener('click', () => showScreen('home')));
@@ -1245,6 +1346,7 @@ body:not(.test-mode) .test-only{display:none!important}
   ['dragenter', 'dragover'].forEach((name) => el.carrierDropZone.addEventListener(name, (event) => { event.preventDefault(); el.carrierDropZone.classList.add('drag-over'); }));
   ['dragleave', 'drop'].forEach((name) => el.carrierDropZone.addEventListener(name, (event) => { event.preventDefault(); el.carrierDropZone.classList.remove('drag-over'); }));
   el.carrierDropZone.addEventListener('drop', (event) => acceptCarrier(event.dataTransfer.files[0]));
+  el.carrierDropZone.addEventListener('click', (event) => { if (!event.target.closest('button')) chooseCarrier(); });
   el.carrierSelectionLayer.addEventListener('pointerdown', beginCarrierSelection);
   el.carrierSelectionLayer.addEventListener('pointermove', moveCarrierSelection);
   el.carrierSelectionLayer.addEventListener('pointerup', endCarrierSelection);
@@ -1265,6 +1367,7 @@ body:not(.test-mode) .test-only{display:none!important}
   el.carrierPrepare.addEventListener('click', prepareCarrier);
   $('modify-carrier-crop').addEventListener('click', modifyCarrierCrop);
   $('print-carrier').addEventListener('click', startCarrierPrint);
+  $('new-carrier').addEventListener('click', () => { resetCarrierWorkflow(); renderRecentLabels(); });
   document.addEventListener('keydown', (event) => {
     if (!event.metaKey) return;
     if (event.key.toLowerCase() === 'p' && document.body.dataset.screen === 'import' && !el.carrierResultStage.hidden) { event.preventDefault(); startCarrierPrint(); }
@@ -1978,31 +2081,39 @@ body:not(.test-mode) .test-only{display:none!important}
 
   /* ---------- Catalogue (lecture seule : les produits se gèrent dans l'admin de la boutique) ---------- */
   function barcodeSvg(p, opts) { try { return BC.label(p.barcode || p.sku, 60, 18, opts); } catch (_) { return '<span class="inline-note">Code-barres indisponible</span>'; } }
+  const hasW = (p) => Number.isFinite(p.weight) && p.weight > 0;
   function renderCatalog() {
-    const q = lc(ui.filter);
-    const list = state.products.filter((p) => !q || [p.name, p.variant, p.sku, p.barcode].some((v) => lc(v).includes(q)));
-    $('catalog-count').textContent = state.products.length ? `${list.length} produit${list.length > 1 ? 's' : ''}` : '';
+    const all = state.products;
+    const q = lc(ui.filter); const f = ui.catFilter || '';
+    const list = all.filter((p) => (!q || [p.name, p.variant, p.sku, p.barcode].some((v) => lc(v).includes(q)))
+      && (f !== 'nocode' || !EAN13.valid(p.barcode)) && (f !== 'noweight' || !hasW(p)));
+    const kp = [[all.length, 'Variantes'], [all.filter((p) => EAN13.valid(p.barcode)).length, 'Avec code-barres'], [all.filter((p) => !hasW(p)).length, 'Sans poids'], [all.filter((p) => p.stock === 0).length, 'Épuisées']];
+    $('catalog-kpis').innerHTML = kp.map(([n, t]) => `<div><b>${all.length ? n : '–'}</b><span>${t}</span></div>`).join('');
+    $('catalog-count').textContent = (q || f) && all.length ? `${list.length} résultat${list.length > 1 ? 's' : ''}` : '';
+    document.querySelectorAll('#catalog-filter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
     const grid = $('product-grid');
-    if (!state.products.length) {
-      grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><strong>${state.ready ? 'Aucun produit' : 'Chargement…'}</strong>${state.ready ? '<span>Les produits se créent dans l’admin de la boutique (Produits). Ils apparaissent ici à la prochaine mise à jour.</span>' : ''}</div>`;
+    const head = '<div class="ctr hd"><span></span><span>Article</span><span class="c-ref">Référence</span><span class="c-bc">Code-barres</span><span class="c-w">Poids</span><span class="c-st">Stock</span><span></span></div>';
+    if (!all.length) {
+      grid.innerHTML = `<div class="empty"><strong>${state.ready ? 'Aucun produit' : 'Chargement…'}</strong>${state.ready ? '<span>Les produits se créent dans l’admin de la boutique (Produits). Ils apparaissent ici à la prochaine mise à jour.</span>' : ''}</div>`;
       return;
     }
-    if (!list.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><strong>Aucun résultat</strong></div>'; return; }
-    grid.innerHTML = list.map((p, i) => `
-      <article class="pcard" style="--i:${i}" data-id="${esc(p.id)}">
-        <div class="pimg">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="${esc(label(p))}" loading="lazy">` : ICO('image')}</div>
-        <div class="pbody"><div class="pname">${esc(p.name)}${p.active ? '' : ' <span class="pill">Masqué</span>'}</div><div class="pvar">${p.variant ? esc(p.variant) : '<span style="opacity:.5">Sans variante</span>'}</div><div class="pprice">${eur.format(p.price)}${Number.isFinite(p.weight) && p.weight ? ` <span class="pweight">· ${fmtG(p.weight)}</span>` : ' <span class="pweight missing">· poids ?</span>'}</div>${p.sku ? `<div class="pvar">${esc(p.sku)}</div>` : ''}</div>
-        <div class="pbarcode">${barcodeSvg(p, { height: 56 })}</div>
-        <div class="pactions">
-          <button class="text-button" type="button" data-act="download">${ICO('download')}Télécharger</button>
-          <button class="text-button" type="button" data-act="print">${ICO('print')}Imprimer</button>
-        </div>
-      </article>`).join('');
+    if (!list.length) { grid.innerHTML = head + '<div class="empty"><strong>Aucun résultat</strong></div>'; return; }
+    grid.innerHTML = head + list.map((p) => `
+      <div class="ctr" data-id="${esc(p.id)}">
+        <span class="cph">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" loading="lazy">` : ICO('image')}</span>
+        <span><b>${esc(p.name)}</b><small>${p.variant ? esc(p.variant) + ' · ' : ''}${eur.format(p.price)}${p.active ? '' : ' · <span class="cpill mut">Masqué</span>'}</small></span>
+        <span class="c-ref"><span class="mono">${p.sku ? esc(p.sku) : '—'}</span></span>
+        <span class="c-bc">${EAN13.valid(p.barcode) ? `<span class="mono">${esc(p.barcode)}</span>` : '<span class="cmiss">Aucun code</span>'}</span>
+        <span class="c-w">${hasW(p) ? fmtG(p.weight) : '<span class="cmiss">?</span>'}</span>
+        <span class="c-st">${p.stock == null ? '—' : p.stock === 0 ? '<span class="cpill">0</span>' : p.stock <= 3 ? `<span class="cpill amb">${p.stock}</span>` : p.stock}</span>
+        <span class="cact">${(p.barcode || p.sku) ? `<button type="button" data-act="download" aria-label="Télécharger le code-barres" title="Télécharger">${ICO('download')}</button><button type="button" data-act="print" aria-label="Imprimer le code-barres" title="Imprimer">${ICO('print')}</button>` : ''}</span>
+      </div>`).join('');
   }
   $('catalog-search').addEventListener('input', (e) => { ui.filter = e.target.value; renderCatalog(); });
+  $('catalog-filter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ui.catFilter = b.dataset.f; renderCatalog(); });
   $('product-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]'); if (!btn) return;
-    const card = btn.closest('.pcard'); const p = card && state.products.find((x) => String(x.id) === card.dataset.id);
+    const card = btn.closest('.ctr'); const p = card && state.products.find((x) => String(x.id) === card.dataset.id);
     if (!p) return;
     if (btn.dataset.act === 'download') downloadBarcode(p);
     if (btn.dataset.act === 'print') printBarcode(p);
@@ -2217,8 +2328,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.6.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.7.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.7.0', 'Catalogue en tableau (filtres, stock, poids), réglages et « Étiquette seule » redessinés, avec les dernières étiquettes à réimprimer. La barre de gauche reste visible partout.'],
     ['2.6.0', 'Nouvel accueil (sombre) : salutation selon l’heure, file de préparation de la plus ancienne à la plus récente, encadré « À faire maintenant ». Après « Terminer » : « Commande suivante » ou « Quitter ».'],
     ['2.5.0', 'Codes-barres : nouveau style (chiffres en gras au-dessus du code, police de la boutique), qui s’adapte tout seul à la taille d’étiquette choisie.'],
     ['2.4.0', 'Paramètres › Mode test : commande d’entraînement (n’importe quel code-barres, boutons « Code valable / non valable », pas d’étiquette, rien n’est envoyé à la boutique). La scanette remplit le champ sans toucher l’écran ni ouvrir le clavier.'],
@@ -2702,7 +2814,7 @@ body:not(.test-mode) .test-only{display:none!important}
   });
 
   /* ---------- Navigation et démarrage ---------- */
-  $('open-prep').addEventListener('click', () => window.Postmark.showScreen('prep'));
+  $('open-prep').addEventListener('click', () => window.Postmark.showScreen('home'));
   $('open-catalog').addEventListener('click', () => window.Postmark.showScreen('catalog'));
   $('open-settings').addEventListener('click', () => window.Postmark.showScreen('settings'));
   document.addEventListener('postmark:screen', (e) => {
