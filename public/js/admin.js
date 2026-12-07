@@ -795,22 +795,37 @@ document.querySelectorAll('[data-reveal]').forEach((cb) => {
   let on = false; let sign = 1; let per = 1; let scans = 0; let pieces = 0; const touched = new Set();
   let queue = Promise.resolve();
 
-  // Petits bips (aucun fichier) : aigu = bon, grave = inconnu
-  let ac = null;
+  // Mêmes sons que Postmark (Sound.ok / Sound.error de public/postmark/index.html) : à garder identiques
+  let ac = null; let acOut = null;
   const soundOn = () => localStorage.getItem('loco_scan_sound') !== '0';
+  const audio = () => {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+    if (!ac || ac.state === 'closed') {
+      try { ac = new C({ latencyHint: 'interactive' }); } catch { ac = new C(); }
+      try {
+        const lim = ac.createDynamicsCompressor();
+        lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.05;
+        lim.connect(ac.destination); acOut = lim;
+      } catch { acOut = ac.destination; }
+    }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    return ac;
+  };
+  ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, () => { if (on) audio(); }, { capture: true, passive: true }));
+  const tone = (c, freq, at, dur, type, gain) => {
+    const t = c.currentTime + 0.01 + at; const o = c.createOscillator(); const g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(acOut || c.destination); o.start(t); o.stop(t + dur + 0.03);
+  };
   const beep = (ok) => {
     if (!soundOn()) return;
     try {
-      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      ac = ac || new C(); if (ac.state === 'suspended') ac.resume();
-      const t = ac.currentTime + 0.01;
-      const tone = (f, at, d, type = 'sine', vol = 0.18) => {
-        const o = ac.createOscillator(); const g = ac.createGain();
-        o.type = type; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
-        o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + d + 0.02);
-      };
-      if (ok) { tone(1320, t, 0.09); tone(1760, t + 0.07, 0.11); } else { tone(220, t, 0.22, 'square', 0.08); tone(180, t + 0.18, 0.26, 'square', 0.08); }
+      const c = audio(); if (!c) return;
+      const notes = ok
+        ? [[1760, 0, 0.07, 'triangle', 0.55], [2349, 0.05, 0.1, 'triangle', 0.55]] // scan validé : « blip » court et clair
+        : [[440, 0, 0.22, 'triangle', 0.6], [330, 0.15, 0.3, 'triangle', 0.6]]; // deux notes descendantes, graves et rondes
+      notes.forEach((n) => tone(c, ...n));
     } catch { /* pas de son, tant pis */ }
   };
   const paintSound = () => { sndBtn.innerHTML = svgIcon(soundOn() ? 'volume' : 'mute'); sndBtn.classList.toggle('off', !soundOn()); };
