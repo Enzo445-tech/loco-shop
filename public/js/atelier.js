@@ -466,6 +466,74 @@ const PICTOS = {
   arrowr: ['Flèche droite', '<path d="M4 12h16M14 6l6 6-6 6"/>'],
   arrowd: ['Flèche bas', '<path d="M12 4v16M6 14l6 6 6-6"/>'],
   arrowur: ['Flèche diagonale', '<path d="M7 17 17 7M8 7h9v9"/>'],
+  // ----- Ajouts : communauté, colis, dimensions, paiement, bijoux, drops -----
+  people: ['Deux personnes', '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c2.6.3 4.5 2.4 4.5 5.8"/>'],
+  group: ['Communauté', '<circle cx="12" cy="7.5" r="3"/><path d="M6.5 20c0-3.3 2.4-5.6 5.5-5.6s5.5 2.3 5.5 5.6"/><circle cx="5" cy="10" r="2.2"/><path d="M1.8 18.5c0-2.4 1.4-4 3.4-4.3"/><circle cx="19" cy="10" r="2.2"/><path d="M22.2 18.5c0-2.4-1.4-4-3.4-4.3"/>'],
+  user: ['Personne', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/>'],
+  heartchat: ['Message cœur', '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 13.5s-3-1.8-3-3.8c0-1 .8-1.7 1.6-1.7.6 0 1.1.3 1.4.8.3-.5.8-.8 1.4-.8.8 0 1.6.7 1.6 1.7 0 2-3 3.8-3 3.8z"/>'],
+  review: ['Avis', '<path d="M4 5h16v11H9l-5 4z"/><path d="m12 7.3 1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.2-2.2 1.2.4-2.4-1.7-1.7 2.4-.3z"/>'],
+  quote: ['Citation', '<path d="M10 6H6.5A1.5 1.5 0 0 0 5 7.5V12h5zM10 12c0 3.2-1.6 5-4.5 5.8M19 6h-3.5A1.5 1.5 0 0 0 14 7.5V12h5zM19 12c0 3.2-1.6 5-4.5 5.8"/>'],
+  thumb: ['Pouce', '<path d="M7 10v10H3.5V10z"/><path d="M7 10l4-7c1.4 0 2.3 1.1 2 2.5L12.3 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/>'],
+  repost: ['Repartager', '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>'],
+  megaphone: ['Annonce', '<path d="M3 9.5h4l8-5v15l-8-5H3z"/><path d="M7 14.5 8.5 20H11l-1.3-5.5"/><path d="M18.5 9a4 4 0 0 1 0 6"/>'],
+  sparkheart: ['Cœur brillant', '<path d="M11 19s-6.5-4-8.5-8C1.1 8.2 2.7 5 5.8 5c1.9 0 3.4 1.1 4.2 2.6C10.8 6.1 12.3 5 14.2 5c3.1 0 4.7 3.2 3.3 6"/><path d="M19 13c.3 1.8 1 2.5 2.8 2.8-1.8.3-2.5 1-2.8 2.8-.3-1.8-1-2.5-2.8-2.8 1.8-.3 2.5-1 2.8-2.8z"/>'],
+  hearts: ['Deux cœurs', '<path d="M9 19s-6-3.7-7.6-7.3C.2 9.1 1.6 6 4.5 6c1.7 0 3 1 3.8 2.3C9 7 10.4 6 12 6"/><path d="M16 21s-5.5-3.4-7-6.7C7.9 12 9.2 9 11.9 9c1.6 0 2.8.9 3.6 2.2.7-1.3 2-2.2 3.6-2.2 2.7 0 4 3 2.9 5.3C20.5 17.6 16 21 16 21z"/>'],
+  selfie: ['Selfie', '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3"/>'],
+  trophy: ['Trophée', '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/>'],
+  parcel: ['Carton', '<path d="M3 8h18v12H3z"/><path d="M2 4h20v4H2z"/><path d="M10 12h4"/>'],
+  openbox: ['Colis ouvert', '<path d="M4 10v10h16V10"/><path d="M4 10 2 6l8-2 2 6M20 10l2-4-8-2-2 6"/><path d="M4 10h16"/>'],
+  pouch: ['Enveloppe matelassée', '<rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M3 9.5h18"/><path d="M14 13.5h4M14 16h2.5"/>'],
+  shiplabel: ['Étiquette d\'envoi', '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M7 7h6M7 10h10M7 13h8"/><path d="M8 16v3M10 16v3M11.5 16v3M14 16v3M16 16v3"/>'],
+  scan: ['Code-barres', '<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M7 8v8M10 8v8M12.5 8v8M15 8v8M17 8v8"/>'],
+  delivered: ['Colis livré', '<path d="M21 12V7.5L12 3 3 7.5v9L12 21l2-1"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/><path d="m15.5 18 2 2 4-4"/>'],
+  fasttruck: ['Livraison rapide', '<path d="M7 6h9v10H7zM16 9h3l3 3.5V16h-6"/><circle cx="10" cy="17.5" r="1.8"/><circle cx="18.5" cy="17.5" r="1.8"/><path d="M1 9h4M2 12h3M1 15h3"/>'],
+  plane: ['Envoi', '<path d="M21 3 3 10.5l7 3 3 7.5z"/><path d="M10 13.5 21 3"/>'],
+  store: ['Point relais', '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/>'],
+  locker: ['Locker', '<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M12 3v18M3 9h9M3 15h9M12 12h9"/><path d="M9 5.5v1.5M9 11.5V13M9 17.5V19M15 7.5v2M15 14.5v2"/>'],
+  map: ['Carte', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'],
+  route: ['Trajet', '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/>'],
+  mailbox: ['Boîte aux lettres', '<path d="M7 6h10a4 4 0 0 1 4 4v8H3v-8a4 4 0 0 1 4-4z"/><path d="M7 6a4 4 0 0 1 4 4v8"/><path d="M15 10V3h3"/><path d="M12 18v3"/>'],
+  timer: ['Chrono', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4M12 2v3"/>'],
+  tape: ['Mètre ruban', '<path d="M10 18a7 7 0 1 1 7-7v7z"/><circle cx="10" cy="11" r="2.5"/><path d="M17 18h4.5M19.5 18v-2"/>'],
+  width: ['Largeur', '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>'],
+  height: ['Hauteur', '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>'],
+  resize: ['Taille', '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'],
+  setsquare: ['Équerre', '<path d="M4 20V4l16 16z"/><path d="M8 16v-4.5l4.5 4.5z"/><path d="M4 8h2.5M4 12h2"/>'],
+  weight: ['Poids', '<path d="M6.5 8h11l3 12h-17z"/><circle cx="12" cy="5" r="2.5"/>'],
+  sizechart: ['Guide des tailles', '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M3 14.5h18M9 4v16"/>'],
+  necklen: ['Longueur collier', '<path d="M5 3c0 6 3 9.5 7 9.5S19 9 19 3"/><circle cx="12" cy="14.5" r="1.8"/><path d="M3 20h18M3 18v4M21 18v4"/>'],
+  links: ['Maillons', '<rect x="1.5" y="8.5" width="9.5" height="7" rx="3.5"/><rect x="13" y="8.5" width="9.5" height="7" rx="3.5"/><path d="M8.5 12h7"/>'],
+  pendant: ['Pendentif', '<path d="M4 3c0 5 3.6 8 8 8s8-3 8-8"/><path d="M12 11v2"/><path d="M12 13l3 4-3 4-3-4z"/>'],
+  earring: ['Boucle d\'oreille', '<path d="M12 2.5v3"/><circle cx="12" cy="7" r="1.5"/><path d="M12 8.5c-3 3.2-3 8.3 0 11.5 3-3.2 3-8.3 0-11.5z"/>'],
+  bracelet: ['Bracelet', '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="5" r="1.7"/><circle cx="18.1" cy="15.5" r="1.7"/><circle cx="5.9" cy="15.5" r="1.7"/>'],
+  watch: ['Montre', '<rect x="7" y="7" width="10" height="10" rx="2.5"/><path d="M9 7l1-4h4l1 4M9 17l1 4h4l1-4M12 10v2.5l1.5 1"/>'],
+  hoodie: ['Sweat', '<path d="M8 4.5C8 3 10 2.5 12 2.5S16 3 16 4.5"/><path d="M8 4.5 4 7 2.5 14l2.5.5V21h14v-6.5l2.5-.5L20 7l-4-2.5"/><path d="M8 4.5c0 2.5 1.8 4 4 4s4-1.5 4-4"/><path d="M8.5 16h7"/>'],
+  cap: ['Casquette', '<path d="M4 15c0-5 3-8.5 7.5-8.5S19 10 19 15z"/><path d="M19 15h3c0 1.4-1 2.5-2.5 2.5H6"/><path d="M11.5 6.5c-1.6 2-2.3 5-2.3 8.5"/>'],
+  pants: ['Pantalon', '<path d="M6 3h12l1 18h-5l-2-11-2 11H5z"/><path d="M6 6.5h12"/>'],
+  sneaker: ['Basket', '<path d="M2 17v-5l4-1 3-5h3l1 3 4 2.5 4.5 1A2.5 2.5 0 0 1 23 15v2z"/><path d="M2 17h21v2.5H2z"/><path d="M10 9l2 1M11 7.3l2 1"/>'],
+  cards: ['Cartes', '<rect x="2.5" y="8" width="16" height="11" rx="2"/><path d="M2.5 11.5h16M5.5 16h3"/><path d="M6 8V6.5A1.5 1.5 0 0 1 7.5 5h13A1.5 1.5 0 0 1 22 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-2"/>'],
+  contactless: ['Sans contact', '<path d="M7.5 9a4.5 4.5 0 0 1 0 6M11 6.5a8.5 8.5 0 0 1 0 11M14.5 4a12.5 12.5 0 0 1 0 16M18 2a16 16 0 0 1 0 20"/>'],
+  wallet: ['Portefeuille', '<path d="M17 7V4.5A1.5 1.5 0 0 0 15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2"/><path d="M16 14h2"/>'],
+  coins: ['Pièces', '<ellipse cx="10" cy="6" rx="6.5" ry="2.5"/><path d="M3.5 6v4.5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V6"/><path d="M3.5 10.5V15c0 1.4 2.9 2.5 6.5 2.5"/><circle cx="17" cy="16.5" r="4.5"/>'],
+  euro: ['Euro', '<path d="M17.5 6.5a7 7 0 1 0 0 11"/><path d="M4 10h9M4 14h9"/>'],
+  receipt: ['Ticket', '<path d="M5 2.5h14v19l-2.3-1.5-2.4 1.5-2.3-1.5-2.3 1.5-2.4-1.5L5 21.5z"/><path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4"/>'],
+  banknote: ['Billet', '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>'],
+  shieldok: ['Paiement sécurisé', '<rect x="2.5" y="5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M5 13h3"/><rect x="14" y="14" width="7.5" height="6.5" rx="1.2"/><path d="M15.8 14v-1.5a2 2 0 0 1 4 0V14"/>'],
+  phonepay: ['Payer au téléphone', '<rect x="4" y="2.5" width="11" height="19" rx="2.5"/><path d="M8.5 18h2"/><path d="M18 9a4 4 0 0 1 0 6M20.5 6.5a8 8 0 0 1 0 11"/>'],
+  terminal: ['Terminal', '<rect x="5" y="2.5" width="14" height="19" rx="2"/><rect x="8" y="5.5" width="8" height="5" rx="1"/><path d="M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17.5h.01M12 17.5h.01M15.5 17.5h.01"/>'],
+  giftcard: ['Carte cadeau', '<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M9 6v13M2.5 11h19"/><path d="M9 11c-1.5-2.5-4-3-4-1s2.5 1 4 1c1.5 0 4 1 4-1s-2.5-1.5-4 1"/>'],
+  bagcheck: ['Commande validée', '<path d="M5 8h14l-1 13H6z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="m9 14.5 2 2 4-4"/>'],
+  rocket: ['Lancement', '<path d="M12 15c-2-2-3-4.5-3-7.5C9 5 10.5 3 12 2c1.5 1 3 3 3 5.5 0 3-1 5.5-3 7.5z"/><path d="M9 11.5 6 14v4l3-2M15 11.5l3 2.5v4l-3-2"/><circle cx="12" cy="8" r="1.3"/><path d="M11 18.5 12 22l1-3.5"/>'],
+  alarm: ['Réveil', '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M4 4.5 6.5 2.5M20 4.5 17.5 2.5"/>'],
+  key: ['Clé', '<circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16 7l3 3M18 5l2 2"/>'],
+  infinity: ['Infini', '<path d="M12 12c-2-3-3.5-4.5-6-4.5a4.5 4.5 0 0 0 0 9c2.5 0 4-1.5 6-4.5zm0 0c2 3 3.5 4.5 6 4.5a4.5 4.5 0 0 0 0-9c-2.5 0-4 1.5-6 4.5z"/>'],
+  flag: ['Drapeau', '<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>'],
+  mirror: ['Miroir', '<ellipse cx="12" cy="9" rx="6" ry="6.5"/><path d="M9.3 7a3.2 3.2 0 0 1 2.7-2"/><path d="M12 15.5V22M9.5 22h5"/>'],
+  book: ['Guide', '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/>'],
+  bulb: ['Idée', '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'],
+  mic: ['Micro', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
+  snow: ['Flocon', '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2"/>'],
+  tree: ['Sapin', '<path d="M12 3 7 9h3l-4 5h4l-5 5h14l-5-5h4l-4-5h3z"/><path d="M12 19v2.5"/>'],
 };
 const pictoCache = new Map();
 function picto(name, col, sw) {
@@ -781,7 +849,13 @@ const TEMPLATES = {
 };
 TEMPLATES.product.group = TEMPLATES.shipping.group = TEMPLATES.payment.group = TEMPLATES.europe.group = TEMPLATES.free.group = 'Infos boutique';
 TEMPLATES.product.group = 'Produit';
-const TPL_GROUPS = ['Drops', 'Produit', 'Infos boutique', 'Communauté'];
+// Couvertures de stories à la une : un pictogramme au centre (Instagram rogne un rond au milieu de l'image)
+const COVERS = [['hl_comm', 'Communauté', 'group'], ['hl_ship', 'Livraison', 'box'], ['hl_size', 'Dimensions', 'ruler'], ['hl_pay', 'Paiement', 'card'], ['hl_reviews', 'Avis', 'review'], ['hl_new', 'Nouveautés', 'sparkle'], ['hl_faq', 'Questions', 'question'], ['hl_returns', 'Retours', 'returns']];
+COVERS.forEach(([key, n, icon]) => {
+  TEMPLATES[key] = { name: `À la une · ${n}`, sub: 'Couverture de story à la une', group: 'À la une', formats: ['story'],
+    build: () => [{ t: 'icon', name: icon, x: 270, y: Math.round(H / 2 - 270), w: 540, sw: 1.2 }] };
+});
+const TPL_GROUPS = ['À la une', 'Drops', 'Produit', 'Infos boutique', 'Communauté'];
 Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; T.formats = T.formats || ['story']; });
 TEMPLATES.free.formats = Object.keys(FORMATS);
 
@@ -891,11 +965,28 @@ function drawTile(c, item) {
 
 const rows = (...r) => r.map(([k, v]) => ({ k, v }));
 const pills = (...t) => t.map((x) => ({ n: `Pastille ${x}`, make: () => ({ t: 'pill', text: x }) }));
-const RING_ICONS = ['truck', 'box', 'pin', 'gift', 'lock', 'card', 'returns', 'clock', 'heart', 'sparkle', 'globe', 'chat', 'camera', 'bell', 'shield', 'ruler'];
+// Pictogrammes rangés par thème (galerie et menu « Pictogramme » de la barre d'outils)
+const PICTO_THEMES = (() => {
+  const T = [
+    ['Communauté', ['group', 'people', 'user', 'heart', 'hearts', 'sparkheart', 'heartchat', 'review', 'quote', 'thumb', 'smile', 'chat', 'repost', 'megaphone', 'selfie', 'camera', 'trophy']],
+    ['Colis et livraison', ['box', 'parcel', 'openbox', 'pouch', 'shiplabel', 'scan', 'delivered', 'truck', 'fasttruck', 'plane', 'store', 'locker', 'pin', 'map', 'route', 'mailbox', 'home', 'globe', 'timer', 'returns']],
+    ['Dimensions et tailles', ['ruler', 'tape', 'width', 'height', 'resize', 'setsquare', 'weight', 'sizechart', 'necklen', 'links', 'scissors', 'hanger']],
+    ['Paiement', ['card', 'cards', 'contactless', 'phonepay', 'wallet', 'coins', 'euro', 'banknote', 'receipt', 'terminal', 'shieldok', 'lock', 'shield', 'giftcard', 'gift', 'percent', 'tag', 'bagcheck']],
+    ['Bijoux et vêtements', ['necklace', 'pendant', 'ring', 'earring', 'bracelet', 'watch', 'diamond', 'crown', 'tshirt', 'hoodie', 'cap', 'pants', 'sneaker', 'bag', 'cart']],
+    ['Drops et nouveautés', ['sparkle', 'star5', 'fire', 'bolt', 'rocket', 'alarm', 'hourglass', 'calendar', 'clock', 'bell', 'key', 'infinity', 'flag', 'eye']],
+    ['Infos et entretien', ['info', 'question', 'book', 'bulb', 'check', 'drop', 'wash', 'leaf', 'sun', 'moon', 'mirror', 'snow', 'tree']],
+    ['Contact et réseaux', ['mail', 'phone', 'at', 'hashtag', 'link', 'search', 'play', 'music', 'mic']],
+  ];
+  const used = new Set(T.flatMap(([, k]) => k));
+  const rest = Object.keys(PICTOS).filter((k) => !used.has(k));
+  if (rest.length) T.push(['Flèches et signes', rest]);
+  return T.map(([n, keys]) => [n, keys.filter((k) => PICTOS[k])]);
+})();
+const RING_ICONS = ['group', 'heart', 'review', 'box', 'truck', 'store', 'ruler', 'tape', 'card', 'shieldok', 'returns', 'pin', 'gift', 'sparkle', 'necklace', 'question', 'chat', 'camera', 'globe', 'clock', 'lock', 'bell'];
 // Galerie rangée par catégories (une rangée par catégorie, « Tout voir » pour la liste complète)
 const GALLERY = {
   el: [
-    ['Pictogrammes', Object.entries(PICTOS).map(([k, [n]]) => ({ n, small: true, make: () => ({ t: 'icon', name: k, w: 200 }) }))],
+    ...PICTO_THEMES.map(([theme, keys]) => [`Pictogrammes · ${theme}`, keys.map((k) => ({ n: PICTOS[k][0], small: true, make: () => ({ t: 'icon', name: k, w: 200 }) }))]),
     ['Pictogrammes en cercle', RING_ICONS.map((k) => ({ n: `${PICTOS[k][0]} en cercle`, small: true, make: () => ({ t: 'icon', name: k, ring: true, w: 220 }) }))],
     ['Étoiles LOCO Clothings', [
       { n: 'Grande étoile à droite', page: true, make: () => ({ t: 'star', x: 400, y: H - 641, w: 1000 }) },
@@ -1003,6 +1094,8 @@ const GALLERY = {
   ],
 };
 // ---------- Éditeur ----------
+// Sur téléphone : story en grand, onglets en bas, galerie dans un panneau qui monte
+const PHONE = matchMedia('(max-width: 760px)');
 function editor(root) {
   const id = root.dataset.id;
   const titleIn = document.querySelector('[data-at-title]'), stateEl = document.querySelector('[data-at-state]');
@@ -1046,6 +1139,9 @@ function editor(root) {
   const collapse = h('button', { type: 'button', class: 'at-collapse', title: 'Replier le panneau', onclick: () => setDrawer(root.classList.contains('nodrawer')) }, ICON('left'));
   const center = h('div', { class: 'at-center' }, ctxBar, stage, footBar, collapse);
   root.append(rail, drawer, center);
+  if (PHONE.matches) root.classList.add('nodrawer');
+  // Sur téléphone, le panneau se referme une fois l'élément posé, pour voir la story
+  const phoneDone = () => { if (PHONE.matches) setDrawer(false); };
   function setDrawer(open) {
     root.classList.toggle('nodrawer', !open);
     collapse.title = open ? 'Replier le panneau' : 'Ouvrir le panneau';
@@ -1089,7 +1185,7 @@ function editor(root) {
   }
 
   // ----- Zoom -----
-  const fitK = () => { const r = stage.getBoundingClientRect(); return Math.max(0.1, Math.min((r.width - 96) / W, (r.height - 176) / H)); };
+  const fitK = () => { const r = stage.getBoundingClientRect(), ph = PHONE.matches; return Math.max(0.1, Math.min((r.width - (ph ? 24 : 96)) / W, (r.height - (ph ? 84 : 176)) / H)); };
   const k = () => (zoom === 'fit' ? fitK() : zoom);
   function setZoom(z) {
     zoom = z === 'fit' ? 'fit' : Math.min(2, Math.max(0.15, z));
@@ -1148,7 +1244,12 @@ function editor(root) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     render(c.getContext('2d'), { els: story.els.map((e) => ({ ...e })) });
     redraw();
-    c.toBlob((b) => {
+    c.toBlob(async (b) => {
+      // Sur téléphone : feuille de partage (« Enregistrer l'image » va dans Photos)
+      const file = new File([b], `${slug(titleIn.value)}.png`, { type: 'image/png' });
+      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+      }
       const a = h('a', { href: URL.createObjectURL(b), download: `${slug(titleIn.value)}.png` });
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }, 'image/png');
@@ -1186,7 +1287,7 @@ function editor(root) {
     if (made.some((e) => e.t === 'image' && e.src)) made.forEach((e) => e.t === 'image' && autoInvert(e));
     if (item.back) { story.els.unshift(...made); sel = made.length - 1; } else { story.els.push(...made); sel = story.els.length - 1; }
     story.touched = true;
-    commit(); refresh();
+    commit(); refresh(); phoneDone();
   }
   // Première place libre de la page (de haut en bas, entre les marges), sans chevaucher un autre élément
   function freeSpot(r) {
@@ -1258,12 +1359,20 @@ function editor(root) {
     vals.forEach((v) => lines.forEach((g) => { const d = g - v; if (Math.abs(d) < T && (!best || Math.abs(d) < Math.abs(best[0]))) best = [d, g]; }));
     return best;
   }
+  let lastTap = { t: 0, i: -2 };
   canvas.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0) return;
     const p = toStory(ev);
     let i = hit(p);
     const s = cur();
     if (s && !s.locked && inBox(s._box, p)) i = sel;
+    if (PHONE.matches && !root.classList.contains('nodrawer') && !panel) setDrawer(false);
+    // Toucher deux fois un élément (téléphone, tablette) = écrire dedans, comme le double-clic
+    if (ev.pointerType !== 'mouse') {
+      const now = Date.now(), twice = i >= 0 && lastTap.i === i && now - lastTap.t < 380;
+      lastTap = { t: twice ? 0 : now, i };
+      if (twice) { select(i); startEdit(story.els[i], p); ev.preventDefault(); return; }
+    }
     select(i);
     if (i < 0) return;
     const e = story.els[i];
@@ -1343,10 +1452,11 @@ function editor(root) {
     if (moved) { commit(); renderProps(); }
     redraw();
   });
-  stage.addEventListener('pointerdown', (ev) => { if (ev.target === stage || ev.target === pad) select(-1); });
+  stage.addEventListener('pointerdown', (ev) => { if (ev.target === stage || ev.target === pad) { select(-1); if (PHONE.matches && !panel) setDrawer(false); } });
 
   // ----- Écrire directement sur la story (double-clic) -----
   canvas.addEventListener('dblclick', (ev) => {
+    if (editing) return;
     const p = toStory(ev), i = hit(p);
     if (i < 0) return;
     select(i); startEdit(story.els[i], p);
@@ -1509,7 +1619,7 @@ function editor(root) {
           story.tpl = key; story.els = T.build(T.defaults); sel = -1; story.touched = true;
           story.els.forEach((e) => e.src && (e.t === 'image' || e.t === 'polaroid') && autoInvert(e));
           if (autoTitle()) titleIn.value = T.name;
-          commit(); refresh(); renderDrawer();
+          commit(); refresh(); renderDrawer(); phoneDone();
         } }, h('span', { class: 'at-tbox' }, c), h('b', {}, T.name));
       }))); });
     }
@@ -1531,10 +1641,10 @@ function editor(root) {
     if (tab === 'layers') drawer.append(h('div', { class: 'at-dtop' }, drawerHead('Calques', 'En haut de la liste = devant. Glisse une ligne pour changer l\'ordre.')), layersList());
   }
   // Panneaux qui s'ouvrent dans la colonne de gauche pour l'élément choisi
-  function openPanel(name) { panel = panel === name ? null : name; renderDrawer(); renderCtx(); }
+  function openPanel(name) { panel = panel === name ? null : name; if (panel) root.classList.remove('nodrawer'); else phoneDone(); renderDrawer(); renderCtx(); }
   const panelHead = (title) => h('div', { class: 'at-ph' },
     h('b', {}, title),
-    h('button', { type: 'button', class: 'at-ib dark', title: 'Fermer', onclick: () => { panel = null; renderDrawer(); renderCtx(); } }, ICON('x')));
+    h('button', { type: 'button', class: 'at-ib dark', title: 'Fermer', onclick: () => { panel = null; renderDrawer(); renderCtx(); phoneDone(); } }, ICON('x')));
   const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text', 'rect', 'shade', 'ticker', 'tape', 'starphoto', 'tag', 'steps', 'polaroid', 'badge', 'stamp', 'icon'].includes(e.t);
   function editPanel(e) { drawer.append(panelHead(elName(e)), contentSection(e)); }
   function posPanel(e) {
@@ -1581,12 +1691,12 @@ function editor(root) {
     if (ph && p.images[0]) { ph.src = p.images[0]; autoInvert(ph); }
     if (d && p.dims.length) d.rows = p.dims.slice(0, 8).map(([kk, v]) => ({ k: kk, v }));
     if (autoTitle()) { titleIn.value = titleFromName(p.name).replace('\n', ' ').replace(/\.$/, ''); story._autoTitle = titleIn.value; }
-    relayoutProduct(); commit(); refresh();
+    relayoutProduct(); commit(); refresh(); phoneDone();
   }
   function useImage(key) {
     const e = cur();
-    if (e?.t === 'image' && !e.locked) { e.src = key; e.invert = false; autoInvert(e); commit(); refresh(); return; }
-    if ((e?.t === 'starphoto' || e?.t === 'polaroid') && !e.locked) { e.src = key; e.invert = false; if (e.t === 'polaroid') autoInvert(e); commit(); refresh(); return; }
+    if (e?.t === 'image' && !e.locked) { e.src = key; e.invert = false; autoInvert(e); commit(); refresh(); phoneDone(); return; }
+    if ((e?.t === 'starphoto' || e?.t === 'polaroid') && !e.locked) { e.src = key; e.invert = false; if (e.t === 'polaroid') autoInvert(e); commit(); refresh(); phoneDone(); return; }
     addItem({ make: () => ({ t: 'image', src: key, w: 760 }) });
   }
   async function productsDrawer() {
@@ -1831,11 +1941,12 @@ function editor(root) {
     actBar.append(ab('copy', 'Dupliquer (⌘D)', duplicate), ab('lock', 'Verrouiller', () => apply(() => { e.locked = true; })), ab('trash', 'Supprimer (Suppr)', remove), more);
   }
   function pictoGrid(e) {
-    return h('div', { class: 'at-pgrid' }, Object.entries(PICTOS).map(([kk, [n, path]]) => {
-      const b = h('button', { type: 'button', class: e.name === kk ? 'on' : '', title: n, onclick: () => apply(() => { e.name = kk; }) });
+    return h('div', { class: 'at-pthemes' }, PICTO_THEMES.map(([theme, keys]) => h('div', {}, h('p', { class: 'at-pth' }, theme), h('div', { class: 'at-pgrid' }, keys.map((kk) => {
+      const [n, path] = PICTOS[kk];
+      const b = h('button', { type: 'button', class: e.name === kk ? 'on' : '', title: n, 'aria-label': n, onclick: () => apply(() => { e.name = kk; }) });
       b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
       return b;
-    }));
+    })))));
   }
   function setCarrier(e, v) {
     const old = LOGOS[e.logo];
