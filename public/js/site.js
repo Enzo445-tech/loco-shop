@@ -1116,9 +1116,19 @@
     const body = JSON.stringify({ t, p: location.pathname, r: t === 'view' ? document.referrer : '' });
     if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hit', body))) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {});
   };
-  send('view');
-  // Tant que la page reste ouverte et visible : signal discret toutes les 60 s (visiteurs « en ce moment »)
-  setInterval(() => { if (document.visibilityState === 'visible') send('ping'); }, 60000);
+  // La visite n'est comptée qu'au premier vrai geste (toucher, souris, molette, clavier) :
+  // les robots qui ouvrent la page sans rien faire (vérifications de Google, Stripe, Meta…) ne sont pas comptés
+  const EVENTS = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'];
+  const start = (e) => {
+    if (!e.isTrusted) return;
+    // Chrome envoie un faux « mouvement » quand la page défile sous la souris : il ne bouge pas (movementX/Y = 0)
+    if (e.type === 'pointermove' && !e.movementX && !e.movementY) return;
+    EVENTS.forEach((n) => window.removeEventListener(n, start, true));
+    send('view');
+    // Tant que la page reste ouverte et visible : signal discret toutes les 60 s (visiteurs « en ce moment »)
+    setInterval(() => { if (document.visibilityState === 'visible') send('ping'); }, 60000);
+  };
+  EVENTS.forEach((n) => window.addEventListener(n, start, { capture: true, passive: true }));
 })();
 
 // ---------- Fiche produit : Size & details (cm / in) + Compare with yours ----------
