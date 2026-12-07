@@ -1022,9 +1022,6 @@ html.relay-open { overflow: hidden; }
 .ct-input button svg { width: 22px; height: 22px; }
 .ct-input.area { align-items: flex-end; }
 .ct-input.area button { height: 54px; align-self: flex-end; }
-.ct-steps { display: flex; gap: 6px; margin-top: 4px; }
-.ct-steps i { flex: 1; height: 3px; background: var(--line); transition: background .3s; }
-.ct-steps i.on { background: var(--fg); }
 @media (max-width: 640px) {
   .ct-b, .ct-send { max-width: 90%; }
   .ct-send { width: 90%; }
