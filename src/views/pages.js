@@ -324,11 +324,39 @@ export function faqHtml(body) {
     <summary><span>${q}</span><i class="faq-ic" aria-hidden="true"></i></summary><div class="faq-a">${a}</div></details>`).join('')}</div>`;
 }
 
+// Pages légales (CGV, confidentialité, cookies…) : sommaire automatique tiré des titres (h2), une section par titre,
+// numéro à part, « Last updated » en petit sous le titre. Le texte enregistré n'est pas modifié (mise en page seulement).
+const stripTags = (x) => String(x).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+export function legalHtml(body) {
+  const parts = String(body || '').replace(isEmptyP, '').split(/<h2>/i);
+  if (parts.length < 4) return null;
+  let intro = parts.shift().trim(), updated = '';
+  intro = intro.replace(/^<p>\s*<em>(Last updated[^<]*)<\/em>\s*<\/p>/i, (_, t) => { updated = t; return ''; }).trim();
+  const used = new Set();
+  const secs = parts.map((p, i) => {
+    const j = p.search(/<\/h2>/i);
+    const title = stripTags(j < 0 ? p : p.slice(0, j)), rest = j < 0 ? '' : p.slice(j + 5).trim();
+    const m = title.match(/^(\d+)[.)]\s*(.*)$/);
+    const num = m ? m[1] : String(i + 1), name = m ? m[2] : title;
+    let id = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `section-${i + 1}`;
+    if (id === 'settings') id = 'cookie-settings-info';
+    while (used.has(id)) id += '-2';
+    used.add(id);
+    return { num: num.padStart(2, '0'), name, id, rest };
+  });
+  const esc = (x) => x.replace(/&(?!(?:[a-z]+|#\d+);)/gi, '&amp;').replace(/</g, '&lt;');
+  const toc = `<nav class="lg-toc" aria-label="Contents"><details open><summary>Contents</summary><ol>${secs.map((x) => `<li><a href="#${x.id}"><span>${x.num}</span>${esc(x.name)}</a></li>`).join('')}</ol></details></nav>`;
+  return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap">${toc}<div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2><span class="lg-num">${x.num}</span><span>${esc(x.name)}</span></h2>${x.rest}</section>`).join('')}</div></div>`;
+}
+
 export const textPageView = (page) => html`
-  <div class="container page text-page${page.slug === 'faq' ? ' faq-page' : ''}" data-section="page" data-id="${page.slug}">
+  ${(() => {
+    const legal = page.slug === 'faq' ? null : legalHtml(page.body_html);
+    return html`<div class="container page text-page${page.slug === 'faq' ? ' faq-page' : ''}${legal ? ' legal-page' : ''}" data-section="page" data-id="${page.slug}">
     <h1 class="h1">${page.title}</h1>
-    <div class="rich">${raw(page.slug === 'faq' ? faqHtml(page.body_html) : page.body_html)}</div>
+    <div class="rich">${raw(legal || (page.slug === 'faq' ? faqHtml(page.body_html) : page.body_html))}</div>
   </div>`;
+  })()}`;
 
 // ---------- Panier (rempli par le navigateur, prix vérifiés par le serveur) ----------
 export const cartView = () => html`
