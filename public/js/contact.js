@@ -9,7 +9,6 @@
   const chipsBox = $('[data-chips]');
   const inputForm = $('[data-input]');
   const field = $('[data-field]');
-  const steps = [...chat.querySelectorAll('[data-steps] i')];
   const siteKey = chat.dataset.key || '';
   const preview = location.search.includes('_preview=1');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,11 +103,6 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
   const reveal = (node) => node?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
 
-  const progress = () => {
-    const done = ['name', 'email', 'topic', 'message', 'send'].map((k) => k in a);
-    steps.forEach((s, i) => s.classList.toggle('on', done[i]));
-  };
-
   // Carte finale : case d'acceptation + Envoyer
   const sendCard = () => {
     const c = el('div', 'ct-b shop ct-send');
@@ -145,7 +139,6 @@
       thread.append(shopGroup(s.ask()));
       if (s.k !== 'send') thread.append(youGroup(s));
     }
-    progress();
     setBar();
     reveal(thread.lastElementChild);
   }
@@ -255,7 +248,6 @@
     if (!fromPage) {
       thread.querySelector('.ct-send')?.remove();
       thread.append(who(false), el('div', 'ct-b you', 'Send'));
-      progress();
       thread.append(who(true));
       const t = typing(); thread.append(t); reveal(t);
       await wait(800);
@@ -274,7 +266,6 @@
       render(true);
     });
     thread.append(again);
-    steps.forEach((s) => s.classList.add('on'));
     bar.hidden = true;
     reveal(again);
   }

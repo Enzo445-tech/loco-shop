@@ -377,7 +377,7 @@ app.get('/order/:token/invoice/:number{[A-Z0-9-]{6,24}}', async (c) => {
 // Page Contact en forme de conversation (public/js/contact.js) ; formulaire simple si le JavaScript est bloqué
 const contactPage = (c, props, status) => c.html(layout(c, {
   title: 'Contact', description: 'Contact LOCO Clothings: a question about an order, a piece or a collab? We answer within 24 to 48 hours.',
-  body: contactView({ ...props, siteKey: turnstileKey(c.env) }), scripts: ['/js/contact.js?v=1'],
+  body: contactView({ ...props, siteKey: turnstileKey(c.env) }), scripts: ['/js/contact.js?v=2'],
 }), status);
 const CONTACT_TOPICS = ['My order', 'Returns', 'A product', 'Collab', 'Other'];
 app.get('/contact', (c) => contactPage(c, { sent: c.req.query('sent') === '1' }));

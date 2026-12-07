@@ -524,7 +524,6 @@ export const contactView = ({ sent, error, values = {}, siteKey }) => html`
           <button type="submit" aria-label="Send">${icons.arrowRight()}</button>
         </form>
       </div>
-      <div class="ct-steps" data-steps aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="ct-plain" data-plain>
       ${sent ? html`<p class="notice ok" role="status">Thank you! Your message has been sent. We'll get back to you shortly.</p>` : ''}
