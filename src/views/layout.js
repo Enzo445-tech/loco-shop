@@ -144,7 +144,7 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=43">
+<link rel="stylesheet" href="/css/site.css?v=44">
 <style>${raw(themeCss(s))}</style>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 <script src="/js/site.js?v=35" defer></script>

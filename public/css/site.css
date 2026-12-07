@@ -977,3 +977,6 @@ html.relay-open { overflow: hidden; }
 }
 .lg-toc li::before { content: none !important; }
 .legal-page .rich > .lg-wrap:first-child { margin-top: 26px; }
+.lg-wrap.lg-plain { display: block; max-width: 720px; }
+.lg-plain .lg-sec:first-of-type { border-top: 0; padding-top: 0; }
+.lg-plain .lg-intro + .lg-sec { border-top: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); padding-top: 30px; }
