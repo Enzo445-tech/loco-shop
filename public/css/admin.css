@@ -1742,3 +1742,4 @@ html.boot-on body { overflow: hidden; }
 .aboot-me small { display: block; color: #7a7a7a; font-size: 11.5px; }
 .aboot-me .av-light { border-color: #fff; }
 @media (prefers-reduced-motion: reduce) { .aboot, .aboot-bar i, .aboot-log li { transition: none; animation: none; } }
+.ep-row { display: grid; gap: 2px; margin: 6px 0 12px; }

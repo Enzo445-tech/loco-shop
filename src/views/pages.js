@@ -337,7 +337,7 @@ export function legalHtml(body) {
     src = src.replace(/<p>\s*<strong>([^<]{1,70})<\/strong>\s*<\/p>/gi, (all, t) => { if (/[.!?:]\s*$/.test(t)) return all; plain = true; return `<h2>${t.trim()}</h2>`; });
   }
   const parts = src.split(/<h2>/i);
-  if (parts.length < 4) return null;
+  if (parts.length < 2) return null;
   let intro = parts.shift().trim(), updated = '';
   intro = intro.replace(/^<p>\s*<em>(Last updated[^<]*)<\/em>\s*<\/p>/i, (_, t) => { updated = t; return ''; }).trim();
   const used = new Set();
@@ -357,7 +357,7 @@ export function legalHtml(body) {
   // Numéros seulement si le texte numérote lui-même ses titres (CGV « 1. Orders »…) ;
   // sommaire sans numéros pour une longue page (6 parties ou plus) ; sinon sections simples.
   const numbered = parts.every((p) => /^\s*\d+[.)]\s/.test(stripTags(p.slice(0, Math.max(0, p.search(/<\/h2>/i))))));
-  if (!numbered && secs.length < 6) plain = true;
+  if ((!numbered && secs.length < 6) || secs.length < 3) plain = true;
   if (plain) return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap lg-plain"><div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2>${esc(x.name)}</h2>${x.rest}</section>`).join('')}</div></div>`;
   const toc = `<nav class="lg-toc" aria-label="Contents"><details open><summary>Contents</summary><ol>${secs.map((x) => `<li><a href="#${x.id}">${numbered ? `<span>${x.num}</span>` : ''}${esc(x.name)}</a></li>`).join('')}</ol></details></nav>`;
   return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap">${toc}<div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2>${numbered ? `<span class="lg-num">${x.num}</span>` : ''}<span>${esc(x.name)}</span></h2>${x.rest}</section>`).join('')}</div></div>`;
