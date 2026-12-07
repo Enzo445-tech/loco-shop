@@ -50,7 +50,7 @@ const ldJson = (obj) => raw(`<script type="application/ld+json">${JSON.stringify
 const plain = (h) => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Fiche produit : nom, photos, prix, disponibilité (affichés par Google dans ses résultats)
-export function productLd(product, origin, s) {
+export function productLd(product, origin, s, { shipping, returns } = {}) {
   const prices = product.variants.map((v) => v.price_cents).filter((n) => n > 0);
   const price = prices.length ? Math.min(...prices) : product.price_cents;
   const inStock = product.variants.some((v) => v.stock > 0);
@@ -76,6 +76,8 @@ export function productLd(product, origin, s) {
       availability: upcoming ? 'https://schema.org/PreSale' : inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       ...(upcoming ? { availabilityStarts: new Date(product.sales_at.replace(' ', 'T') + 'Z').toISOString() } : {}),
       seller: { '@type': 'Organization', name: s.site_title || 'LOCO Clothings' },
+      ...(shipping ? { shippingDetails: shipping } : {}),
+      ...(returns ? { hasMerchantReturnPolicy: returns } : {}),
     },
   };
 }
@@ -87,7 +89,7 @@ export const breadcrumbLd = (origin, items) => ({
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin + path })),
 });
 
-export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [], bare = false, ld = [] }) {
+export function layout(c, { title, description, body, active = '', image, bodyClass = '', scripts = [], bare = false, ld = [], ogType = 'website', meta = [] }) {
   const s = c.get('settings');
   const cats = c.get('categories');
   const url = new URL(c.req.url);
@@ -135,11 +137,14 @@ export function layout(c, { title, description, body, active = '', image, bodyCl
 <title>${fullTitle}</title>
 <meta name="description" content="${desc}">
 <link rel="canonical" href="${url.origin}${url.pathname}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${ogType}">
+<meta property="og:url" content="${url.origin}${url.pathname}">
+${meta.map(([k, v]) => html`<meta property="${k}" content="${v}">`)}
 <meta property="og:site_name" content="${siteTitle}">
 <meta property="og:title" content="${title || siteTitle}">
 <meta property="og:description" content="${desc}">
 ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
+${ogImage ? html`<meta name="twitter:card" content="summary_large_image">` : ''}
 <meta name="theme-color" content="#000000">
 ${ld.map(ldJson)}
 ${favicon ? html`<link rel="icon" href="${favicon}">` : ''}

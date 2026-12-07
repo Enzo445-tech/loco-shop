@@ -22,6 +22,7 @@ import { COUNTRIES, CheckoutError, getOrderByToken, shippingCountries, startChec
 import { isConfigured, isTestMode, readWebhook, StripeError } from './stripe.js';
 import { quoteCart } from './promos.js';
 import { rateFor } from './shipping.js';
+import { franceShipping, googleFeed, indexNowKey, itemListLd, organizationLd, productMeta, productSeoData, returnPolicyLd, shippingLd, sitemapXml } from './seo.js';
 import { addReply, cleanBody, loadThread, newToken } from './messages.js';
 import { relayPoints, serviceCode } from './sendcloud.js';
 import { notifyMessage } from './email.js';
@@ -131,7 +132,7 @@ app.use('*', async (c, next) => {
   }
   // Boutique fermée : les visiteurs voient la page de fermeture (l'admin connectée voit le site normal)
   // Les pages de suivi de commande restent accessibles (paiements en cours, clients existants)
-  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && !p.startsWith('/gift/') && !p.startsWith('/gift-card/order/') && !p.startsWith('/api/gift-cards/') && p !== '/returns' && p !== '/robots.txt' && p !== '/api/waitlist') {
+  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && !p.startsWith('/gift/') && !p.startsWith('/gift-card/order/') && !p.startsWith('/api/gift-cards/') && p !== '/returns' && p !== '/robots.txt' && p !== '/api/waitlist' && !/^\/[a-f0-9]{32}\.txt$/.test(p)) {
     if (await isLoggedIn(c)) c.set('closedNotice', true);
     else {
       c.header('cache-control', 'no-store');
@@ -202,8 +203,7 @@ app.get('/', async (c) => {
     featured[x.id] = await getProductBySlug(db, x.product);
   }));
   const origin = new URL(c.req.url).origin; const s = c.get('settings');
-  const ld = [{ '@context': 'https://schema.org', '@type': 'Organization', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
-    ...(s.logo_key ? { logo: origin + media(s.logo_key) } : {}) },
+  const ld = [organizationLd(s, origin),
   { '@context': 'https://schema.org', '@type': 'WebSite', name: s.site_title || 'LOCO Clothings', url: `${origin}/`,
     potentialAction: { '@type': 'SearchAction', target: `${origin}/search?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }];
   return c.html(layout(c, { active: 'home', ld, body: homeView({ sections, data: { products, featured, gift: await giftOn(c) } }) }));
@@ -217,7 +217,9 @@ app.get('/products', async (c) => {
   }
   const sort = sortParam(c);
   const products = await listProducts(c.env.DB, { sort });
-  return c.html(layout(c, { title: 'Products', active: 'shop', body: productsView({ products, categories: c.get('categories'), sort, extra: giftSettings(c.get('settings')).in_all && await giftOn(c) ? giftTile() : '' }) }));
+  const origin = new URL(c.req.url).origin;
+  const ld = [itemListLd(origin, 'Products', products), breadcrumbLd(origin, [['Home', '/'], ['Products', '/products']])];
+  return c.html(layout(c, { title: 'Products', active: 'shop', ld, body: productsView({ products, categories: c.get('categories'), sort, extra: giftSettings(c.get('settings')).in_all && await giftOn(c) ? giftTile() : '' }) }));
 });
 
 app.get('/category/:slug', async (c) => {
@@ -225,7 +227,9 @@ app.get('/category/:slug', async (c) => {
   if (!category) return c.notFound();
   const sort = sortParam(c);
   const products = await listProducts(c.env.DB, { categoryId: category.id, sort });
-  return c.html(layout(c, { title: category.name, active: 'shop', body: categoryView({ category, products, sort, extra: giftSettings(c.get('settings')).cats.includes(category.slug) && await giftOn(c) ? giftTile() : '' }) }));
+  const origin = new URL(c.req.url).origin;
+  const ld = [itemListLd(origin, category.name, products), breadcrumbLd(origin, [['Home', '/'], ['Products', '/products'], [category.name, `/category/${category.slug}`]])];
+  return c.html(layout(c, { title: category.name, active: 'shop', ld, body: categoryView({ category, products, sort, extra: giftSettings(c.get('settings')).cats.includes(category.slug) && await giftOn(c) ? giftTile() : '' }) }));
 });
 
 app.get('/product/:slug', async (c) => {
@@ -238,7 +242,12 @@ app.get('/product/:slug', async (c) => {
     description: product.seo_description,
     image: product.images[0],
     active: 'shop',
-    ld: [productLd(product, url.origin, c.get('settings')), breadcrumbLd(url.origin, [['Home', '/'],
+    ogType: 'product',
+    meta: productMeta(product),
+    ld: [productLd(product, url.origin, c.get('settings'), {
+      shipping: shippingLd(await franceShipping(c.get('settings'), product)),
+      returns: returnPolicyLd(c.get('settings'), url.origin),
+    }), breadcrumbLd(url.origin, [['Home', '/'], ['Products', '/products'],
       ...(product.category_slug ? [[product.category_name, `/category/${product.category_slug}`]] : []), [product.name, `/product/${product.slug}`]])],
     body: productView({ product, others, url: url.origin + url.pathname }),
   }));
@@ -618,17 +627,32 @@ app.get('/robots.txt', (c) => {
 app.get('/sitemap.xml', async (c) => {
   const origin = new URL(c.req.url).origin;
   const db = c.env.DB;
+  const st = c.get('settings');
   const [products, pages] = await Promise.all([
-    listProducts(db),
-    db.prepare('SELECT slug FROM pages').all().then((r) => r.results),
+    productSeoData(db),
+    db.prepare('SELECT slug, updated_at FROM pages').all().then((r) => r.results),
   ]);
-  const urls = ['/', '/products', ...(giftSettings(c.get('settings')).on ? ['/gift-card'] : []), '/contact', '/returns',
-    ...c.get('categories').map((x) => `/category/${x.slug}`),
-    ...products.map((p) => `/product/${p.slug}`),
-    ...pages.filter((p) => holidayActive(c.get('settings')) || p.slug !== returnExtension(c.get('settings')).page)
-      .map((p) => (p.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${p.slug}`))];
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${origin}${u}</loc></url>`).join('\n')}\n</urlset>`;
-  return c.body(xml, 200, { 'content-type': 'application/xml' });
+  const newest = products.reduce((m, p) => (p.updated_at > m ? p.updated_at : m), '');
+  const entries = [{ loc: '/', lastmod: newest }, { loc: '/products', lastmod: newest },
+    ...(giftSettings(st).on ? [{ loc: '/gift-card' }] : []), { loc: '/contact' }, { loc: '/returns' },
+    ...c.get('categories').map((x) => ({ loc: `/category/${x.slug}` })),
+    ...products.map((p) => ({ loc: `/product/${p.slug}`, lastmod: p.updated_at, images: p.images })),
+    ...pages.filter((p) => holidayActive(st) || p.slug !== returnExtension(st).page)
+      .map((p) => ({ loc: p.slug === 'cookie-policy' ? '/cookie-policy' : `/page/${p.slug}`, lastmod: p.updated_at }))];
+  return c.body(sitemapXml(origin, entries), 200, { 'content-type': 'application/xml' });
+});
+
+// Flux de produits pour Google Merchant Center (onglets « Shopping » et fiches gratuites de Google)
+app.get('/feeds/google.xml', async (c) => {
+  const xml = await googleFeed(c.env.DB, c.get('settings'), new URL(c.req.url).origin);
+  return c.body(xml, 200, { 'content-type': 'application/xml; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'public, max-age=900' });
+});
+
+// Clé IndexNow (fichier de vérification demandé par Bing : /<clé>.txt)
+app.get('/:file{[a-f0-9]{32}\\.txt}', async (c) => {
+  const key = await indexNowKey(c.env.DB);
+  if (c.req.param('file') !== `${key}.txt`) return c.notFound();
+  return c.text(key);
 });
 
 // Anciennes adresses (site SumUp) ou contenus retirés : on envoie vers la page la plus proche plutôt qu'une erreur.
