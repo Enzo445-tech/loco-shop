@@ -30,6 +30,14 @@ const TEMPLATES = [
   ['receipt', 'Ticket de caisse', 'Un ticket blanc avec des lignes pour rire', 'communaute', 'minimal', 'post'],
   ['daynight', 'Jour / nuit', 'Moitié blanche, moitié noire, photo ronde', 'communaute', 'blanc', 'square'],
   ['worn', 'Worn by you', 'Trois polaroïds penchés, photos de clients', 'communaute', 'photo', 'square'],
+  ['hl_comm', 'À la une · Communauté', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_ship', 'À la une · Livraison', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_size', 'À la une · Dimensions', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_pay', 'À la une · Paiement', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_reviews', 'À la une · Avis', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_new', 'À la une · Nouveautés', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_faq', 'À la une · Questions', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
+  ['hl_returns', 'À la une · Retours', 'Couverture de story à la une (pictogramme au centre)', 'une', 'minimal'],
   ['free', 'Page vide', 'Une page à composer avec la galerie', 'infos', 'minimal'],
 ];
 // Photos d'exemple pour les modèles : la première photo des articles en ligne
@@ -42,9 +50,9 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 9; // version de atelier.js / atelier.css
+const V = 10; // version de atelier.js / atelier.css
 
-const GROUPS = [['all', 'Tous'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
+const GROUPS = [['all', 'Tous'], ['une', 'À la une'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
 // « il y a 5 min », « hier à 18:02 », « 3 déc. »
 function when(iso) {
   const d = new Date(iso.replace(' ', 'T') + 'Z'), diff = (Date.now() - d) / 60000;
@@ -143,7 +151,7 @@ function listView(stories, sample) {
 
 function editorPage(story, sample) {
   return html`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
 <title>${story.title || 'Story'} · Atelier · Admin LOCO</title>
 <link rel="stylesheet" href="/admin-assets/admin.css?v=73">
 <link rel="stylesheet" href="/admin-assets/atelier.css?v=${V}">
