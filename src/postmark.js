@@ -109,7 +109,7 @@ const iso = (d) => (d ? `${String(d).replace(' ', 'T')}${/Z|[+-]\d\d:?\d\d$/.tes
 api.get('/data', async (c) => {
   const db = c.env.DB;
   const [vars, ords] = await Promise.all([
-    db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.barcode, coalesce(v.price_cents, p.price_cents) price_cents,
+    db.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.barcode, v.stock, coalesce(v.price_cents, p.price_cents) price_cents,
                        p.name, p.weight_g, p.active,
                        (SELECT image_key FROM product_images WHERE product_id = p.id ORDER BY position, id LIMIT 1) image_key
                 FROM variants v JOIN products p ON p.id = v.product_id ORDER BY p.name, v.position, v.id`).all(),
@@ -140,7 +140,7 @@ api.get('/data', async (c) => {
     extras: await readExtras(db),
     products: vars.results.map((v) => ({
       id: v.id, productId: v.product_id, name: v.name, variant: vLabel(v), price: (v.price_cents || 0) / 100,
-      weight: v.weight_g || null, sku: v.sku || '', barcode: v.barcode || '', imageUrl: media(v.image_key) || null, active: !!v.active,
+      weight: v.weight_g || null, sku: v.sku || '', barcode: v.barcode || '', imageUrl: media(v.image_key) || null, active: !!v.active, stock: v.stock ?? null,
     })),
     orders: orders.map((o) => {
       const its = items.filter((i) => i.order_id === o.id);
