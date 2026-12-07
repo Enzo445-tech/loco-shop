@@ -354,9 +354,13 @@ export function legalHtml(body) {
   });
   const esc = (x) => x.replace(/&(?!(?:[a-z]+|#\d+);)/gi, '&amp;').replace(/</g, '&lt;');
   // Pages aux titres en gras (AI Disclosure, Holiday) : sections aérées, sans numéros ni sommaire (à sa demande).
-  if (plain) return `<div class="lg-wrap lg-plain"><div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2>${esc(x.name)}</h2>${x.rest}</section>`).join('')}</div></div>`;
-  const toc = `<nav class="lg-toc" aria-label="Contents"><details open><summary>Contents</summary><ol>${secs.map((x) => `<li><a href="#${x.id}"><span>${x.num}</span>${esc(x.name)}</a></li>`).join('')}</ol></details></nav>`;
-  return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap">${toc}<div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2><span class="lg-num">${x.num}</span><span>${esc(x.name)}</span></h2>${x.rest}</section>`).join('')}</div></div>`;
+  // Numéros seulement si le texte numérote lui-même ses titres (CGV « 1. Orders »…) ;
+  // sommaire sans numéros pour une longue page (6 parties ou plus) ; sinon sections simples.
+  const numbered = parts.every((p) => /^\s*\d+[.)]\s/.test(stripTags(p.slice(0, Math.max(0, p.search(/<\/h2>/i))))));
+  if (!numbered && secs.length < 6) plain = true;
+  if (plain) return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap lg-plain"><div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2>${esc(x.name)}</h2>${x.rest}</section>`).join('')}</div></div>`;
+  const toc = `<nav class="lg-toc" aria-label="Contents"><details open><summary>Contents</summary><ol>${secs.map((x) => `<li><a href="#${x.id}">${numbered ? `<span>${x.num}</span>` : ''}${esc(x.name)}</a></li>`).join('')}</ol></details></nav>`;
+  return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap">${toc}<div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2>${numbered ? `<span class="lg-num">${x.num}</span>` : ''}<span>${esc(x.name)}</span></h2>${x.rest}</section>`).join('')}</div></div>`;
 }
 
 export const textPageView = (page) => html`
