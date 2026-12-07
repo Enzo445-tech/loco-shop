@@ -27,6 +27,7 @@ import adminIcon192 from '../public/img/admin-icon-192.png';
 import adminIcon512 from '../public/img/admin-icon-512.png';
 import atelierJs from '../public/js/atelier.js';
 import atelierCss from '../public/css/atelier.css';
+import bgcutJs from '../public/js/bgcut-worker.js';
 import atMr from '../public/img/atelier/mr.png';
 import atCol from '../public/img/atelier/col.png';
 import atStripe from '../public/img/atelier/stripe.png';
@@ -62,6 +63,7 @@ const files = {
   '/admin-assets/icon-512.png': [adminIcon512, 'image/png', 'public, max-age=86400'],
   '/admin-assets/atelier.js': [atelierJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/atelier.css': [atelierCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
+  '/admin-assets/bgcut-worker.js': [bgcutJs, 'text/javascript; charset=utf-8', 'public, max-age=3600'],
   '/admin-assets/atelier/mr.png': [atMr, 'image/png', 'public, max-age=86400'],
   '/admin-assets/atelier/col.png': [atCol, 'image/png', 'public, max-age=86400'],
   '/admin-assets/atelier/stripe.png': [atStripe, 'image/png', 'public, max-age=86400'],

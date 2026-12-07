@@ -1096,6 +1096,63 @@ const GALLERY = {
 // ---------- Éditeur ----------
 // Sur téléphone : story en grand, onglets en bas, galerie dans un panneau qui monte
 const PHONE = matchMedia('(max-width: 760px)');
+// ---------- Suppression de l'arrière-plan (dans le navigateur, modèle BiRefNet, licence MIT) ----------
+const BGCUT = (() => {
+  let worker = null, seq = 0, onProg = null;
+  const waits = new Map();
+  function get() {
+    if (worker) return worker;
+    worker = new Worker('/admin-assets/bgcut-worker.js?v=1', { type: 'module' });
+    worker.onmessage = (ev) => {
+      const m = ev.data || {};
+      if (m.type === 'progress') { onProg?.(m); return; }
+      const w = waits.get(m.id); if (!w) return;
+      waits.delete(m.id);
+      if (m.type === 'done') w[0](m); else w[1](new Error(m.message || 'erreur'));
+    };
+    worker.onerror = (ev) => { waits.forEach(([, ko]) => ko(new Error(ev.message || 'outil indisponible'))); waits.clear(); worker = null; };
+    return worker;
+  }
+  async function cut(src, progress) {
+    onProg = progress;
+    const r = await fetch(src);
+    if (!r.ok) throw new Error('photo introuvable');
+    const full = await createImageBitmap(await r.blob());
+    const sc = Math.min(1, 2400 / Math.max(full.width, full.height));
+    const W0 = Math.round(full.width * sc), H0 = Math.round(full.height * sc);
+    const copy = await createImageBitmap(full);
+    const id = ++seq;
+    const res = await new Promise((ok, ko) => { waits.set(id, [ok, ko]); get().postMessage({ type: 'run', id, bitmap: copy }, [copy]); });
+    progress?.({ stage: 'finish' });
+    // Masque (1024 × 1024) → transparence de la photo d'origine
+    const n = res.size, mc = document.createElement('canvas'); mc.width = n; mc.height = n;
+    const mg = mc.getContext('2d'), md = mg.createImageData(n, n);
+    for (let i = 0; i < res.mask.length; i++) md.data[i * 4 + 3] = res.mask[i];
+    mg.putImageData(md, 0, 0);
+    const c = document.createElement('canvas'); c.width = W0; c.height = H0;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(full, 0, 0, W0, H0);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(mc, 0, 0, W0, H0);
+    full.close?.();
+    // Recadrage au plus près du sujet
+    const a = g.getImageData(0, 0, W0, H0).data;
+    let x0 = W0, y0 = H0, x1 = -1, y1 = -1;
+    for (let y = 0; y < H0; y++) for (let xx = 0; xx < W0; xx++) {
+      if (a[(y * W0 + xx) * 4 + 3] > 10) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) throw new Error('aucun sujet trouvé sur cette photo');
+    const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W0 - 1, x1 + pad); y1 = Math.min(H0 - 1, y1 + pad);
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+    const blob = await new Promise((ok) => o.toBlob(ok, 'image/png'));
+    return { blob, w: o.width, h: o.height, device: res.device };
+  }
+  return { cut };
+})();
+
 function editor(root) {
   const id = root.dataset.id;
   const titleIn = document.querySelector('[data-at-title]'), stateEl = document.querySelector('[data-at-state]');
@@ -1182,6 +1239,7 @@ function editor(root) {
       Object.assign(actBar.style, { left: `${(b.x + b.w / 2) / W * 100}%`, top: `${(below ? b.y + b.h : b.y) / H * 100}%` });
     } else actBar.hidden = true;
     if (hv?._box && hover !== sel && !drag) { Object.assign(hoverBox.style, pct(hv._box)); hoverBox.hidden = false; } else hoverBox.hidden = true;
+    if (cutting) placeBusy();
   }
 
   // ----- Zoom -----
@@ -1693,9 +1751,65 @@ function editor(root) {
     if (autoTitle()) { titleIn.value = titleFromName(p.name).replace('\n', ' ').replace(/\.$/, ''); story._autoTitle = titleIn.value; }
     relayoutProduct(); commit(); refresh(); phoneDone();
   }
+  // ----- Supprimer / restaurer l'arrière-plan d'une photo -----
+  let cutting = null;
+  const busyEl = h('div', { class: 'at-busy', hidden: true }, h('span', { class: 'at-busyl' }, h('i', { class: 'at-spin' }), h('b', {})));
+  overlay.append(busyEl);
+  function placeBusy() {
+    if (!cutting?.el?._box) { busyEl.hidden = true; return; }
+    Object.assign(busyEl.style, pct(cutting.el._box)); busyEl.hidden = false;
+    busyEl.querySelector('b').textContent = cutting.label;
+  }
+  async function removeBg(e) {
+    if (!e || e.t !== 'image' || !e.src || cutting) return;
+    const pre = { x: e.x, y: e.y, w: e.w, h: e.h, fit: e.fit, invert: e.invert, white: e.white, shape: e.shape };
+    const putCut = (key, w, h) => {
+      const fh = e.h || Math.round(e.w * 1.25), kk = Math.min(e.w / w, fh / h);
+      const nw = Math.round(w * kk), nh = Math.round(h * kk);
+      Object.assign(e, { orig: e.src, src: key, pre, x: Math.round(e.x + (e.w - nw) / 2), y: Math.round(e.y + (fh - nh) / 2), w: nw, h: nh, fit: 'contain', invert: false, white: false });
+      delete e.shape;
+      commit(); refresh();
+    };
+    // Déjà détourée une fois : on reprend le résultat sans recalculer
+    if (e.cutOf?.src === e.src && e.cutOf.key) { putCut(e.cutOf.key, e.cutOf.w, e.cutOf.h); return; }
+    cutting = { el: e, label: 'Suppression de l\'arrière-plan…' };
+    placeBusy(); renderCtx();
+    const say = (m) => {
+      if (!cutting) return;
+      if (m.stage === 'download') cutting.label = `Préparation de l'outil (une seule fois) · ${m.total ? Math.round(m.got / m.total * 100) : Math.round(m.got / 1e6)} ${m.total ? '%' : 'Mo'}`;
+      else if (m.stage === 'init') cutting.label = 'Préparation de l\'outil…';
+      else if (m.stage === 'run') cutting.label = 'Suppression de l\'arrière-plan…';
+      else if (m.stage === 'finish') cutting.label = 'Finitions…';
+      placeBusy();
+    };
+    try {
+      const res = await BGCUT.cut(mediaSrc(e.src), say);
+      cutting.label = 'Enregistrement…'; placeBusy();
+      const r = await fetch('/admin/upload?dir=atelier', { method: 'POST', headers: { 'content-type': 'image/png' }, body: res.blob });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'envoi impossible');
+      uploads = uploads ? [j.key, ...uploads] : null;
+      e.cutOf = { src: e.src, key: j.key, w: res.w, h: res.h };
+      cutting = null; busyEl.hidden = true;
+      putCut(j.key, res.w, res.h);
+      setState('Arrière-plan supprimé', 'ok');
+    } catch (err) {
+      cutting = null; busyEl.hidden = true; renderCtx();
+      setState(`Arrière-plan non supprimé : ${err.message}`, 'err');
+    }
+  }
+  function restoreBg(e) {
+    if (!e?.orig) return;
+    const pre = e.pre || {};
+    e.src = e.orig;
+    ['x', 'y', 'w', 'h', 'fit', 'invert', 'white', 'shape'].forEach((kk) => { if (pre[kk] === undefined) delete e[kk]; else e[kk] = pre[kk]; });
+    delete e.orig; delete e.pre;
+    commit(); refresh();
+  }
+
   function useImage(key) {
     const e = cur();
-    if (e?.t === 'image' && !e.locked) { e.src = key; e.invert = false; autoInvert(e); commit(); refresh(); phoneDone(); return; }
+    if (e?.t === 'image' && !e.locked) { e.src = key; e.invert = false; delete e.orig; delete e.pre; autoInvert(e); commit(); refresh(); phoneDone(); return; }
     if ((e?.t === 'starphoto' || e?.t === 'polaroid') && !e.locked) { e.src = key; e.invert = false; if (e.t === 'polaroid') autoInvert(e); commit(); refresh(); phoneDone(); return; }
     addItem({ make: () => ({ t: 'image', src: key, w: 760 }) });
   }
@@ -1811,7 +1925,7 @@ function editor(root) {
   const popItem = (label, on, onclick, extra) => h('button', { type: 'button', class: `at-pi${on ? ' on' : ''}`, onclick }, extra || null, h('span', {}, label), on ? ICON('check') : null);
 
   // ----- Barre d'outils flottante au-dessus de la story -----
-  const tb = (ic, title, onclick, extra = {}) => h('button', { type: 'button', class: `at-tb${extra.on ? ' on' : ''}${extra.label && !ic ? ' txt' : ''}`, title, onclick, disabled: extra.disabled }, ic ? ICON(ic) : null, extra.label ? h('span', {}, extra.label) : null);
+  const tb = (ic, title, onclick, extra = {}) => h('button', { type: 'button', class: `at-tb${extra.on ? ' on' : ''}${extra.label && !ic ? ' txt' : ''}${extra.cls ? ` ${extra.cls}` : ''}`, title, onclick, disabled: extra.disabled }, ic ? ICON(ic) : null, extra.label ? h('span', {}, extra.label) : null);
   const tdiv = () => h('span', { class: 'at-tdiv' });
   const apply = (fn) => { fn(); commit(); refresh(); };
   const stepper = (val, title, dec, inc) => h('div', { class: 'at-step', title }, tb('minus', 'Plus petit', dec), h('span', { class: 'at-tval' }, val), tb('plus', 'Plus grand', inc));
@@ -1853,7 +1967,11 @@ function editor(root) {
         tb('textcase', 'Tout en majuscules', () => apply(() => { e.upper = !(e.upper ?? s.upper); }), { on: e.upper ?? s.upper }));
     }
     if (e.t === 'image') {
-      items.push(tb('image', 'Remplacer la photo', () => { tab = 'prod'; panel = null; renderDrawer(); }, { label: 'Remplacer' }), tdiv(),
+      const bgBtn = cutting?.el === e
+        ? h('span', { class: 'at-tip' }, h('i', { class: 'at-spin dark' }), 'Détourage en cours…')
+        : e.orig ? tb('undo', 'Remettre la photo d\'origine, avec son arrière-plan', () => restoreBg(e), { label: 'Restaurer l\'arrière-plan' })
+          : tb('wand', 'Supprimer l\'arrière-plan de la photo (détourage automatique)', () => removeBg(e), { label: 'Supprimer l\'arrière-plan', cls: 'magic' });
+      items.push(bgBtn, tdiv(), tb('image', 'Remplacer la photo', () => { tab = 'prod'; panel = null; renderDrawer(); }, { label: 'Remplacer' }), tdiv(),
         toggle('Photo entière', (e.fit || 'contain') === 'contain', () => { e.fit = 'contain'; }), toggle('Remplir le cadre', e.fit === 'cover', () => { e.fit = 'cover'; }), tdiv(),
         toggle('Fond noir', Boolean(e.invert), () => { e.invert = !e.invert; }, 'Photo sur fond blanc : la passer sur fond noir'));
     }
@@ -2151,40 +2269,55 @@ function editor(root) {
 
 // ---------- Page d'accueil de l'Atelier : onglets, recherche, défilement, menu « … » ----------
 function home(el) {
-  const strip = el.querySelector('[data-atl-strip]'), q = el.querySelector('[data-atl-q]');
-  let group = 'all', mine = 'all';
-  const fmtSel = el.querySelector('[data-atl-fmt]'), styleSel = el.querySelector('[data-atl-style]');
+  const q = el.querySelector('[data-atl-q]');
+  let group = 'all', mine = 'all', showAll = false;
   const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const rows = [...el.querySelectorAll('[data-atl-row]')];
   function filter() {
     const s = norm(q.value.trim());
-    let nt = 0, ns = 0;
-    const fv = fmtSel.value, sv = styleSel.value;
-    el.querySelectorAll('.atl-tpl').forEach((f) => {
-      const on = (group === 'all' || f.dataset.group === group) && (fv === 'all' || f.dataset.fmt === fv) && (sv === 'all' || f.dataset.style === sv) && (!s || norm(f.dataset.name).includes(s));
-      f.hidden = !on; nt += on;
+    let nt = 0;
+    rows.forEach((r) => {
+      let n = 0;
+      r.querySelectorAll('.atl-tpl').forEach((f) => { const on = !s || norm(f.dataset.name).includes(s); f.hidden = !on; n += on; });
+      const vis = n > 0 && (group === 'all' || r.dataset.atlRow === group);
+      r.hidden = !vis; if (vis) nt += n;
+      // Une seule catégorie choisie (ou une recherche) : tous les modèles en grille, comme « Tout voir » sur Canva
+      r.classList.toggle('open', group !== 'all' || Boolean(s));
+      r.querySelector('.atl-strip').scrollLeft = 0;
     });
-    const cards = el.querySelectorAll('.atl-card');
-    cards.forEach((c) => { const on = (mine === 'all' || c.dataset.fmt === mine) && (!s || norm(c.dataset.name).includes(s)); c.hidden = !on; ns += on; });
+    const cards = [...el.querySelectorAll('.atl-card')];
+    let ns = 0;
+    cards.forEach((c) => {
+      const on = (mine === 'all' || c.dataset.fmt === mine) && (!s || norm(c.dataset.name).includes(s));
+      c.hidden = !on; if (on) ns++;
+      c.classList.toggle('cut', on && !showAll && !s && ns > 10);
+    });
+    const more = el.querySelector('[data-atl-more]'); if (more) more.hidden = showAll || Boolean(s) || ns <= 10;
     el.querySelector('[data-atl-none-tpl]').hidden = nt > 0;
     const none = el.querySelector('[data-atl-none-st]'); if (none) none.hidden = ns > 0 || !cards.length;
-    strip.scrollLeft = 0; arrows();
+    rows.forEach(arrows);
   }
-  el.querySelectorAll('[data-atl-tab]').forEach((b) => b.addEventListener('click', () => {
-    group = b.dataset.atlTab; el.querySelectorAll('[data-atl-tab]').forEach((x) => x.classList.toggle('on', x === b)); filter();
-  }));
+  const setGroup = (g) => { group = g; el.querySelectorAll('[data-atl-tab]').forEach((x) => x.classList.toggle('on', x.dataset.atlTab === g)); filter(); };
+  el.querySelectorAll('[data-atl-tab]').forEach((b) => b.addEventListener('click', () => setGroup(b.dataset.atlTab)));
+  el.querySelectorAll('[data-atl-tab-go]').forEach((b) => b.addEventListener('click', () => { setGroup(b.dataset.atlTabGo); document.getElementById('modeles')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   q.addEventListener('input', filter);
-  [fmtSel, styleSel].forEach((x) => {
-    const lab = x.previousElementSibling, base = lab.textContent;
-    x.addEventListener('change', () => { const on = x.value !== 'all'; x.closest('.atl-sel').classList.toggle('on', on); lab.textContent = on ? x.selectedOptions[0].textContent : base; filter(); });
-  });
   el.querySelectorAll('[data-atl-mine]').forEach((b) => b.addEventListener('click', () => {
     mine = b.dataset.atlMine; el.querySelectorAll('[data-atl-mine]').forEach((x) => x.classList.toggle('on', x === b)); filter();
   }));
-  const [prev, next] = el.querySelectorAll('[data-atl-scroll]');
-  function arrows() { prev.disabled = strip.scrollLeft < 4; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4; }
-  [prev, next].forEach((b) => b.addEventListener('click', () => strip.scrollBy({ left: Number(b.dataset.atlScroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
-  strip.addEventListener('scroll', arrows, { passive: true }); addEventListener('resize', arrows); arrows();
-  // Menu « … » d'une story
+  el.querySelector('[data-atl-more]')?.addEventListener('click', () => { showAll = true; filter(); });
+  function arrows(r) {
+    const strip = r.querySelector('.atl-strip'), [prev, next] = r.querySelectorAll('[data-atl-scroll]');
+    prev.disabled = strip.scrollLeft < 4; next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4;
+    r.classList.toggle('noscroll', prev.disabled && next.disabled);
+  }
+  rows.forEach((r) => {
+    const strip = r.querySelector('.atl-strip');
+    r.querySelectorAll('[data-atl-scroll]').forEach((b) => b.addEventListener('click', () => strip.scrollBy({ left: Number(b.dataset.atlScroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
+    strip.addEventListener('scroll', () => arrows(r), { passive: true });
+  });
+  addEventListener('resize', () => rows.forEach(arrows));
+  filter();
+  // Menu « … » d'un design
   let open = null;
   const close = () => { if (open) { open.hidden = true; open.closest('.atl-card').classList.remove('menu'); open = null; } };
   el.addEventListener('click', (ev) => {
@@ -2198,7 +2331,6 @@ function home(el) {
   // « / » pour aller dans la recherche, comme sur Canva
   document.addEventListener('keydown', (ev) => { if (ev.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { ev.preventDefault(); q.focus(); } });
 }
-
 const root = document.querySelector('[data-at-editor]');
 if (root) editor(root); else { thumbs(); const hm = document.querySelector('[data-atl]'); if (hm) home(hm); }
 })();

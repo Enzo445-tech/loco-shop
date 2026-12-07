@@ -50,7 +50,7 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 11; // version de atelier.js / atelier.css
+const V = 12; // version de atelier.js / atelier.css
 
 const GROUPS = [['all', 'Tous'], ['une', 'À la une'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté']];
 // « il y a 5 min », « hier à 18:02 », « 3 déc. »
@@ -79,70 +79,64 @@ const thumbH = (fmt) => Math.round(270 * fmtOf(fmt)[3] / 1080);
 function listView(stories, sample) {
   const tpls = TEMPLATES.filter(([k]) => k !== 'free');
   const items = stories.map((s) => { const d = safeData(s.data); return { ...s, d, fmt: FMT_KEYS.includes(d.fmt) ? d.fmt : 'story' }; });
-  const pill = (attr, label, opts) => html`<label class="atl-sel"><span>${label}</span><select ${raw(attr)}>${opts.map(([v, l]) => html`<option value="${v}">${l}</option>`)}</select>${icon('down')}</label>`;
+  // Raccourcis ronds sous la recherche, comme sur l'accueil de Canva
+  const QUICK = [
+    ['story', 'free', 'Story', 'mobile', 'q1'], ['post', 'free', 'Publication 4:5', 'image', 'q2'], ['square', 'free', 'Carré 1:1', 'grid', 'q3'],
+    ['square', 'hl_comm', 'À la une', 'star', 'q4'],
+  ];
+  const tplCard = ([k, label, sub, g, st, fm = 'story']) => html`<form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="${label.toLowerCase()} ${sub.toLowerCase()}" data-group="${g}" data-fmt="${fm}">
+    <input type="hidden" name="tpl" value="${k}"><input type="hidden" name="fmt" value="${fm}">
+    <button type="submit" title="${sub}"><span class="atl-shot f-${fm}"><canvas data-at-thumb data-tpl="${k}" data-fmt="${fm}" width="270" height="${thumbH(fm)}"></canvas><i class="atl-use">Utiliser ce modèle</i></span>
+      <span class="atl-n">${label.replace(/^À la une · /, '')}</span><span class="atl-tag">${TAGS[fm]}</span></button>
+  </form>`;
   return html`
   <div class="atl" data-atl>
     <section class="atl-hero">
       <h1>Que veux-tu créer aujourd'hui ?</h1>
-      <label class="atl-search">${icon('search')}<input type="search" placeholder="Rechercher un modèle ou une création" data-atl-q aria-label="Rechercher"></label>
-    </section>
-
-    <section class="atl-sec">
-      <div class="atl-head"><h2>Créer un design</h2></div>
-      <div class="atl-net"><span class="atl-netn">Instagram</span>
-        <div class="atl-fmts">
-          ${FORMATS.map(([k, label, , h, ic]) => html`<form method="post" action="/admin/atelier/new" class="atl-fmt">
-            <input type="hidden" name="tpl" value="free"><input type="hidden" name="fmt" value="${k}">
-            <button type="submit"><span class="atl-fbox"><i class="atl-shape" style="aspect-ratio: 1080 / ${h}">${icon(ic)}</i></span>
-              <span class="atl-fn"><b>${label}</b><small>1080 × ${h} px</small></span></button>
-          </form>`)}
-        </div>
+      <label class="atl-search">${icon('search')}<input type="search" placeholder="Rechercher dans tes designs et les modèles" data-atl-q aria-label="Rechercher"><kbd>/</kbd></label>
+      <div class="atl-quick">
+        ${QUICK.map(([fmt, tpl, label, ic, cls]) => html`<form method="post" action="/admin/atelier/new"><input type="hidden" name="tpl" value="${tpl}"><input type="hidden" name="fmt" value="${fmt}">
+          <button type="submit"><i class="${cls}">${icon(ic)}</i><span>${label}</span></button></form>`)}
+        <a href="#modeles" class="atl-qa"><i class="q5">${icon('slides')}</i><span>Modèles</span></a>
       </div>
     </section>
 
-    <section class="atl-sec">
-      <div class="atl-head">
-        <h2>Modèles</h2>
-        <div class="atl-arrows"><button type="button" data-atl-scroll="-1" title="Précédents" aria-label="Précédents">${icon('left')}</button><button type="button" data-atl-scroll="1" title="Suivants" aria-label="Suivants">${icon('right')}</button></div>
-      </div>
-      <div class="atl-filters">
-        ${pill('data-atl-fmt', 'Format', [['all', 'Tous les formats'], ...FORMATS.map(([k, l]) => [k, l])])}
-        ${pill('data-atl-style', 'Style', [['all', 'Tous les styles'], ...STYLES])}
-        <span class="atl-fdiv"></span>
-        <div class="atl-tabs" role="tablist">${GROUPS.map(([k, l], i) => html`<button type="button" class="${i ? '' : 'on'}" data-atl-tab="${k}">${l}</button>`)}</div>
-      </div>
-      <div class="atl-strip" data-atl-strip>
-        ${tpls.map(([k, label, sub, g, st, fm = 'story']) => html`<form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="${label.toLowerCase()} ${sub.toLowerCase()}" data-group="${g}" data-style="${st}" data-fmt="${fm}">
-          <input type="hidden" name="tpl" value="${k}"><input type="hidden" name="fmt" value="${fm}">
-          <button type="submit" title="${sub}"><span class="atl-shot${fm === 'story' ? '' : ' wide'}"><canvas data-at-thumb data-tpl="${k}" data-fmt="${fm}" width="270" height="${thumbH(fm)}"></canvas><i class="atl-use">Utiliser</i></span><span class="atl-n">${label}</span><span class="atl-tag">${TAGS[fm]}</span></button>
-        </form>`)}
-      </div>
-      <p class="atl-none" data-atl-none-tpl hidden>Pas encore de modèle pour ce choix. Commence par « Créer un design » au-dessus.</p>
-    </section>
-
-    <section class="atl-sec">
-      <div class="atl-head"><h2>Mes créations</h2>${items.length ? html`<span class="atl-count">${items.length}</span>
-        <div class="atl-tabs atl-mine">${[['all', 'Tout'], ...FORMATS.map(([k, l]) => [k, k === 'story' ? 'Stories' : l])].map(([k, l], i) => html`<button type="button" class="${i ? '' : 'on'}" data-atl-mine="${k}">${l}</button>`)}</div>` : ''}</div>
-      ${items.length ? html`<div class="atl-grid">
-        ${items.map((s) => html`<div class="atl-card" data-name="${(s.title || 'Sans titre').toLowerCase()}" data-fmt="${s.fmt}">
+    ${items.length ? html`<section class="atl-sec" data-atl-mine-sec>
+      <div class="atl-head"><h2>Designs récents</h2>
+        <div class="atl-seg">${[['all', 'Tout'], ['story', 'Stories'], ['post', 'Publications'], ['square', 'Carrés']].map(([k, l], i) => html`<button type="button" class="${i ? '' : 'on'}" data-atl-mine="${k}">${l}</button>`)}</div></div>
+      <div class="atl-grid">
+        ${items.map((s, i) => html`<div class="atl-card${i >= 10 ? ' more' : ''}" data-name="${(s.title || 'Sans titre').toLowerCase()}" data-fmt="${s.fmt}">
           <a href="/admin/atelier/${s.id}" class="atl-cshot"><canvas data-at-thumb data-fmt="${s.fmt}" width="270" height="${thumbH(s.fmt)}"></canvas>
             <script type="application/json">${json(s.d)}</script></a>
           <div class="atl-cmeta">
             <a href="/admin/atelier/${s.id}"><b>${s.title || 'Sans titre'}</b></a>
-            <small>${fmtOf(s.fmt)[1]} · modifiée ${when(s.updated_at)}</small>
+            <small>${TAGS[s.fmt]} · ${when(s.updated_at)}</small>
           </div>
           <div class="atl-menu">
             <button type="button" class="atl-dots" data-atl-menu title="Plus d'actions" aria-label="Plus d'actions">${icon('more')}</button>
             <div class="atl-pop" hidden>
               <a href="/admin/atelier/${s.id}">${icon('edit')}Modifier</a>
               <form method="post" action="/admin/atelier/${s.id}/duplicate"><button type="submit">${icon('copy')}Dupliquer</button></form>
-              <form method="post" action="/admin/atelier/${s.id}/delete" data-confirm="Supprimer cette création ?"><button type="submit" class="danger">${icon('trash')}Supprimer</button></form>
+              <form method="post" action="/admin/atelier/${s.id}/delete" data-confirm="Supprimer ce design ?"><button type="submit" class="danger">${icon('trash')}Supprimer</button></form>
             </div>
           </div>
         </div>`)}
       </div>
-      <p class="atl-none" data-atl-none-st hidden>Aucune création ne correspond.</p>` : html`<div class="atl-empty">${icon('atelier')}<b>Aucune création pour l'instant</b><small>Choisis un format ou un modèle ci-dessus pour commencer.</small></div>`}
+      ${items.length > 10 ? html`<button type="button" class="atl-moreb" data-atl-more>Voir les ${items.length} designs</button>` : ''}
+      <p class="atl-none" data-atl-none-st hidden>Aucun design ne correspond.</p>
+    </section>` : ''}
+
+    <section class="atl-sec" id="modeles">
+      <div class="atl-head"><h2>Modèles</h2></div>
+      <div class="atl-utabs" role="tablist">${GROUPS.map(([k, l], i) => html`<button type="button" class="${i ? '' : 'on'}" data-atl-tab="${k}">${l}</button>`)}</div>
+      ${GROUPS.slice(1).map(([g, l]) => html`<div class="atl-row" data-atl-row="${g}">
+        <div class="atl-rh"><b>${l}</b><button type="button" class="atl-all" data-atl-tab-go="${g}">Tout voir</button>
+          <span class="atl-arrows"><button type="button" data-atl-scroll="-1" title="Précédents" aria-label="Précédents">${icon('left')}</button><button type="button" data-atl-scroll="1" title="Suivants" aria-label="Suivants">${icon('right')}</button></span></div>
+        <div class="atl-strip">${tpls.filter((t) => t[3] === g).map(tplCard)}</div>
+      </div>`)}
+      <p class="atl-none" data-atl-none-tpl hidden>Aucun modèle ne correspond à ta recherche.</p>
     </section>
+    ${items.length ? '' : html`<section class="atl-sec"><div class="atl-empty">${icon('atelier')}<b>Ton premier design t'attend</b><small>Choisis un format en haut ou un modèle : tout se modifie ensuite.</small></div></section>`}
   </div>
   ${samplesTag(sample)}
   <link rel="stylesheet" href="/admin-assets/atelier.css?v=${V}">

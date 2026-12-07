@@ -116,6 +116,8 @@ export const ICONS = {
   front: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   back2: '<rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 16v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-3"/>',
   unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/>',
+  wand: '<path d="M4 20 15 9"/><path d="m13.5 7.5 3 3"/><path d="M18 3v3M16.5 4.5h3"/><path d="M20 10v2M19 11h2"/><path d="M9 3.5v2M8 4.5h2"/>',
+  cutout: '<path d="M5 3h3M16 3h3M21 5v3M21 16v3M3 16v3M3 5v3M5 21h3M16 21h3"/><path d="M8.5 16.5c0-2.5 1.6-4 3.5-4s3.5 1.5 3.5 4"/><circle cx="12" cy="9" r="2.2"/>',
   drag: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
 };
 // Pour le JavaScript de l'admin (mêmes icônes côté navigateur)
