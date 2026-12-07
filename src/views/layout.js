@@ -147,7 +147,7 @@ ${ogImage ? html`<meta property="og:image" content="${ogImage}">` : ''}
 ${ogImage ? html`<meta name="twitter:card" content="summary_large_image">` : ''}
 <meta name="theme-color" content="#000000">
 ${ld.map(ldJson)}
-${favicon ? html`<link rel="icon" href="${favicon}">` : ''}
+${favicon ? html`<link rel="icon" href="${favicon}" sizes="any"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png">` : ''}
 <link rel="preload" href="/fonts/roboto-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css?v=44">
 <style>${raw(themeCss(s))}</style>

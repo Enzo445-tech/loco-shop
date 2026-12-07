@@ -132,7 +132,7 @@ app.use('*', async (c, next) => {
   }
   // Boutique fermée : les visiteurs voient la page de fermeture (l'admin connectée voit le site normal)
   // Les pages de suivi de commande restent accessibles (paiements en cours, clients existants)
-  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && !p.startsWith('/gift/') && !p.startsWith('/gift-card/order/') && !p.startsWith('/api/gift-cards/') && p !== '/returns' && p !== '/robots.txt' && p !== '/api/waitlist' && !/^\/[a-f0-9]{32}\.txt$/.test(p)) {
+  if (isClosed(settings) && !p.startsWith('/admin') && !p.startsWith('/order/') && !p.startsWith('/gift/') && !p.startsWith('/gift-card/order/') && !p.startsWith('/api/gift-cards/') && p !== '/returns' && p !== '/robots.txt' && p !== '/favicon.ico' && !p.startsWith('/apple-touch-icon') && p !== '/api/waitlist' && !/^\/[a-f0-9]{32}\.txt$/.test(p)) {
     if (await isLoggedIn(c)) c.set('closedNotice', true);
     else {
       c.header('cache-control', 'no-store');
@@ -620,6 +620,21 @@ app.get('/postmark', (c) => c.redirect('/postmark/', 301));
 app.route('/postmark', postmark);
 
 // ---------- SEO ----------
+// Petit logo de l'onglet : Google et les navigateurs le cherchent aussi à ces adresses fixes
+const siteIcon = async (c) => {
+  const st = c.get('settings') || {};
+  const key = st.favicon_key || st.logo_key;
+  const obj = key && await c.env.MEDIA.get(key);
+  if (!obj) return c.notFound();
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  if (!headers.get('content-type')) headers.set('content-type', guessType(key));
+  headers.set('cache-control', 'public, max-age=86400');
+  return new Response(obj.body, { headers });
+};
+app.get('/favicon.ico', siteIcon);
+app.get('/apple-touch-icon.png', siteIcon);
+app.get('/apple-touch-icon-precomposed.png', siteIcon);
 app.get('/robots.txt', (c) => {
   const origin = new URL(c.req.url).origin;
   return c.text(`User-agent: *\nDisallow: /admin\nDisallow: /postmark\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nSitemap: ${origin}/sitemap.xml\n`);
