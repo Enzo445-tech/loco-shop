@@ -1776,7 +1776,7 @@ function editor(root) {
     placeBusy(); renderCtx();
     const say = (m) => {
       if (!cutting) return;
-      if (m.stage === 'download') cutting.label = `Préparation de l'outil (une seule fois) · ${m.total ? Math.round(m.got / m.total * 100) : Math.round(m.got / 1e6)} ${m.total ? '%' : 'Mo'}`;
+      if (m.stage === 'download') cutting.label = `Préparation (une seule fois) · ${m.total ? Math.round(m.got / m.total * 100) : Math.round(m.got / 1e6)} ${m.total ? '%' : 'Mo'}`;
       else if (m.stage === 'init') cutting.label = 'Préparation de l\'outil…';
       else if (m.stage === 'run') cutting.label = 'Suppression de l\'arrière-plan…';
       else if (m.stage === 'finish') cutting.label = 'Finitions…';
@@ -1795,7 +1795,8 @@ function editor(root) {
       setState('Arrière-plan supprimé', 'ok');
     } catch (err) {
       cutting = null; busyEl.hidden = true; renderCtx();
-      setState(`Arrière-plan non supprimé : ${err.message}`, 'err');
+      const msg = /NOGPU|NOF16/.test(err.message) ? 'ce navigateur ne permet pas le détourage. Ouvre l\'Atelier dans Chrome ou Safari à jour.' : err.message;
+      setState(`Arrière-plan non supprimé : ${msg}`, 'err');
     }
   }
   function restoreBg(e) {

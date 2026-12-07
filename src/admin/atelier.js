@@ -97,7 +97,7 @@ function listView(stories, sample) {
       <div class="atl-quick">
         ${QUICK.map(([fmt, tpl, label, ic, cls]) => html`<form method="post" action="/admin/atelier/new"><input type="hidden" name="tpl" value="${tpl}"><input type="hidden" name="fmt" value="${fmt}">
           <button type="submit"><i class="${cls}">${icon(ic)}</i><span>${label}</span></button></form>`)}
-        <a href="#modeles" class="atl-qa"><i class="q5">${icon('slides')}</i><span>Modèles</span></a>
+        <a href="#modeles" class="atl-qa"><i class="q5">${icon('pages')}</i><span>Modèles</span></a>
       </div>
     </section>
 

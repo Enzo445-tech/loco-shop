@@ -1,5 +1,6 @@
 // Détourage (suppression de l'arrière-plan) dans le navigateur, sans serveur.
-// Modèle BiRefNet lite (licence MIT), exécuté par ONNX Runtime Web (WebGPU si possible, sinon processeur).
+// Modèle BiRefNet lite 1024 (licence MIT, version corrigée pour WebGPU : jiabins0303/birefnet-lite-1024-webgpu), exécuté par ONNX Runtime Web 1.31 sur la carte graphique.
+// Licences : BiRefNet © 2024 ZhengPeng7 (MIT) ; ONNX Runtime © Microsoft (MIT).
 // Le modèle (≈ 115 Mo) est téléchargé une seule fois puis gardé dans le cache du navigateur.
 const BASE = '/admin-assets/bg/';
 const MODEL = `${BASE}birefnet-lite-1024.onnx`;
@@ -35,23 +36,19 @@ async function load() {
   if (session) return session;
   if (loading) return loading;
   loading = (async () => {
+    // Le modèle (1024 × 1024) a besoin de la carte graphique (WebGPU, calcul en float16) :
+    // sur le seul processeur, la mémoire d'un navigateur ne suffit pas.
+    const adapter = await self.navigator?.gpu?.requestAdapter?.().catch(() => null);
+    if (!adapter) throw new Error('NOGPU');
+    if (!adapter.features.has('shader-f16')) throw new Error('NOF16');
     ort = await import(`${BASE}ort.webgpu.min.mjs`);
     ort.env.wasm.wasmPaths = BASE;
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
     const bytes = await fetchModel();
     post({ type: 'progress', stage: 'init' });
-    const tries = [];
-    if (self.navigator?.gpu) tries.push('webgpu');
-    tries.push('wasm');
-    let err;
-    for (const ep of tries) {
-      try {
-        session = await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false });
-        device = ep;
-        return session;
-      } catch (e) { err = e; }
-    }
-    throw err || new Error('modèle impossible à lancer');
+    session = await ort.InferenceSession.create(bytes, { executionProviders: ['webgpu'] });
+    device = 'webgpu';
+    return session;
   })();
   try { return await loading; } catch (e) { loading = null; throw e; }
 }
