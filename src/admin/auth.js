@@ -98,7 +98,7 @@ export async function newDevice(c, { status = 'pending', app = 'admin', approved
   const row = await c.env.DB.prepare(`INSERT INTO staff_devices (token_hash, label, place, status, pair_code, app, approved_at, approved_by)
       VALUES (?, ?, ?, ?, ?, ?, ${status === 'approved' ? "datetime('now')" : 'NULL'}, ?) RETURNING *`)
     .bind(await sha256(token), deviceLabel(c.req.header('user-agent') || ''), place, status, pairCode(), app, approvedBy).first();
-  setCookie(c, DEV, `${row.id}.${token}`, { path: '/', httpOnly: true, sameSite: 'Strict', maxAge: 400 * 86400, secure: secure(c) });
+  setCookie(c, DEV, `${row.id}.${token}`, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 400 * 86400, secure: secure(c) });
   c.set('device', row);
   return row;
 }
@@ -139,6 +139,15 @@ export async function currentStaff(c, kind = 'admin') {
   if (!(await safeEqual(sig, await hmac(await personSecret(c, kind, row), `${sid}.${did}.${exp}`)))) return null;
   const me = { ...withRights(row), staff: row, device: dev, multi: row.team_size > 1, exp: Number(exp), kind };
   if (kind === 'postmark' && !can(me, 'postmark', 2)) return null;
+  // Anciens cookies « Strict » : l'appli de l'écran d'accueil de l'iPhone ne les envoie pas au démarrage
+  // (écran « Nouvel appareil » à chaque ouverture). On les réécrit une fois en « Lax » (marque « loco_lax_admin » / « loco_lax_postmark »).
+  if (getCookie(c, `loco_lax_${kind}`) !== '1') {
+    const sec = secure(c);
+    setCookie(c, DEV, String(getCookie(c, DEV)), { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 400 * 86400, secure: sec });
+    const left = Math.floor((Number(exp) - Date.now()) / 1000);
+    setCookie(c, name, v, { path: KINDS[kind].path, httpOnly: true, sameSite: 'Lax', secure: sec, ...(row.team_size > 1 ? {} : { maxAge: left }) });
+    setCookie(c, `loco_lax_${kind}`, '1', { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 400 * 86400, secure: sec });
+  }
   c.set(key, me);
   return me;
 }
@@ -151,7 +160,7 @@ export async function startSession(c, kind, staff, dev, multi) {
   const exp = String(Date.now() + (multi ? IDLE_MS : LONG_MS));
   const sig = await hmac(await personSecret(c, kind, staff), `${staff.id}.${dev.id}.${exp}`);
   setCookie(c, KINDS[kind].cookie, `s2.${staff.id}.${dev.id}.${exp}.${sig}`, {
-    path: KINDS[kind].path, httpOnly: true, sameSite: 'Strict', secure: secure(c),
+    path: KINDS[kind].path, httpOnly: true, sameSite: 'Lax', secure: secure(c),
     ...(multi ? {} : { maxAge: DAYS * 86400 }), // plusieurs personnes : cookie effacé à la fermeture du navigateur
   });
   await c.env.DB.batch([

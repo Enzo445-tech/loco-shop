@@ -1,7 +1,7 @@
 // Postmark : l'appli de préparation des colis (iPad), servie sur /postmark/ avec son propre nom et sa propre icône.
 // Les données viennent toutes de la boutique : catalogue, commandes, étiquettes Sendcloud, expédition.
 // Connexion : mêmes appareils de confiance et mêmes profils que l'admin (écran « Qui prépare ? » + code, src/admin/gate.js),
-// avec une session à part (cookie HttpOnly, SameSite=Strict, chemin /postmark).
+// avec une session à part (cookie HttpOnly, SameSite=Lax, chemin /postmark).
 import { Hono } from 'hono';
 import { currentStaff, endSession, renewSession, sameOrigin } from './admin/auth.js';
 import { gate } from './admin/gate.js';

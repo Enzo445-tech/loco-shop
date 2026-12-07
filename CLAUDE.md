@@ -448,8 +448,10 @@ Boutique en ligne de **LOCO Clothings** (streetwear et bijoux), refaite avec un 
    - **Pas sur téléphone** : sur iPhone la page plantait (mémoire) → message « Le détourage se fait sur ordinateur » (iPhone / Android). Téléchargement du modèle en une seule copie en mémoire.
    - atelier.js / atelier.css v=13.
 
+57. **Appli iPhone : plus d'écran « Nouvel appareil » au démarrage** (7 décembre 2026) : sur iOS, une appli de l'écran d'accueil n'envoie pas les cookies `SameSite=Strict` à l'ouverture (écran « Demander l'accès », puis tout marchait après un toucher). Cookies `loco_dev`, `loco_admin`, `loco_pm` passés en **`Lax`** (les POST restent protégés par le contrôle d'origine). Les anciens cookies sont réécrits une fois en Lax par `currentStaff` (marques `loco_lax_admin` / `loco_lax_postmark`).
+
 ## Où on en est (mis à jour le 6 décembre 2026)
-- Tout ce qui est listé dans « Déjà fait » (points 1 à 56) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0030 appliquées en local et en ligne. Rien en attente de déploiement.
+- Tout ce qui est listé dans « Déjà fait » (points 1 à 57) est **en ligne** sur le site de test et **enregistré sur GitHub** (branche `etape-1-site-public`, dernier envoi : commit « Cartes cadeaux : la désactivation les retire vraiment du site ; livraison de test sans étiquette en mode test »). Migrations 0001…0030 appliquées en local et en ligne. Rien en attente de déploiement.
 - Versions des fichiers : site.css v=41, site.js v=35, giftcard.js v=6, pay.js v=1, terminal.js v=3, terminal.css v=3, admin.css v=73, atelier.js v=13, atelier.css v=13, admin.js v=36, gate.js v=2, gate.css v=2, wrapped.js v=3, wrapped.css v=2, editor.js v=28, editor-frame.js v=10, seasons.js v=11, returns.js v=5.
 - Expédition : **Sendcloud** (point 30) + Mondial Relay (point relais / locker) et Colissimo (domicile). Boxtal abandonné (Secrets Boxtal encore dans Cloudflare, inutilisés : elle peut les effacer). La Poste / Lettre suivie abandonnées.
 - Cartes cadeaux : **désactivées** par elle (décision à prendre plus tard).
