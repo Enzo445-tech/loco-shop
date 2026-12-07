@@ -345,6 +345,10 @@ body:not(.test-mode) .test-only{display:none!important}
 .v-row .text-button{min-height:36px}
 .scan-row{display:flex;gap:10px}.scan-row input{flex:1;height:44px;font-size:17px;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em}.scan-row .primary-button{height:44px;padding:0 18px}
 #scan-form .field{gap:6px}
+.scan-row input[readonly]{caret-color:transparent;cursor:default}
+.scan-mode{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px}
+.scan-ready[hidden]{display:none}.scan-ready{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted,#777)}.scan-ready i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.scan-mode .text-button{min-height:34px;font-size:12.5px}
 .verify>.card:has(#scan-form){padding-top:14px;padding-bottom:14px}
 .scan-feedback{display:flex;align-items:center;gap:10px;min-height:0;margin-top:10px;padding:8px 12px;border-radius:10px;font-size:13.5px;font-weight:600;opacity:0;transform:translateY(4px);transition:opacity .2s var(--ease),transform .2s var(--ease)}
 .scan-feedback.show{opacity:1;transform:none}.scan-feedback:not(.show){display:none}.scan-feedback.ok{background:var(--ok-soft);color:var(--ok)}.scan-feedback.bad{background:var(--bad-soft);color:var(--danger)}
@@ -2104,7 +2108,7 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.3.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.3.2'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
     ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
     ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],
@@ -2280,7 +2284,8 @@ body:not(.test-mode) .test-only{display:none!important}
         <section class="card"><ul class="v-list">${o.items.map((it) => verifyRow(it, p.verified[it.id] || 0)).join('')}</ul></section>
         <section class="card"><form id="scan-form" autocomplete="off" novalidate>
           <div class="field"><label for="scan-input">SKU ou code-barres du produit</label>
-            <div class="scan-row"><input id="scan-input" data-caps="lock" data-enter="submit" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Scanner un code"><button id="scan-ok" class="primary-button" type="submit">Valider</button></div></div>
+            <div class="scan-row"><input id="scan-input" data-caps="lock" data-enter="submit" readonly inputmode="none" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Scannez un produit"><button id="scan-ok" class="primary-button" type="submit">Valider</button></div>
+            <div class="scan-mode"><span class="scan-ready" id="scan-ready"><i></i>Scanette prête, rien à toucher</span><button id="scan-kbd" class="text-button" type="button">Taper au clavier</button></div></div>
           <div id="scan-feedback" class="scan-feedback" aria-live="polite"></div>
         </form></section>
       </div>` + actions(showNext(p) ? `<button class="primary-button" type="button" data-act="next"${allVerified(o, p) ? '' : ' disabled'}>Continuer${ICO('right')}</button>` : '<span></span>');
@@ -2442,6 +2447,26 @@ body:not(.test-mode) .test-only{display:none!important}
   $('prep-body').addEventListener('keydown', (e) => { if (e.key === 'Tab' && e.target.id === 'scan-input' && e.target.value.trim()) { e.preventDefault(); submitScan(e.target.value); } });
   $('prep-body').addEventListener('submit', (e) => { if (e.target.id === 'scan-form') { e.preventDefault(); submitScan($('scan-input').value); } });
   $('prep-body').addEventListener('pointerdown', (e) => { if (e.target.closest('#scan-ok')) e.preventDefault(); }); // garde le focus (et le clavier) dans le champ
+  // Champ du code : en mode scanette (par défaut) il est en lecture seule, ne prend pas le focus et n'ouvre pas le clavier ;
+  // le code scanné s'y affiche tout seul. Deuxième toucher sur le champ, ou « Taper au clavier » = saisie à la main.
+  const scanUi = { taps: 0, t: 0 };
+  function scanKeyboard(on) {
+    const input = $('scan-input'); if (!input) return;
+    input.readOnly = !on; input.inputMode = on ? 'text' : 'none';
+    input.placeholder = on ? 'Tapez le SKU ou le code-barres' : 'Scannez un produit';
+    const r = $('scan-ready'); if (r) r.hidden = on;
+    const b = $('scan-kbd'); if (b) b.textContent = on ? 'Revenir à la scanette' : 'Taper au clavier';
+    if (on) { input.value = ''; input.focus(); } else if (document.activeElement === input) input.blur();
+  }
+  $('prep-body').addEventListener('focusin', (e) => { if (e.target.id === 'scan-input' && e.target.readOnly) e.target.blur(); });
+  $('prep-body').addEventListener('focusout', (e) => { if (e.target.id === 'scan-input' && !e.target.readOnly) setTimeout(() => { if (document.activeElement !== e.target && !e.target.value.trim()) scanKeyboard(false); }, 150); });
+  $('prep-body').addEventListener('click', (e) => {
+    if (e.target.closest('#scan-kbd')) { const input = $('scan-input'); scanKeyboard(!!input && input.readOnly); return; }
+    const input = e.target.closest('#scan-input'); if (!input || !input.readOnly) return;
+    const now = Date.now(); scanUi.taps = now - scanUi.t < 4000 ? scanUi.taps + 1 : 1; scanUi.t = now;
+    if (scanUi.taps >= 2) { scanUi.taps = 0; scanKeyboard(true); }
+    else feedback('ok', 'Pas besoin de toucher le champ : scannez directement. Touchez encore pour taper au clavier.');
+  });
   $('prep-body').addEventListener('change', (e) => {
     const cb = e.target.closest('[data-check]'); if (!cb) return;
     const o = curOrder(), p = curPrep(); const item = p.checklist.find((c) => c.id === cb.dataset.check); if (!item) return;
@@ -2506,11 +2531,11 @@ body:not(.test-mode) .test-only{display:none!important}
   const wedge = { buf: '', t: 0 };
   document.addEventListener('keydown', (e) => {
     if (document.body.dataset.screen !== 'prep' || ui.view !== 'flow' || ui.step !== 2) return;
-    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.id === 'scan-input' && a.readOnly)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const now = Date.now();
-    if (e.key === 'Enter' || e.key === 'Tab') { if (wedge.buf.length >= 3) { e.preventDefault(); const v = wedge.buf; wedge.buf = ''; submitScan(v); } else wedge.buf = ''; return; }
-    if (e.key.length === 1) { if (now - wedge.t > 120) wedge.buf = ''; wedge.buf += e.key; wedge.t = now; }
+    const now = Date.now(); const input = $('scan-input');
+    if (e.key === 'Enter' || e.key === 'Tab') { if (wedge.buf.length >= 3) { e.preventDefault(); const v = wedge.buf; wedge.buf = ''; if (input) input.value = v; submitScan(v); } else wedge.buf = ''; return; }
+    if (e.key.length === 1) { e.preventDefault(); if (now - wedge.t > 120) wedge.buf = ''; wedge.buf += e.key; wedge.t = now; if (input && input.readOnly) input.value = wedge.buf.toUpperCase(); }
   });
 
   /* ---------- Navigation et démarrage ---------- */
