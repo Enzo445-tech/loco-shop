@@ -1361,7 +1361,11 @@ function editor(root) {
   const hoverBox = h('div', { class: 'at-hover', hidden: true });
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   const selBox = h('div', { class: 'at-sel', hidden: true }, HANDLES.map((k) => h('i', { class: `at-hd at-hd-${k}`, 'data-h': k })));
-  const overlay = h('div', { class: 'at-ov' }, hoverBox, selBox);
+  // Sélection de plusieurs éléments : cadre commun, contour léger de chaque élément, rectangle tiré à la souris
+  const mBox = h('div', { class: 'at-msel', hidden: true });
+  const mItems = h('div', { class: 'at-mitems' });
+  const marq = h('div', { class: 'at-marq', hidden: true });
+  const overlay = h('div', { class: 'at-ov' }, hoverBox, mItems, selBox, mBox, marq);
   const actBar = h('div', { class: 'at-act', hidden: true });
   const wrapEl = h('div', { class: 'at-canvas-wrap' }, canvas, overlay, actBar);
   // En-tête au-dessus de la page (comme « Page 1 » sur Canva)
@@ -1396,7 +1400,16 @@ function editor(root) {
     renderRail();
   }
 
-  let sel = -1, hover = -1, guides = [], drag = null, editing = null, products = null, uploads = null;
+  let sel = -1, hover = -1, guides = [], drag = null, editing = null, products = null, uploads = null, msel = [];
+  // Plusieurs éléments choisis (rectangle de sélection, Maj + clic, ou un groupe)
+  const multi = () => { if (sel >= 0) return null; msel = msel.filter((e) => story.els.includes(e)); return msel.length > 1 ? msel : null; };
+  const groupMates = (e) => (e?.g ? story.els.filter((o) => o.g === e.g) : e ? [e] : []);
+  const unionBox = (list) => {
+    const bs = list.map((e) => e._box).filter(Boolean); if (!bs.length) return null;
+    const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y));
+    return { x: x0, y: y0, w: Math.max(...bs.map((b) => b.x + b.w)) - x0, h: Math.max(...bs.map((b) => b.y + b.h)) - y0 };
+  };
+  const isGroup = (list) => Boolean(list?.length > 1 && list[0].g && list.every((e) => e.g === list[0].g) && groupMates(list[0]).length === list.length);
   let tab = 'el', panel = null, posTab = 'arrange', dirty = false, saving = false, zoom = 'fit', dragItem = null, prodView = null, query = '', seeAll = null;
 
   // ----- Dessin -----
@@ -1414,7 +1427,12 @@ function editor(root) {
   }
   const pct = (b) => ({ left: `${b.x / W * 100}%`, top: `${b.y / H * 100}%`, width: `${b.w / W * 100}%`, height: `${b.h / H * 100}%` });
   function placeOverlay() {
-    const e = story.els[sel], hv = story.els[hover];
+    const e = story.els[sel], hv = story.els[hover], m = multi(), mb = m && unionBox(m);
+    if (mb && !editing) {
+      Object.assign(mBox.style, pct(mb)); mBox.hidden = false; mBox.classList.toggle('grouped', isGroup(m));
+      mItems.replaceChildren(...m.filter((o) => o._box).map((o) => { const d = h('i'); Object.assign(d.style, pct(o._box)); return d; }));
+    } else { mBox.hidden = true; mItems.replaceChildren(); }
+    if (drag?.mode === 'marquee' && drag.moved) Object.assign(marq.style, pct(rectOf(drag.p, drag.q)), { display: '' }); else marq.style.display = 'none';
     if (e?._box && !editing) {
       Object.assign(selBox.style, pct(e._box)); selBox.hidden = false;
       selBox.classList.toggle('locked', Boolean(e.locked));
@@ -1424,12 +1442,14 @@ function editor(root) {
         d.hidden = e.locked || (corner ? !rs.corners : (hd === 'e' || hd === 'w') ? !rs.sides || rs.sides === 'y' : rs.sides !== 'xy' && rs.sides !== 'y');
       });
     } else selBox.hidden = true;
-    if (e?._box && !editing && !drag) {
-      const b = e._box, below = b.y < 190;
+    const ab = mb || e?._box;
+    if (ab && !editing && !drag) {
+      const b = ab, below = b.y < 190;
       actBar.hidden = false; actBar.classList.toggle('below', below);
       Object.assign(actBar.style, { left: `${(b.x + b.w / 2) / W * 100}%`, top: `${(below ? b.y + b.h : b.y) / H * 100}%` });
     } else actBar.hidden = true;
-    if (hv?._box && hover !== sel && !drag) { Object.assign(hoverBox.style, pct(hv._box)); hoverBox.hidden = false; } else hoverBox.hidden = true;
+    const hb = hv && (hv.g ? unionBox(groupMates(hv)) : hv._box);
+    if (hb && hover !== sel && !(m && m.includes(hv)) && !drag) { Object.assign(hoverBox.style, pct(hb)); hoverBox.hidden = false; } else hoverBox.hidden = true;
     if (cutting) placeBusy();
   }
 
@@ -1460,7 +1480,7 @@ function editor(root) {
   function live() { redraw(); markDirty(); commitSoon(); }
   function restore(i) {
     hpos = i; const d = JSON.parse(hist[hpos]); story.tpl = d.tpl; story.els = d.els;
-    if (sel >= story.els.length) sel = -1; hover = -1;
+    if (sel >= story.els.length) sel = -1; hover = -1; msel = [];
     markDirty(); syncHist(); refresh();
   }
   const undo = () => { if (editing) finishEdit(true); commit(); if (hpos > 0) restore(hpos - 1); };
@@ -1507,9 +1527,18 @@ function editor(root) {
   // ----- Sélection -----
   function select(i) {
     if (editing) finishEdit(true);
-    if (i === sel) return;
+    const hadMulti = msel.length > 0; msel = [];
+    if (i === sel && !hadMulti) return;
     sel = i;
     if (panel && (sel < 0 || panel === 'edit' && !hasEdit(cur()))) panel = null, renderDrawer(); else renderProps();
+    renderCtx(); redraw();
+  }
+  function setMulti(list) {
+    list = [...new Set(list)].filter((e) => story.els.includes(e));
+    if (list.length < 2) { select(list.length ? story.els.indexOf(list[0]) : -1); return; }
+    if (editing) finishEdit(true);
+    sel = -1; msel = list;
+    if (panel) { panel = null; renderDrawer(); } else if (tab === 'layers') renderDrawer();
     renderCtx(); redraw();
   }
   function refresh() { renderCtx(); redraw(); if (panel || tab === 'layers' || (tab === 'prod' && prodView)) renderDrawer(); }
@@ -1555,10 +1584,44 @@ function editor(root) {
     const go = () => { const w = isWhiteBg(src); if (w == null) { if (n++ < 60) setTimeout(go, 150); return; } if (e.invert !== w) { e.invert = w; redraw(); renderProps(); markDirty(); hist[hpos] = snap(); } };
     go();
   }
-  function remove() { if (sel < 0) return; story.els.splice(sel, 1); sel = -1; commit(); refresh(); }
+  function remove() { if (multi()) { removeMany(); return; } if (sel < 0) return; story.els.splice(sel, 1); sel = -1; commit(); refresh(); }
+  function removeMany() { const m = multi(); if (!m) return; story.els = story.els.filter((e) => !m.includes(e)); msel = []; sel = -1; commit(); refresh(); }
+  const newGroupId = () => `g${Math.random().toString(36).slice(2, 9)}`;
+  function groupToggle() {
+    const m = multi(); if (!m) return;
+    if (isGroup(m)) m.forEach((e) => { delete e.g; });
+    else { const g = newGroupId(); m.forEach((e) => { e.g = g; }); }
+    commit(); renderCtx(); redraw(); if (tab === 'layers') renderDrawer();
+  }
+  // Copie d'une liste d'éléments : les groupes copiés restent groupés entre eux (nouvel identifiant)
+  function cloneMany(list, dx = 40) {
+    const ids = new Map();
+    return list.map((e) => {
+      const c = clone(e); delete c.role; c.locked = false; c.x += dx; c.y += dx;
+      if (c.g) { if (!ids.has(c.g)) ids.set(c.g, newGroupId()); c.g = ids.get(c.g); }
+      return c;
+    });
+  }
+  function duplicateMany() {
+    const m = multi(); if (!m) return;
+    const ordered = story.els.filter((e) => m.includes(e)), copies = cloneMany(ordered);
+    story.els.push(...copies); setMulti(copies); commit(); refresh();
+  }
+  function moveMany(dx, dy) { const m = multi(); if (!m) return; m.forEach((e) => { if (!e.locked) { e.x += dx; e.y += dy; } }); redraw(); markDirty(); commitSoon(); }
+  // Aligner plusieurs éléments entre eux (sur leur cadre commun)
+  function alignMany(where) {
+    const m = multi(); const u = m && unionBox(m); if (!u) return;
+    m.forEach((e) => {
+      const b = e._box; if (!b || e.locked) return;
+      if (where === 'left') e.x += u.x - b.x; else if (where === 'right') e.x += u.x + u.w - (b.x + b.w); else if (where === 'hcenter') e.x += u.x + u.w / 2 - (b.x + b.w / 2);
+      else if (where === 'top') e.y += u.y - b.y; else if (where === 'bottom') e.y += u.y + u.h - (b.y + b.h); else if (where === 'vcenter') e.y += u.y + u.h / 2 - (b.y + b.h / 2);
+      e.x = Math.round(e.x); e.y = Math.round(e.y);
+    });
+    commit(); refresh();
+  }
   function duplicate() {
     const e = cur(); if (!e) return;
-    const c = clone(e); delete c.role; c.x += 40; c.y += 40; c.locked = false;
+    const c = clone(e); delete c.role; delete c.g; c.x += 40; c.y += 40; c.locked = false;
     story.els.splice(sel + 1, 0, c); sel += 1; commit(); refresh();
   }
   function order(by) {
@@ -1574,10 +1637,21 @@ function editor(root) {
     e.x = Math.round(e.x + dx); e.y = Math.round(e.y + dy); commit(); refresh();
   }
   const CLIP = 'loco_at_clip';
-  function copy() { const e = cur(); if (e) try { localStorage.setItem(CLIP, JSON.stringify(clone(e))); setState('Élément copié'); } catch { /* rien */ } }
+  function copy() {
+    const m = multi();
+    if (m) { try { localStorage.setItem(CLIP, JSON.stringify(clone(story.els.filter((e) => m.includes(e))))); setState(`${m.length} éléments copiés`); } catch { /* rien */ } return; }
+    const e = cur(); if (e) try { localStorage.setItem(CLIP, JSON.stringify(clone(e))); setState('Élément copié'); } catch { /* rien */ }
+  }
   function paste() {
     let e; try { e = JSON.parse(localStorage.getItem(CLIP) || 'null'); } catch { e = null; }
+    if (Array.isArray(e)) {
+      const list = e.filter((o) => o && DRAW[o.t]); if (!list.length) return;
+      const copies = cloneMany(list);
+      try { localStorage.setItem(CLIP, JSON.stringify(copies)); } catch { /* rien */ }
+      story.els.push(...copies); setMulti(copies); commit(); refresh(); return;
+    }
     if (!e || !DRAW[e.t]) return;
+    delete e.g;
     delete e.role; e.x += 40; e.y += 40; e.locked = false;
     try { localStorage.setItem(CLIP, JSON.stringify(e)); } catch { /* rien */ }
     story.els.push(e); sel = story.els.length - 1; commit(); refresh();
@@ -1598,9 +1672,9 @@ function editor(root) {
     steps: { sides: 'x' }, tape: {}, tag: {},
   };
   const rsOf = (e) => (e.rot ? (RS[e.t]?.corners === 'ratio' ? { corners: 'ratio' } : {}) : e.t === 'line' && e.v ? { sides: 'y' } : RS[e.t] || {});
-  function snapLines() {
+  function snapLines(skip = []) {
     const xs = [M, W / 2, W - M], ys = [TOP(), H / 2, BOT()];
-    story.els.forEach((o, j) => { if (j === sel || !o._box || o.hidden) return; const b = o._box; xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h); });
+    story.els.forEach((o, j) => { if (j === sel || skip.includes(o) || !o._box || o.hidden) return; const b = o._box; xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h); });
     return { xs, ys };
   }
   function snapOne(vals, lines, T) {
@@ -1622,13 +1696,33 @@ function editor(root) {
       lastTap = { t: twice ? 0 : now, i };
       if (twice) { select(i); startEdit(story.els[i], p); ev.preventDefault(); return; }
     }
-    select(i);
-    if (i < 0) return;
+    const m = multi();
+    // Maj + clic : ajouter ou retirer un élément de la sélection
+    if (ev.shiftKey && i >= 0) {
+      const base = m ? m.slice() : sel >= 0 ? groupMates(cur()) : [], add = groupMates(story.els[i]);
+      setMulti(add.every((o) => base.includes(o)) ? base.filter((o) => !add.includes(o)) : base.concat(add));
+      ev.preventDefault(); return;
+    }
+    // Dans le cadre de plusieurs éléments choisis : on les déplace ensemble
+    if (m && inBox(unionBox(m), p)) { startGroupDrag(m, p); ev.preventDefault(); return; }
+    // Clic dans le vide : rectangle de sélection (à la souris)
+    if (i < 0) { select(-1); if (ev.pointerType !== 'touch') { drag = { mode: 'marquee', p, q: p, moved: false }; ev.preventDefault(); } return; }
     const e = story.els[i];
+    // Un élément d'un groupe : tout le groupe est choisi
+    if (e.g && i !== sel) {
+      const mates = groupMates(e).filter((o) => !o.locked && !o.hidden);
+      if (mates.length > 1) { setMulti(mates); startGroupDrag(mates, p); ev.preventDefault(); return; }
+    }
+    select(i);
     if (e.locked) return;
     drag = { mode: 'move', p, start: clone(e), box: { ...e._box }, moved: false, lines: snapLines() };
     ev.preventDefault();
   });
+  function startGroupDrag(list, p) {
+    const items = list.filter((o) => !o.locked);
+    drag = { mode: 'gmove', p, items: items.map((o) => [o, o.x, o.y]), box: { ...unionBox(list) }, moved: false, lines: snapLines(list) };
+  }
+  const rectOf = (a, b) => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) });
   selBox.addEventListener('pointerdown', (ev) => {
     const hd = ev.target.closest('.at-hd'); if (!hd) return;
     const e = cur(); if (!e || e.locked) return;
@@ -1642,6 +1736,27 @@ function editor(root) {
       canvas.style.cursor = i >= 0 ? 'move' : 'default';
       if (i !== hover) { hover = i; placeOverlay(); }
       return;
+    }
+    if (drag.mode === 'marquee') {
+      drag.q = toStory(ev);
+      if (!drag.moved && Math.hypot(drag.q[0] - drag.p[0], drag.q[1] - drag.p[1]) < 4 / k()) return;
+      drag.moved = true; hover = -1; placeOverlay(); return;
+    }
+    if (drag.mode === 'gmove') {
+      const [px, py] = toStory(ev);
+      let dx = px - drag.p[0], dy = py - drag.p[1];
+      if (!drag.moved && Math.hypot(dx, dy) < 3 / k()) return;
+      drag.moved = true; hover = -1; guides = [];
+      const T = 8 / k(), b = drag.box;
+      if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      if (!ev.metaKey && !ev.ctrlKey) {
+        const gx = snapOne([b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx], drag.lines.xs, T);
+        const gy = snapOne([b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy], drag.lines.ys, T);
+        if (gx) { dx += gx[0]; guides.push(['v', gx[1]]); }
+        if (gy) { dy += gy[0]; guides.push(['h', gy[1]]); }
+      }
+      drag.items.forEach(([o, x0, y0]) => { o.x = Math.round(x0 + dx); o.y = Math.round(y0 + dy); });
+      redraw(); return;
     }
     const e = cur(); if (!e) { drag = null; return; }
     const [px, py] = toStory(ev);
@@ -1697,11 +1812,25 @@ function editor(root) {
   }
   window.addEventListener('pointerup', () => {
     if (!drag) return;
+    if (drag.mode === 'marquee') {
+      const d = drag; drag = null;
+      if (d.moved) {
+        const r = rectOf(d.p, d.q);
+        // Les éléments entièrement dans le rectangle (un groupe entier dès qu'un de ses éléments y est)
+        const inside = story.els.filter((o) => !o.locked && !o.hidden && o._box && o._box.x >= r.x && o._box.y >= r.y && o._box.x + o._box.w <= r.x + r.w && o._box.y + o._box.h <= r.y + r.h);
+        setMulti(inside.flatMap((o) => groupMates(o)).filter((o) => !o.locked && !o.hidden));
+      }
+      redraw(); return;
+    }
     const moved = drag.moved; drag = null; guides = [];
     if (moved) { commit(); renderProps(); }
     redraw();
   });
-  stage.addEventListener('pointerdown', (ev) => { if (ev.target === stage || ev.target === pad) { select(-1); if (PHONE.matches && !panel) setDrawer(false); } });
+  stage.addEventListener('pointerdown', (ev) => {
+    if (ev.target !== stage && ev.target !== pad) return;
+    select(-1); if (PHONE.matches && !panel) setDrawer(false);
+    if (ev.button === 0 && ev.pointerType === 'mouse') { const p = toStory(ev); drag = { mode: 'marquee', p, q: p, moved: false }; ev.preventDefault(); }
+  });
 
   // ----- Écrire directement sur la story (double-clic) -----
   canvas.addEventListener('dblclick', (ev) => {
@@ -1774,6 +1903,19 @@ function editor(root) {
     if (mod && (key === '=' || key === '+')) { ev.preventDefault(); setZoom(k() * 1.25); return; }
     if (mod && key === '-') { ev.preventDefault(); setZoom(k() / 1.25); return; }
     if (mod && key === '0') { ev.preventDefault(); setZoom('fit'); return; }
+    if (mod && key === 'a') { ev.preventDefault(); setMulti(story.els.filter((o) => !o.locked && !o.hidden)); return; }
+    const m = multi();
+    if (m) {
+      if (mod && key === 'c') { ev.preventDefault(); copy(); return; }
+      if (mod && key === 'x') { ev.preventDefault(); copy(); removeMany(); return; }
+      if (mod && key === 'd') { ev.preventDefault(); duplicateMany(); return; }
+      if (mod && key === 'g') { ev.preventDefault(); if (ev.shiftKey === isGroup(m)) groupToggle(); return; }
+      if (ev.key === 'Escape') { select(-1); return; }
+      if (ev.key === 'Backspace' || ev.key === 'Delete') { ev.preventDefault(); removeMany(); return; }
+      const st2 = ev.shiftKey ? 20 : 2, mv2 = { ArrowLeft: [-st2, 0], ArrowRight: [st2, 0], ArrowUp: [0, -st2], ArrowDown: [0, st2] }[ev.key];
+      if (mv2) { ev.preventDefault(); moveMany(...mv2); }
+      return;
+    }
     const e = cur(); if (!e) return;
     if (mod && key === 'c') { ev.preventDefault(); copy(); return; }
     if (mod && key === 'x') { ev.preventDefault(); copy(); remove(); return; }
@@ -1809,8 +1951,9 @@ function editor(root) {
   const tileCanvases = [];
   let tileT;
   assetHooks.add(() => { clearTimeout(tileT); tileT = setTimeout(() => tileCanvases.forEach(([c, it]) => c.isConnected && (it.raw ? it.raw() : drawTile(c, it))), 80); });
-  function tile(item) {
-    const c = h('canvas', { width: item.small ? 240 : 320, height: 240 });
+  // sq = rangée de petits carrés ; sinon chaque case est en 4:3 (un pictogramme y est dessiné centré, sans être étiré)
+  function tile(item, sq = item.small) {
+    const c = h('canvas', { width: sq ? 240 : 320, height: 240 });
     const b = h('button', { type: 'button', class: 'at-tile', draggable: 'true', title: `${item.n} · clique ou glisse sur la story`, tabindex: '-1', onmousedown: (ev) => ev.preventDefault(), onclick: () => addItem(item) }, h('span', { class: 'at-tbox' }, c), h('span', { class: 'at-tn' }, item.n));
     b.addEventListener('dragstart', (ev) => { dragItem = item; ev.dataTransfer.setData('text/plain', item.n); ev.dataTransfer.effectAllowed = 'copy'; });
     b.addEventListener('dragend', () => { dragItem = null; });
@@ -1818,7 +1961,7 @@ function editor(root) {
     return b;
   }
   const drawerHead = (t, sub) => h('div', { class: 'at-dh' }, h('b', {}, t), sub ? h('small', {}, sub) : null);
-  const tiles = (list) => h('div', { class: `at-tiles${list.every((it) => it.small) ? ' small' : ''}` }, list.map(tile));
+  const tiles = (list) => { const sq = list.every((it) => it.small); return h('div', { class: `at-tiles${sq ? ' small' : ''}` }, list.map((it) => tile(it, sq))); };
   function gallery(groups, refill) {
     const q = query.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1831,7 +1974,8 @@ function editor(root) {
       return [h('button', { type: 'button', class: 'at-backlink', onclick: () => { seeAll = null; refill(); } }, ICON('back'), open[0]), tiles(open[1])];
     }
     return groups.map(([g, items]) => {
-      const strip = h('div', { class: `at-strip${items.every((it) => it.small) ? ' small' : ''}` }, items.slice(0, 12).map(tile));
+      const sq = items.every((it) => it.small);
+      const strip = h('div', { class: `at-strip${sq ? ' small' : ''}` }, items.slice(0, 12).map((it) => tile(it, sq)));
       const more = items.length > (items.every((it) => it.small) ? 4 : 2);
       return h('section', { class: 'at-cat' },
         h('div', { class: 'at-cath' }, h('b', {}, g), more ? h('button', { type: 'button', onclick: () => { seeAll = g; refill(); drawer.scrollTop = 0; } }, 'Tout voir') : null),
@@ -2135,10 +2279,20 @@ function editor(root) {
     return b;
   }
   function renderCtx() {
-    const e = cur();
+    const e = cur(), m = multi();
     closePop(); renderAct();
     ctxBar.replaceChildren();
-    ctxBar.classList.toggle('idle', !e);
+    ctxBar.classList.toggle('idle', !e && !m);
+    if (m) {
+      const grouped = isGroup(m);
+      tipEl.textContent = grouped ? 'Groupe · glisse pour déplacer · double-clic sur un élément pour le modifier seul' : `${m.length} éléments · glisse pour les déplacer ensemble · Maj + clic pour en ajouter ou en retirer`;
+      const al = (where, ic, title) => tb(ic, title, () => alignMany(where));
+      ctxBar.append(h('span', { class: 'at-tcount' }, grouped ? 'Groupe' : `${m.length} éléments`), tdiv(),
+        tb(grouped ? 'ungroup' : 'group', grouped ? 'Dissocier (⇧⌘G)' : 'Grouper (⌘G)', groupToggle, { label: grouped ? 'Dissocier' : 'Grouper' }), tdiv(),
+        al('left', 'alignl', 'Aligner à gauche'), al('hcenter', 'alignc', 'Centrer'), al('right', 'alignr', 'Aligner à droite'),
+        al('top', 'up', 'Aligner en haut'), al('vcenter', 'position', 'Centrer verticalement'), al('bottom', 'down', 'Aligner en bas'));
+      return;
+    }
     tipEl.textContent = !e ? 'Clique sur un élément pour le modifier · double-clic pour écrire' : e.locked ? 'Élément verrouillé' : `${elName(e)} · glisse pour déplacer, poignées pour la taille, double-clic pour écrire`;
     if (!e) return;
     if (e.locked) {
@@ -2244,10 +2398,16 @@ function editor(root) {
   }
   // Petite barre au-dessus de l'élément choisi
   function renderAct() {
-    const e = cur();
+    const e = cur(), m = multi();
     actBar.replaceChildren();
-    if (!e) return;
     const ab = (ic, title, onclick, cls = '') => h('button', { type: 'button', class: cls, title, onmousedown: (ev) => ev.stopPropagation(), onpointerdown: (ev) => ev.stopPropagation(), onclick }, ICON(ic));
+    if (m) {
+      const grouped = isGroup(m);
+      actBar.append(h('button', { type: 'button', class: 'txt', title: grouped ? 'Dissocier (⇧⌘G)' : 'Grouper (⌘G)', onpointerdown: (ev) => ev.stopPropagation(), onclick: groupToggle }, ICON(grouped ? 'ungroup' : 'group'), h('span', {}, grouped ? 'Dissocier' : 'Grouper')),
+        h('span', { class: 'at-adiv' }), ab('copy', 'Dupliquer (⌘D)', duplicateMany), ab('trash', 'Supprimer (Suppr)', removeMany));
+      return;
+    }
+    if (!e) return;
     if (e.locked) { actBar.append(ab('lock', 'Déverrouiller', () => apply(() => { e.locked = false; }), 'on')); return; }
     const more = ab('more', 'Plus', () => pop(more, (p) => {
       p.append(popItem('Avancer', false, () => { closePop(); order(1); }, ICON('up')), popItem('Reculer', false, () => { closePop(); order(-1); }, ICON('down')),

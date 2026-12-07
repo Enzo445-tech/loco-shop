@@ -1057,3 +1057,7 @@ html.relay-open { overflow: hidden; }
   .ct-head { padding: 12px 14px; }
   .ct-bar { padding: 10px; }
 }
+/* Page Retours : tout dans la police du site (comme Contact) */
+.returns .label { font-family: var(--mono); letter-spacing: .08em; color: var(--muted); }
+.returns .consent, .ret-conditions .rich li, .ret-conditions > p, .ret-video-rules, .ret-name, .ret-opt small, .ret-tag { font-family: var(--mono); }
+.ret-conditions .rich li, .ret-video-rules { font-size: 13px; }
