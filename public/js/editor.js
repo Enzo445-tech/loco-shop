@@ -856,6 +856,11 @@
       data.pages.map((p) => card('pages', (pagesDraft[p.slug]?.title) || p.title, p.core ? 'Page indispensable' : p.href, () => openPage(p)))];
   }
 
+  // Modèle « en parties » (même rendu que AI Disclosure / Cookie Policy) : accroche en gras + intro + parties à « Titre »
+  const PAGE_TEMPLATE = '<p><strong>A short opening line.</strong></p><p>A few sentences to introduce this page.</p>'
+    + '<h3>First section</h3><p>Write the text of this section here.</p>'
+    + '<h3>Second section</h3><p>Write the text of this section here.</p><ul><li>A point</li><li>Another point</li></ul>'
+    + '<h3>Third section</h3><p>Write the text of this section here.</p>';
   function pageView(slug) {
     const p = pagesDraft[slug];
     if (!p) return [head('Contenu de la page'), el('p', { class: 'ep-note' }, 'Chargement…')];
@@ -869,11 +874,22 @@
     } }, label);
     return [head('Contenu de la page', 'Titre et texte de cette page.'), el('div', { class: 'ep-body' },
       text('Titre', () => p.title, (v) => { p.title = v; }, { max: 120 }),
-      slug === 'faq' ? el('p', { class: 'ep-note' }, 'Chaque question s\'écrit en « Titre » (bouton Titre de la barre) : sur le site, elle devient une ligne qui se déplie. Le texte en dessous est sa réponse.') : null,
+      slug === 'faq' ? el('p', { class: 'ep-note' }, 'Chaque question s\'écrit en « Titre » (bouton Titre de la barre) : sur le site, elle devient une ligne qui se déplie. Le texte en dessous est sa réponse.')
+        : el('p', { class: 'ep-note' }, 'Mise en page en parties : chaque « Titre » (bouton Titre de la barre) commence une nouvelle partie. Sur le site, les parties sont espacées et séparées par un trait fin, comme les pages AI Disclosure ou Cookie Policy. Une ligne en gras en tout début de page sert d\'accroche.'),
       el('div', { class: 'ef' }, el('span', { class: 'ef-l' }, 'Texte'), el('div', { class: 'rte' },
         el('div', { class: 'rte-bar' }, cmd('bold', null, el('b', {}, 'G'), 'Gras'), cmd('italic', null, el('i', {}, 'I'), 'Italique'), cmd('formatBlock', '<h3>', 'Titre', 'Petit titre'),
           cmd('formatBlock', '<p>', 'Texte', 'Texte normal'), cmd('insertUnorderedList', null, ic('list'), 'Liste à puces'), cmd('createLink', null, ic('link'), 'Lien')),
         body)),
+      slug === 'faq' ? null : el('div', { class: 'ep-row' },
+        el('button', { type: 'button', class: 'eadd', onclick: () => {
+          const empty = !body.textContent.trim();
+          if (!empty && !confirm('Remplacer tout le texte de la page par le modèle en parties ?')) return;
+          body.innerHTML = PAGE_TEMPLATE; p.body_html = body.innerHTML; typed();
+        } }, ic('pages'), 'Partir du modèle en parties'),
+        el('button', { type: 'button', class: 'eadd', onclick: () => {
+          body.insertAdjacentHTML('beforeend', '<h3>New section</h3><p>Write the text of this section here.</p>');
+          p.body_html = body.innerHTML; typed(); body.lastElementChild?.scrollIntoView({ block: 'nearest' });
+        } }, ic('plus'), 'Ajouter une partie')),
       data.pages.find((x) => x.slug === slug && !x.core)
         ? el('div', { class: 'ep-danger' }, el('button', { type: 'button', class: 'link danger', onclick: () => deletePage(slug) }, ic('trash'), 'Supprimer cette page'))
         : el('p', { class: 'ep-note' }, 'Cette page est indispensable (lien en pied de page ou obligation légale) : elle ne peut pas être supprimée.'))];
