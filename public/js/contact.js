@@ -101,7 +101,14 @@
   };
   const typing = () => { const t = el('div', 'ct-typing'); t.append(el('i'), el('i'), el('i')); return t; };
   const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
-  const reveal = (node) => node?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  // Les messages défilent dans la fenêtre ; la page ne bouge que si la fenêtre n'est pas entièrement visible (téléphone)
+  const reveal = (node) => {
+    if (!node) return;
+    const behavior = calm ? 'auto' : 'smooth';
+    thread.scrollTo({ top: thread.scrollHeight, behavior });
+    const r = chat.getBoundingClientRect();
+    if (started && (r.bottom > innerHeight + 1 || r.top < 0)) chat.scrollIntoView({ block: 'nearest', behavior });
+  };
 
   // Carte finale : case d'acceptation + Envoyer
   const sendCard = () => {
@@ -122,12 +129,16 @@
 
   // Redessine la conversation ; « fresh » = les nouvelles questions arrivent avec les petits points
   async function render(fresh) {
+    // Les bulles déjà affichées ne rejouent pas leur petite animation (sinon tout « saute » à chaque réponse)
+    const old = new Set([...thread.querySelectorAll('.ct-b')].map((b) => b.textContent));
+    const still = () => thread.querySelectorAll('.ct-b:not(.ct-still)').forEach((b) => { if (old.has(b.textContent)) b.classList.add('ct-still'); });
     thread.textContent = '';
     for (const s of active()) {
       if (!(s.k in a)) {
         const ask = s.ask();
         if (fresh && started) {
           thread.append(who(true));
+          still();
           const t = typing(); thread.append(t); reveal(t);
           await wait(650);
           t.previousSibling.remove(); t.remove();
@@ -139,6 +150,7 @@
       thread.append(shopGroup(s.ask()));
       if (s.k !== 'send') thread.append(youGroup(s));
     }
+    still();
     setBar();
     reveal(thread.lastElementChild);
   }

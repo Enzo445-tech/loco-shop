@@ -511,11 +511,30 @@ export const orderView = ({ order, docs = [], countryName, vatFree }) => {
 
 // ---------- Contact ----------
 // Page Contact : une conversation (public/js/contact.js remplace le formulaire simple par les bulles)
-export const contactView = ({ sent, error, values = {}, siteKey }) => html`
+export const contactView = ({ sent, error, values = {}, siteKey, settings: st = {} }) => {
+  const avatar = media(st.favicon_key || st.logo_key);
+  const links = [
+    ['/returns', 'Start a return', 'Request a return or an exchange', false],
+    ['/page/faq', 'FAQ', 'Shipping, sizes, care, payment', false],
+    st.instagram_url ? [st.instagram_url, 'Instagram', 'New drops and behind the scenes', true] : null,
+    st.tiktok_url ? [st.tiktok_url, 'TikTok', 'LOCO Clothings on video', true] : null,
+  ].filter(Boolean);
+  return html`
   <div class="container page contact">
-    <h1 class="h1">Contact us</h1>
-    <p class="ct-lead">Answers within 24 to 48 hours.</p>
+   <div class="ct-grid">
+    <div class="ct-side">
+      <h1 class="h1">Contact us</h1>
+      <p class="ct-lead">A question about an order, a piece or a collab? We answer within 24 to 48 hours.</p>
+      <nav class="ct-links" aria-label="Quick links">
+        ${links.map(([href, name, desc, ext]) => html`<a href="${href}"${ext ? raw(' target="_blank" rel="noopener"') : ''}><span>${name}<small>${desc}</small></span><i aria-hidden="true">${icons.arrowRight()}</i></a>`)}
+      </nav>
+    </div>
+    <div class="ct-main">
     <div class="ct-chat" data-chat data-key="${siteKey || ''}" data-sent="${sent ? '1' : ''}" hidden>
+      <div class="ct-head">
+        <span class="ct-av">${avatar ? html`<img src="${avatar}" alt="">` : ''}</span>
+        <span><b>LOCO Clothings</b><small><i class="ct-dot"></i>Usually replies within 24 h</small></span>
+      </div>
       <div class="ct-thread" data-thread aria-live="polite"></div>
       <div class="ct-bar" data-bar>
         <div class="ct-chips" data-chips hidden></div>
@@ -539,7 +558,10 @@ export const contactView = ({ sent, error, values = {}, siteKey }) => html`
         <button class="btn btn-light" type="submit">Send</button>
       </form>
     </div>
+    </div>
+   </div>
   </div>`;
+};
 
 // Conversation privée avec la boutique (lien reçu par e-mail)
 const when = (v) => { const d = new Date(String(v || '').replace(' ', 'T') + 'Z'); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }); };
