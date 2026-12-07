@@ -8,7 +8,7 @@ import { gate } from './admin/gate.js';
 import { actorStore, avatarHtml, describeAction, fullName, logAction } from './team.js';
 import { COUNTRIES, orderNumber } from './orders.js';
 import { pickupOf } from './shipping.js';
-import { sendcloudConfigured, serviceCode } from './sendcloud.js';
+import { SendcloudError, sendcloudConfigured, sendcloudReasonFr, serviceCode, shippingMethods } from './sendcloud.js';
 import { media } from './views/layout.js';
 import { carrierOf, changeStatus, createLabel, hasLabel, productWeights, weighItems, weightGaps, labelPdfResponse, LabelError, loadOrder, refreshTracking, cancelLabel, shipOrder } from './labels.js';
 import indexHtml from '../public/postmark/index.html';
@@ -104,6 +104,13 @@ api.post('/logout', async (c) => {
 // Variante lisible : « M / Black »
 const vLabel = (v) => [v.size, v.color].filter(Boolean).join(' / ');
 const iso = (d) => (d ? `${String(d).replace(' ', 'T')}${/Z|[+-]\d\d:?\d\d$/.test(d) ? '' : 'Z'}` : null);
+
+// Démarrage de l'iPad : Sendcloud répond-il ? (liste des tarifs, gardée 6 h par le serveur)
+api.get('/check', async (c) => {
+  if (!sendcloudConfigured(c.env)) return c.json({ sendcloud: 'off', message: sendcloudReasonFr('not_configured') });
+  try { await shippingMethods(c.env, { timeout: 6000 }); return c.json({ sendcloud: 'ok' }); }
+  catch (e) { return c.json({ sendcloud: 'error', message: e instanceof SendcloudError ? sendcloudReasonFr(e.message) : 'Sendcloud ne répond pas.' }); }
+});
 
 // Tout ce dont l'appli a besoin : catalogue (une ligne par variante) + commandes à préparer et expédiées depuis 30 jours
 api.get('/data', async (c) => {
