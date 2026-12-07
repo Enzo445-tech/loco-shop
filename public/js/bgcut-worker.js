@@ -17,18 +17,19 @@ async function fetchModel() {
   const r = await fetch(MODEL);
   if (!r.ok || !r.body) throw new Error(`modèle introuvable (${r.status})`);
   const total = Number(r.headers.get('content-length')) || 0;
-  const reader = r.body.getReader(), parts = [];
-  let got = 0, last = 0;
+  // Une seule copie en mémoire (le modèle fait 115 Mo) : lecture directe dans un tableau de la bonne taille
+  const reader = r.body.getReader();
+  let buf = new Uint8Array(total || 120e6), got = 0, last = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    parts.push(value); got += value.length;
+    if (got + value.length > buf.length) { const bigger = new Uint8Array(Math.max(buf.length * 1.5, got + value.length)); bigger.set(buf.subarray(0, got)); buf = bigger; }
+    buf.set(value, got); got += value.length;
     const now = Date.now();
     if (now - last > 120) { last = now; post({ type: 'progress', stage: 'download', got, total }); }
   }
-  const buf = new Uint8Array(got);
-  let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-  if (cache) cache.put(MODEL, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
+  if (got !== buf.length) buf = buf.subarray(0, got);
+  if (cache) await cache.put(MODEL, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
   return buf;
 }
 

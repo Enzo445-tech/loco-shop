@@ -1102,7 +1102,7 @@ const BGCUT = (() => {
   const waits = new Map();
   function get() {
     if (worker) return worker;
-    worker = new Worker('/admin-assets/bgcut-worker.js?v=1', { type: 'module' });
+    worker = new Worker('/admin-assets/bgcut-worker.js?v=2', { type: 'module' });
     worker.onmessage = (ev) => {
       const m = ev.data || {};
       if (m.type === 'progress') { onProg?.(m); return; }
@@ -1772,6 +1772,11 @@ function editor(root) {
     };
     // Déjà détourée une fois : on reprend le résultat sans recalculer
     if (e.cutOf?.src === e.src && e.cutOf.key) { putCut(e.cutOf.key, e.cutOf.w, e.cutOf.h); return; }
+    // Sur téléphone, la mémoire ne suffit pas pour le modèle (la page plantait sur iPhone)
+    if (/iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent)) {
+      alert('Le détourage se fait sur ordinateur (Mac) : sur téléphone, la mémoire ne suffit pas.\n\nAstuce : détoure la photo une fois sur le Mac ; ensuite, elle reste détourée partout, même sur ton iPhone.');
+      return;
+    }
     cutting = { el: e, label: 'Suppression de l\'arrière-plan…' };
     placeBusy(); renderCtx();
     const say = (m) => {
