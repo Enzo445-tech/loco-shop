@@ -122,12 +122,16 @@
 
   // Redessine la conversation ; « fresh » = les nouvelles questions arrivent avec les petits points
   async function render(fresh) {
+    // Les bulles déjà affichées ne rejouent pas leur petite animation (sinon tout « saute » à chaque réponse)
+    const old = new Set([...thread.querySelectorAll('.ct-b')].map((b) => b.textContent));
+    const still = () => thread.querySelectorAll('.ct-b:not(.ct-still)').forEach((b) => { if (old.has(b.textContent)) b.classList.add('ct-still'); });
     thread.textContent = '';
     for (const s of active()) {
       if (!(s.k in a)) {
         const ask = s.ask();
         if (fresh && started) {
           thread.append(who(true));
+          still();
           const t = typing(); thread.append(t); reveal(t);
           await wait(650);
           t.previousSibling.remove(); t.remove();
@@ -139,6 +143,7 @@
       thread.append(shopGroup(s.ask()));
       if (s.k !== 'send') thread.append(youGroup(s));
     }
+    still();
     setBar();
     reveal(thread.lastElementChild);
   }

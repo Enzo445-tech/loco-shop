@@ -1007,6 +1007,7 @@ html.relay-open { overflow: hidden; }
 .ct-typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes ct-dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 @keyframes ct-in { from { opacity: 0; transform: translateY(6px); } }
+.ct-b.ct-still { animation: none; }
 .ct-again { align-self: flex-start; margin-top: 10px; padding: 0; background: none; border: 0; font: 14px var(--mono); color: var(--muted); text-decoration: underline; cursor: pointer; }
 .ct-again:hover { color: var(--fg); }
 .ct-captcha:not(:empty) { margin-top: 14px; }
