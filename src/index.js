@@ -86,6 +86,18 @@ app.use('*', async (c, next) => {
     if (hidden && !file.headers.has('x-robots-tag')) file.headers.set('x-robots-tag', 'noindex, nofollow');
     return file;
   }
+  // Outil de détourage de l'Atelier : moteur ONNX Runtime et modèle BiRefNet (gros fichiers, gardés dans R2)
+  const bg = /^\/admin-assets\/bg\/([a-z0-9._-]+\.(?:mjs|wasm|onnx))$/.exec(p);
+  if (bg) {
+    const obj = await c.env.MEDIA.get(`tools/bg/${bg[1]}`);
+    if (!obj) return c.notFound();
+    const ext = bg[1].split('.').pop();
+    return new Response(obj.body, { headers: {
+      'content-type': { mjs: 'text/javascript; charset=utf-8', wasm: 'application/wasm', onnx: 'application/octet-stream' }[ext],
+      'content-length': String(obj.size), 'cache-control': 'public, max-age=31536000, immutable', etag: obj.httpEtag,
+      'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff',
+    } });
+  }
   if (hidden) c.header('x-robots-tag', 'noindex, nofollow');
   // Postmark (appli de préparation des colis) : à part, jamais fermée avec la boutique
   if (p.startsWith('/media/') || p.startsWith('/api/') || p === '/postmark' || p.startsWith('/postmark/')) return next();
