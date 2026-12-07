@@ -38,27 +38,43 @@ button,input,textarea{font:inherit}button{color:inherit;cursor:pointer;touch-act
 button:disabled{cursor:not-allowed;opacity:.45}
 .text-button{padding:0;border:0;color:var(--accent);background:none;font-size:12px;font-weight:550}.text-button.danger{color:var(--danger)}
 
-.home-shell{max-width:1180px;height:calc(100dvh - var(--kb-h,0px));display:grid;grid-template-rows:auto minmax(0,1fr);gap:14px;padding-block:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom))}
-.home-bar{display:flex;align-items:center;gap:12px;min-height:44px}
-.home-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;color:#fff;background:#0e0e0e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.home-mark svg{width:36px;height:36px;display:block}
-.home-version{height:30px;padding:0 12px;border:1px solid var(--border);border-radius:99px;background:var(--panel);color:var(--muted);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em}.home-version:active{background:var(--soft)}
-.home-word{font-size:22px;font-weight:700;letter-spacing:-.03em}
-.dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto repeat(2,minmax(0,1fr));gap:14px;min-height:0}
-.home-summary{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr);border:1px solid var(--border);border-radius:16px;background:var(--panel);overflow:hidden}
-.hs-stat,.hs-backup{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;padding:14px 20px;border:0;border-left:1px solid var(--border);border-radius:0;background:none;color:var(--text);text-align:left}.hs-stat:first-child{border-left:0}
-.hs-stat b{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}.hs-stat span{font-size:12.5px;color:var(--muted)}
-.hs-stat:active,.hs-backup:active{background:var(--soft)}
-.hs-backup{font-size:12.5px;color:var(--muted);line-height:1.4}.hs-backup strong{color:var(--text);font-size:13px;font-weight:650}.hs-backup.warn strong{color:var(--danger)}
-@media(max-width:700px){.home-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.hs-backup{grid-column:1/-1;border-left:0;border-top:1px solid var(--border)}.hs-stat{padding:12px 14px}.hs-stat b{font-size:24px}}
-.tile{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;padding:18px 22px;border:1px solid var(--border);border-radius:16px;background:var(--panel);color:var(--text);text-align:left;transition:background .18s var(--ease),transform .18s var(--ease)}
-.tile:active{background:var(--soft);transform:scale(.99)}
-.tile-art{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(14px,3vw,34px)}.tile-art svg{flex:none;height:auto;max-width:none}
-.tile-art svg[viewBox="0 0 120 150"]{width:clamp(54px,min(9vw,13vh),104px);aspect-ratio:4/5}
-.tile-art svg[viewBox="0 0 150 100"]{width:clamp(80px,min(14vw,20vh),150px);aspect-ratio:3/2}
-.tile-art svg.glyph{width:clamp(58px,min(11vw,13vh),118px);aspect-ratio:1}
-.tile-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.tile strong{display:block;font-size:clamp(18px,2.1vw,25px);font-weight:700;letter-spacing:-.025em}.tile small{display:block;margin-top:3px;color:var(--muted);font-size:13px}
-.tile-foot .i{width:24px;height:24px;flex:none;color:var(--muted)}
+.home-shell{max-width:none;height:calc(100dvh - var(--kb-h,0px));display:grid;grid-template-columns:88px minmax(0,1fr);padding:0}
+.hn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:max(16px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));border-right:1px solid var(--border)}
+.home-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:11px;color:#0e0e0e;background:#fff;margin-bottom:16px}.home-mark svg{width:44px;height:44px;display:block}
+.hn-item{width:70px;padding:11px 0 9px;border:0;border-radius:12px;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:550;-webkit-tap-highlight-color:transparent}
+.hn-item svg{width:23px;height:23px}.hn-item.on{background:var(--soft);color:var(--text)}.hn-item:active{background:var(--soft)}
+.home-me{display:grid;place-items:center;width:40px;height:40px;margin-top:8px;padding:0;border:0;border-radius:50%;background:none;overflow:hidden}.home-me>span:not(.av){display:none}.home-me>.av{width:40px;height:40px;font-size:14px}
+.home-version{height:auto;padding:2px 6px;border:0;background:none;color:#5f5f66;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:6px}
+.hm{min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px;padding:max(20px,env(safe-area-inset-top)) 24px max(16px,env(safe-area-inset-bottom))}
+.hm-head{display:flex;align-items:flex-end;gap:16px}.hm-head h1{margin:0;font-size:25px;font-weight:700;letter-spacing:-.02em}.hm-head p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.hm-sync{margin-left:auto;display:flex;align-items:center;gap:7px;padding:6px 0;border:0;background:none;color:var(--muted);font-size:12.5px;white-space:nowrap}.hm-sync i{width:7px;height:7px;border-radius:50%;background:var(--ok)}.hm-sync.warn{color:var(--danger)}.hm-sync.warn i{background:var(--danger)}.hm-sync.busy i{background:var(--muted);animation:pulse 1s ease-in-out infinite}
+.hm-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.hm-left{min-height:0;display:flex;flex-direction:column;gap:14px}
+.home-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:14px;background:var(--panel);overflow:hidden;flex:none}
+.hs-stat{display:flex;flex-direction:column;gap:2px;padding:14px 18px;border:0;border-left:1px solid var(--border);border-radius:0;background:none;color:var(--text);text-align:left}.hs-stat:first-child{border-left:0}.hs-stat:active{background:var(--soft)}
+.hs-stat b{font:600 26px/1.1 "Roboto Mono",ui-monospace,Menlo,monospace;letter-spacing:-.02em}.hs-stat span{font-size:12.5px;color:var(--muted)}
+.hm-sec{display:flex;justify-content:space-between;align-items:baseline;flex:none}.hm-sec h2{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}.hm-sec span{font-size:12px;color:#6f6f75}
+.hq{flex:1;min-height:0;overflow:auto;border:1px solid var(--border);border-radius:14px;background:var(--panel);overscroll-behavior:contain}
+.hq-row{width:100%;min-height:78px;display:flex;align-items:center;gap:16px;padding:12px 16px;border:0;border-bottom:1px solid #212125;border-radius:0;background:none;color:var(--text);text-align:left;-webkit-tap-highlight-color:transparent}.hq-row:last-child{border-bottom:0}.hq-row:active{background:var(--soft)}
+.hq-row.first{background:#1c1c20;box-shadow:inset 3px 0 0 #fff}
+.hq-n{flex:none;width:68px;font:600 16px "Roboto Mono",ui-monospace,Menlo,monospace}
+.hq-c{flex:1;min-width:0}.hq-c b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hq-c small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hq-st{flex:none;font-size:11.5px;font-weight:600;color:#8fb8ff;background:#13284a;border-radius:6px;padding:3px 7px}
+.hq-t{flex:none;display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;border-radius:7px;padding:4px 9px;background:var(--soft);color:#b8b8be}.hq-t svg{width:14px;height:14px}
+.hq-t.red{background:#3d1717;color:#ff8f8f}.hq-t.amb{background:#3a2c0d;color:#f3c46b}
+.hq-go{flex:none;width:40px;height:40px;border-radius:10px;background:var(--soft);display:grid;place-items:center;color:#ddd}.hq-go .i{width:18px;height:18px}.hq-row.first .hq-go{background:#fff;color:#111}
+.hq-empty{height:100%;display:grid;place-content:center;gap:6px;text-align:center;padding:30px;color:var(--muted);font-size:13px}.hq-empty strong{color:var(--text);font-size:16px}
+.hx{min-height:0;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--panel);padding:22px;overflow:hidden}
+.hx-lb{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.hx-num{font:700 44px/1 "Roboto Mono",ui-monospace,Menlo,monospace;margin:14px 0 6px;letter-spacing:-.03em}.hx-who{color:#b8b8be;font-size:14px}
+.hx-items{margin:18px 0;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.hx-it{display:flex;align-items:center;gap:12px;font-size:13.5px}.hx-it .pi-img{width:44px;height:44px}.hx-it>span:not(.pi-img){flex:1;min-width:0}.hx-it small{display:block;color:var(--muted);font-size:12px}.hx-it em{font-style:normal;color:var(--muted);font:12.5px "Roboto Mono",ui-monospace,monospace}
+.hx-dl{border-top:1px solid var(--border);padding-top:14px;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px}.hx-dl span{color:var(--muted)}.hx-dl b{font-weight:500;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-start{margin-top:auto;height:54px;border:0;border-radius:12px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:15.5px;flex:none}.hx-start .i{width:20px;height:20px}.hx-start:active{transform:scale(.99)}
+.hx-gap{flex:1;min-height:18px}
+.hx-done{flex:1;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;color:var(--muted);font-size:13px}.hx-done .done-badge{margin-bottom:6px}.hx-done strong{color:var(--text);font-size:17px}
+@media(max-width:900px){.hm-wrap{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.hx-items,.hx-dl,.hx-gap{display:none}.hx{padding:16px 18px;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px}.hx-lb{grid-column:1}.hx-num{font-size:30px;margin:6px 0 2px;grid-column:1}.hx-who{grid-column:1}.hx-start{grid-column:2;grid-row:1/4;margin:0;padding:0 26px}}
+@media(max-width:700px){.home-shell{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:auto;min-height:100dvh}.hn{flex-direction:row;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 10px 8px;border-right:0;border-bottom:1px solid var(--border)}.hn .spacer,.home-version{display:none}.home-mark{margin:0;width:36px;height:36px}.home-mark svg{width:36px;height:36px}.hn-item{width:auto;padding:8px 10px}.home-me{margin:0}.hm{padding:14px}.hm-head{flex-wrap:wrap}.hm-sync{margin-left:0}.hq-t{display:none}.hs-stat{padding:12px}.hs-stat b{font-size:22px}.hq{min-height:300px}}
 
 .form-section{padding:20px 22px;border-bottom:1px solid var(--border)}.form-section:last-child{border-bottom:0}
 .section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -130,7 +146,7 @@ input,textarea{font-size:16px}input{height:44px}.dpi-field input{height:36px}
 }
 @media(max-width:700px){.home-shell{height:auto;min-height:100dvh}.mode-options{grid-template-columns:1fr}}
 @media(max-width:640px){.app-shell{padding:12px}.field-grid{grid-template-columns:1fr}.span-2{grid-column:auto}.carrier-stage{padding:14px}.carrier-drop-zone{min-height:360px}.carrier-tools,.carrier-selection-info,.pdf-selection-info{flex-direction:column;align-items:stretch}.carrier-tools>div{justify-content:space-between}}
-@media(prefers-color-scheme:dark){:root{--bg:#0e0e0e;--panel:#181818;--soft:#202020;--desk:#0a0a0a;--text:#f2f2f2;--muted:#9a9a9a;--border:#2c2c2c;--accent:#f2f2f2;--accent-ink:#0e0e0e;--success:#f2f2f2}input,textarea{background:#121212}}
+:root{color-scheme:dark;--bg:#0e0e10;--panel:#161618;--soft:#1f1f23;--desk:#0a0a0b;--text:#ededed;--muted:#8d8d93;--border:#26262b;--accent:#f2f2f2;--accent-ink:#0e0e0e;--success:#f2f2f2}input,textarea{background:#121214}
 .printable-label { overflow: hidden; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; }
 #print-tests, #print-stage { display: none; }
 .test-label { position: relative; width: 100mm; height: 150mm; display: grid; place-items: center; }
@@ -168,7 +184,7 @@ input,textarea{font-size:16px}input{height:44px}.dpi-field input{height:36px}
 
 /* ================= Postmark — rubriques, animations ================= */
 :root{--ease:cubic-bezier(.22,.8,.24,1);--ok:#1e7b3a;--ok-soft:color-mix(in srgb,#1e7b3a 10%,var(--panel));--bad-soft:color-mix(in srgb,var(--danger) 9%,var(--panel))}
-@media(prefers-color-scheme:dark){:root{--ok:#4cc46f;--danger:#ff6b60}}
+:root{--ok:#4cc46f;--danger:#ff6b60}
 @keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes dlgIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
@@ -397,7 +413,7 @@ body:not(.test-mode) .test-only{display:none!important}
 .login-card .primary-button{width:100%;justify-content:center}
 .login-error{color:var(--danger)!important;font-weight:550}
 .login-card a.primary-button{text-decoration:none}
-.home-me{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 4px;margin-right:8px;border-radius:999px;border:1px solid var(--border);background:var(--panel);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+
 .home-me[hidden]{display:none}
 .av{border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;border:1.5px solid transparent;font-weight:650;line-height:1}
 .av svg{width:56%;height:56%;display:block;flex:none}
@@ -445,30 +461,30 @@ body:not(.test-mode) .test-only{display:none!important}
     </div>
   </main>
   <main id="home-screen" class="app-shell home-shell" data-screen-id="home">
-    <header class="home-bar"><span class="home-mark"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg></span><span class="home-word">Postmark</span><span class="spacer"></span><button id="home-me" class="home-me" type="button" hidden aria-label="Profil connecté"></button><button id="home-version" class="home-version" type="button" aria-label="Version de l’application et nouveautés"></button></header>
-        <section class="dashboard" aria-label="Modules">
-      <div id="home-summary" class="home-summary" aria-label="Résumé">
-        <button type="button" class="hs-stat" data-go="todo"><b id="hs-todo">–</b><span>À préparer</span></button>
-        <button type="button" class="hs-stat" data-go="progress"><b id="hs-progress">–</b><span>En cours</span></button>
-        <button type="button" class="hs-stat" data-go="done"><b id="hs-done">–</b><span>Terminées aujourd’hui</span></button>
-        <button type="button" id="hs-sync" class="hs-backup" data-go="sync"></button>
+    <nav class="hn" aria-label="Menu">
+      <span class="home-mark"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M182 380V206a78 78 0 0 1 78-78a78 78 0 0 1 0 156h-26" fill="none" stroke="currentColor" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="338" cy="355" r="25" fill="currentColor"/></svg></span>
+      <button id="open-prep" class="hn-item on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8l-8-4.5L4 8v8.5L12 21l8-4.5z"/><path d="M4 8l8 4.5L20 8M12 12.5V21M8 5.8l8 4.5"/></svg><span>File</span></button>
+      <button id="open-labels" class="hn-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 9.5h6M6.5 13h4M6.5 15.5h8"/><rect x="15" y="8" width="3.5" height="3" rx=".5" fill="currentColor"/></svg><span>Étiquette</span></button>
+      <button id="open-catalog" class="hn-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>Catalogue</span></button>
+      <span class="spacer"></span>
+      <button id="open-settings" class="hn-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="15" cy="7" r="2" fill="var(--bg)"/><circle cx="8" cy="12" r="2" fill="currentColor"/><circle cx="13" cy="17" r="2" fill="var(--bg)"/></svg><span>Réglages</span></button>
+      <button id="home-me" class="home-me" type="button" hidden aria-label="Profil connecté"></button>
+      <button id="home-version" class="home-version" type="button" aria-label="Version de l’application et nouveautés"></button>
+    </nav>
+    <section class="hm" aria-label="Accueil">
+      <header class="hm-head"><div><h1 id="home-hello">Bonjour</h1><p id="home-sub">Chargement des commandes…</p></div><button type="button" id="hs-sync" class="hm-sync" data-go="sync"></button></header>
+      <div class="hm-wrap">
+        <div class="hm-left">
+          <div id="home-summary" class="home-summary" aria-label="Résumé">
+            <button type="button" class="hs-stat" data-go="todo"><b id="hs-todo">–</b><span>À préparer</span></button>
+            <button type="button" class="hs-stat" data-go="progress"><b id="hs-progress">–</b><span>En cours</span></button>
+            <button type="button" class="hs-stat" data-go="done"><b id="hs-done">–</b><span>Terminées aujourd’hui</span></button>
+          </div>
+          <div class="hm-sec"><h2>File de préparation</h2><span>Du plus ancien au plus récent</span></div>
+          <div id="home-queue" class="hq"></div>
+        </div>
+        <aside id="home-next" class="hx" aria-label="À faire maintenant"></aside>
       </div>
-      <button id="open-labels" class="tile" type="button">
-        <span class="tile-art"><svg class="glyph" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="22" width="78" height="52" rx="7"/><rect x="61" y="30" width="18" height="15" rx="3" fill="currentColor" stroke="none"/><path d="M18 32h24M18 38h16"/><path d="M18 56h36M18 63h26" stroke-width="3.2"/></svg></span>
-        <span class="tile-foot"><span><strong>Étiquette seule</strong><small>Importer, recadrer et imprimer une étiquette</small></span><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></span>
-      </button>
-      <button id="open-prep" class="tile" type="button">
-        <span class="tile-art"><svg class="glyph" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M48 12 80 28v36L48 80 16 64V28z"/><path d="M16 28l32 16 32-16M48 44v36"/><path d="m32 20 32 16" stroke-width="5"/><circle cx="74" cy="72" r="13" fill="currentColor" stroke="none"/><path d="m68.5 72 4 4 7.5-8" stroke="var(--panel)" stroke-width="3"/></svg></span>
-        <span class="tile-foot"><span><strong>Préparation de commande</strong><small>Vérifier, emballer, expédier</small></span><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></span>
-      </button>
-      <button id="open-catalog" class="tile" type="button">
-        <span class="tile-art"><svg class="glyph" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="14" width="29" height="29" rx="8"/><rect x="53" y="14" width="29" height="29" rx="8" fill="currentColor" stroke="none"/><rect x="14" y="53" width="29" height="29" rx="8"/><rect x="53" y="53" width="29" height="29" rx="8"/></svg></span>
-        <span class="tile-foot"><span><strong>Catalogue</strong><small>Produits de la boutique et codes-barres</small></span><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></span>
-      </button>
-      <button id="open-settings" class="tile" type="button">
-        <span class="tile-art"><svg class="glyph" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 28h68M14 48h68M14 68h68"/><circle cx="62" cy="28" r="8" fill="var(--panel)"/><circle cx="34" cy="48" r="8" fill="currentColor"/><circle cx="56" cy="68" r="8" fill="var(--panel)"/></svg></span>
-        <span class="tile-foot"><span><strong>Paramètres</strong><small>Préparation, boutique, clavier, sons</small></span><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></span>
-      </button>
     </section>
   </main>
 
@@ -1909,9 +1925,10 @@ body:not(.test-mode) .test-only{display:none!important}
   const me = { multi: false, last: Date.now() };
   function showMe(m) {
     if (!m) return;
-    me.multi = !!m.multi;
+    me.multi = !!m.multi; me.first = m.first || '';
     const b = $('home-me'); b.hidden = false;
     b.innerHTML = `${m.avatar}<span>${esc(m.first || '')}</span>`;
+    renderHomeSummary();
     const t = $('me-text'); if (t) t.textContent = `Connecté : ${m.name}${m.role ? ' · ' + m.role : ''}. Changer de profil ne touche pas aux préparations en cours.`;
   }
   async function switchProfile(ask = true) {
@@ -2036,19 +2053,70 @@ body:not(.test-mode) .test-only{display:none!important}
   const looksAzerty = (v) => /[&é"'(§è!çà]/.test(v);
 
   /* ---------- Accueil : résumé des commandes et état de la boutique ---------- */
+  // File de préparation : les plus anciennes d'abord (la commande d'entraînement du mode test reste en tête)
+  const prepQueue = () => allOrders().filter((o) => o.status !== 'terminee').sort((a, b) => (b.isTest ? 1 : 0) - (a.isTest ? 1 : 0) || new Date(a.date) - new Date(b.date));
+  const ageMs = (o) => Math.max(0, Date.now() - new Date(o.date).getTime());
+  function ageText(ms) {
+    const m = Math.floor(ms / 60e3); if (m < 60) return `${Math.max(1, m)} min`;
+    const h = Math.floor(m / 60); if (h < 48) return `${h} h`;
+    return `${Math.floor(h / 24)} j`;
+  }
+  function ageLong(ms) {
+    const m = Math.floor(ms / 60e3); if (m < 60) return m <= 1 ? 'une minute' : `${m} minutes`;
+    const h = Math.floor(m / 60); if (h < 48) return h === 1 ? 'une heure' : `${h} heures`;
+    const d = Math.floor(h / 24); return `${d} jours`;
+  }
+  // Salutation selon l'heure et la personne connectée
+  function hello() {
+    const h = new Date().getHours();
+    const w = h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : h >= 18 && h < 23 ? 'Bonsoir' : 'Bonne nuit';
+    return me.first ? `${w} ${me.first}` : w;
+  }
+  const shipLabel = (o) => o.method || (o.isTest ? 'Sans étiquette' : '');
+  const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
   function renderHomeSummary() {
     if (!$('hs-todo')) return;
     const today = new Date().toDateString();
-    $('hs-todo').textContent = state.ready ? state.orders.filter((o) => o.status === 'a_preparer').length : '–';
-    $('hs-progress').textContent = state.ready ? state.orders.filter((o) => o.status === 'en_cours').length : '–';
+    const q = state.ready ? prepQueue() : [];
+    $('hs-todo').textContent = state.ready ? allOrders().filter((o) => o.status === 'a_preparer').length : '–';
+    $('hs-progress').textContent = state.ready ? allOrders().filter((o) => o.status === 'en_cours').length : '–';
     $('hs-done').textContent = state.ready ? state.orders.filter((o) => o.status === 'terminee' && o.completedAt && new Date(o.completedAt).toDateString() === today).length : '–';
     const b = $('hs-sync'); const { cls, txt } = syncText();
-    b.classList.toggle('warn', cls === 'err');
-    b.innerHTML = `<strong>${cls === 'err' ? 'Boutique injoignable' : 'Boutique'}</strong><span>${esc(txt)}</span>`;
+    b.className = 'hm-sync' + (cls === 'err' ? ' warn' : cls === 'busy' ? ' busy' : '');
+    b.innerHTML = `<i></i>${esc(cls === 'err' ? 'Boutique injoignable' : txt.replace(/^À jour/, 'Boutique à jour'))}`;
+    $('home-hello').textContent = hello();
+    const n = q.length;
+    $('home-sub').textContent = !state.ready ? 'Chargement des commandes…'
+      : n ? `${n} colis à traiter${q.some((o) => !o.isTest) ? ` · le plus ancien attend depuis ${ageLong(ageMs(q.find((o) => !o.isTest)))}` : ''}` : 'Aucun colis à préparer. Tout est parti.';
+    // File
+    $('home-queue').innerHTML = !state.ready ? '<div class="hq-empty"><strong>Chargement…</strong></div>'
+      : !n ? '<div class="hq-empty"><strong>Rien à préparer</strong><span>Les commandes payées sur la boutique arrivent ici automatiquement.</span></div>'
+      : q.map((o, i) => {
+        const ms = ageMs(o); const t = o.isTest ? '' : ms >= 48 * 3600e3 ? 'red' : ms >= 24 * 3600e3 ? 'amb' : '';
+        const k = qtyTotal(o);
+        return `<button type="button" class="hq-row${i ? '' : ' first'}" data-id="${esc(o.id)}"><span class="hq-n">${esc(o.number)}</span><span class="hq-c"><b>${esc(o.customer || '')}</b><small>${esc([shipLabel(o), `${k} article${k > 1 ? 's' : ''}`].filter(Boolean).join(' · '))}</small></span>${o.status === 'en_cours' ? '<span class="hq-st">En cours</span>' : ''}${o.isTest ? '<span class="hq-t">Test</span>' : `<span class="hq-t ${t}">${CLOCK}${ageText(ms)}</span>`}<span class="hq-go">${ICO('right')}</span></button>`;
+      }).join('');
+    // À faire maintenant
+    const x = $('home-next'); const o = q[0];
+    if (!o) { x.innerHTML = `<span class="hx-lb">À faire maintenant</span><div class="hx-done"><span class="done-badge">${CHECK}</span><strong>${state.ready ? 'Tout est à jour' : 'Chargement…'}</strong>${state.ready ? '<span>Aucune commande en attente.</span>' : ''}</div>`; return; }
+    const pp = o.pickup;
+    const rows = [['Livraison', shipLabel(o) || '–']];
+    if (pp) rows.push([pp.locker ? 'Locker' : 'Point relais', [pp.postalCode, pp.city].filter(Boolean).join(' ') || pp.name || '–']);
+    else if (o.address && o.address.length > 2) rows.push(['Ville', o.address[o.address.length - 2]]);
+    if (!o.isTest) rows.push(['Étiquette', o.labelId ? 'Achetée' : o.labelPending ? 'Achat en cours' : 'Pas encore achetée']);
+    x.innerHTML = `<span class="hx-lb">À faire maintenant</span><div class="hx-num">${esc(o.number)}</div><div class="hx-who">${esc(o.customer || '')}${o.isTest ? '' : ` · payée il y a ${esc(ageLong(ageMs(o)))}`}</div>
+      <div class="hx-items">${o.items.map((it) => { const pr = productOf(it); const img = it.imageUrl || (pr && pr.imageUrl); return `<div class="hx-it"><span class="pi-img">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ICO('image')}</span><span>${esc(it.name)}${it.variant || it.gift ? `<small>${esc([it.variant, it.gift ? 'cadeau' : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><em>×${it.quantity}</em></div>`; }).join('')}</div>
+      <div class="hx-dl">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div><span class="hx-gap"></span>
+      <button type="button" class="hx-start" data-id="${esc(o.id)}">${ICO('scan')}${o.status === 'en_cours' ? 'Reprendre' : 'Commencer'}</button>`;
   }
+  // Ouvre directement une commande depuis l'accueil
+  function openFromHome(id) { window.Postmark.showScreen('prep'); openOrder(id); }
+  $('home-queue').addEventListener('click', (e) => { const r = e.target.closest('[data-id]'); if (r) openFromHome(r.dataset.id); });
+  $('home-next').addEventListener('click', (e) => { const r = e.target.closest('[data-id]'); if (r) openFromHome(r.dataset.id); });
+  $('hs-sync').addEventListener('click', () => syncShop());
+  setInterval(() => { if (document.body.dataset.screen === 'home' && document.visibilityState === 'visible') renderHomeSummary(); }, 60e3);
   $('home-summary').addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (!g) return;
-    if (g.dataset.go === 'sync') { syncShop(); return; }
     ui.tab = g.dataset.go === 'done' ? 'done' : 'todo'; ui.query = ''; $('order-search').value = '';
     window.Postmark.showScreen('prep');
   });
@@ -2149,8 +2217,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.5.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.6.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.6.0', 'Nouvel accueil (sombre) : salutation selon l’heure, file de préparation de la plus ancienne à la plus récente, encadré « À faire maintenant ». Après « Terminer » : « Commande suivante » ou « Quitter ».'],
     ['2.5.0', 'Codes-barres : nouveau style (chiffres en gras au-dessus du code, police de la boutique), qui s’adapte tout seul à la taille d’étiquette choisie.'],
     ['2.4.0', 'Paramètres › Mode test : commande d’entraînement (n’importe quel code-barres, boutons « Code valable / non valable », pas d’étiquette, rien n’est envoyé à la boutique). La scanette remplit le champ sans toucher l’écran ni ouvrir le clavier.'],
     ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
@@ -2284,6 +2353,7 @@ body:not(.test-mode) .test-only{display:none!important}
   }
   function openOrder(id) {
     const o = orderOf(id); if (!o) return;
+    if (ui.justDone !== id) ui.justDone = null;
     ui.orderId = id;
     if (o.status === 'terminee') ui.step = LAST_STEP;
     else {
@@ -2457,9 +2527,17 @@ body:not(.test-mode) .test-only{display:none!important}
       ${addressBlock(o)}${tracking}${manualTracking}
       ${done ? `<div class="done-panel"><span class="done-badge">${CHECK}</span><h3>Commande expédiée</h3><p>${o.completedAt ? esc(fmtDate(o.completedAt)) : ''}</p></div>` : `<p class="inline-note" style="margin:14px 0 0">${p && p.label && p.label.printedAt ? 'Étiquette imprimée le ' + esc(fmtDate(p.label.printedAt)) + '. ' : ''}${o.isTest ? 'Mode test : « Terminer » clôt la commande sur cet iPad seulement. Rien n’est envoyé à la boutique ni au client.' : 'Le colis est fermé et l’étiquette est collée ? « Terminer » passe la commande en « Expédiée » sur la boutique et envoie au client l’e-mail avec le suivi.'}</p>`}</section>`;
     return head('Expédition', done ? 'Expédiée' : 'Récapitulatif') + recap
-      + (done ? '<div class="flow-actions"><button class="primary-button" type="button" data-act="list">Retour aux commandes</button><span></span></div>' : actions('<button class="primary-button" type="button" data-act="finish">Terminer la commande</button>'));
+      + (done ? endActions(o) : actions('<button class="primary-button" type="button" data-act="finish">Terminer la commande</button>'));
   }
 
+  // Après « Terminer » : on enchaîne sur la commande la plus ancienne qui reste, ou on quitte
+  function nextAfter(o) { return prepQueue().find((x) => x.id !== o.id) || null; }
+  function endActions(o) {
+    const nx = ui.justDone === o.id ? nextAfter(o) : null;
+    if (nx) return `<div class="flow-actions"><button class="secondary-button" type="button" data-act="quit">Quitter</button><button class="primary-button" type="button" data-act="next-order" data-id="${esc(nx.id)}">Commande suivante · ${esc(nx.number)}${ICO('right')}</button></div>`;
+    if (ui.justDone === o.id) return '<div class="flow-actions"><span class="inline-note">C’était la dernière commande à préparer.</span><button class="primary-button" type="button" data-act="quit">Quitter</button></div>';
+    return '<div class="flow-actions"><button class="primary-button" type="button" data-act="list">Retour aux commandes</button><span></span></div>';
+  }
   function renderFlow(dir = 'fwd') {
     const o = curOrder(), p = curPrep(); if (!o) return backToList();
     if (o.status !== 'terminee' && !p) return backToList();
@@ -2558,6 +2636,8 @@ body:not(.test-mode) .test-only{display:none!important}
     const act = b.dataset.act;
     if (act === 'prev') prevStep();
     if (act === 'list') backToList();
+    if (act === 'quit') { ui.justDone = null; ui.orderId = null; window.Postmark.showScreen('home'); return; }
+    if (act === 'next-order') { ui.justDone = null; openOrder(b.dataset.id); return; }
     if (act === 'next') goStep(ui.step + 1, 'fwd');
     if (act === 'plus') { const item = itemOfRow(o, b.closest('.v-row')); if (item) validateOne(o, p, item); }
     if (act === 'minus') {
@@ -2592,7 +2672,7 @@ body:not(.test-mode) .test-only{display:none!important}
     }
     if (act === 'finish' && o.isTest) {
       o.status = 'terminee'; o.completedAt = new Date().toISOString(); p.completedAt = o.completedAt; p.step = LAST_STEP;
-      Sound.finish(); renderFlow('fwd'); toast('Commande test terminée : rien n’a été envoyé');
+      ui.justDone = o.id; Sound.finish(); renderFlow('fwd'); toast('Commande test terminée : rien n’a été envoyé');
       return;
     }
     if (act === 'finish') {
@@ -2601,7 +2681,7 @@ body:not(.test-mode) .test-only{display:none!important}
       try {
         await api(`/orders/${o.serverId}/ship`, { method: 'POST', body });
         o.status = 'terminee'; o.serverStatus = 'shipped'; o.completedAt = new Date().toISOString(); p.completedAt = o.completedAt; p.step = LAST_STEP;
-        savePrep(p); Sound.finish(); renderFlow('fwd'); toast('Commande expédiée : le client reçoit l’e-mail');
+        savePrep(p); ui.justDone = o.id; Sound.finish(); renderFlow('fwd'); toast('Commande expédiée : le client reçoit l’e-mail');
         syncShop({ silent: true });
       } catch (err) {
         if (!(err instanceof AuthError)) toast(err.message || 'Envoi impossible.', 'err');
