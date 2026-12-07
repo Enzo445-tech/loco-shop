@@ -101,7 +101,14 @@
   };
   const typing = () => { const t = el('div', 'ct-typing'); t.append(el('i'), el('i'), el('i')); return t; };
   const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
-  const reveal = (node) => node?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  // Les messages défilent dans la fenêtre ; la page ne bouge que si la fenêtre n'est pas entièrement visible (téléphone)
+  const reveal = (node) => {
+    if (!node) return;
+    const behavior = calm ? 'auto' : 'smooth';
+    thread.scrollTo({ top: thread.scrollHeight, behavior });
+    const r = chat.getBoundingClientRect();
+    if (started && (r.bottom > innerHeight + 1 || r.top < 0)) chat.scrollIntoView({ block: 'nearest', behavior });
+  };
 
   // Carte finale : case d'acceptation + Envoyer
   const sendCard = () => {
