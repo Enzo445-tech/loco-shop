@@ -159,10 +159,10 @@ function editorPage(story, sample) {
   return html`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
 <title>${story.title || 'Story'} · Atelier · Admin LOCO</title>
-<link rel="stylesheet" href="/admin-assets/admin.css?v=75">
+<link rel="stylesheet" href="/admin-assets/admin.css?v=76">
 <link rel="stylesheet" href="/admin-assets/atelier.css?v=${V}">
 ${iconScript}
-<script src="/admin-assets/admin.js?v=36" defer></script>
+<script src="/admin-assets/admin.js?v=37" defer></script>
 <script src="/admin-assets/atelier.js?v=${V}" defer></script>
 </head>
 <body class="at-body">

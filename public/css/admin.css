@@ -1239,6 +1239,10 @@ label.check.card { align-items: flex-start; }
 .bell-it .ic:last-child { width: 14px; height: 14px; color: #b5b5b5; }
 .bell-it.warn .ic:first-child { color: #b25e00; }
 .bell-it.bad .ic:first-child { color: #c5280c; }
+.bell-it.is-new span { font-weight: 600; }
+.bell-it.is-new span::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: #2c6ecb; vertical-align: middle; }
+.bell-it.urgent.is-new span::before { background: #e51c00; }
+.bell-it.urgent span::after { content: 'Urgent'; margin-left: 8px; padding: 1px 6px; border-radius: 6px; background: #fee8e6; color: #b31800; font-size: 11px; font-weight: 600; vertical-align: 1px; }
 .bell-empty { display: flex; align-items: center; gap: 8px; padding: 14px 10px; color: var(--muted); font-size: 13px; }
 .bell-empty .ic { width: 16px; height: 16px; color: #29845a; }
 .bell-push { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; background: #f7f7f7; border-top: 1px solid #ebebeb; font-size: 12.5px; }
