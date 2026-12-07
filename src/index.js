@@ -374,9 +374,12 @@ app.get('/order/:token/invoice/:number{[A-Z0-9-]{6,24}}', async (c) => {
   return res;
 });
 
+// Page Contact en forme de conversation (public/js/contact.js) ; formulaire simple si le JavaScript est bloqué
 const contactPage = (c, props, status) => c.html(layout(c, {
-  title: 'Contact', body: contactView({ ...props, siteKey: turnstileKey(c.env) }), scripts: turnstileKey(c.env) ? [TURNSTILE_SCRIPT] : [],
+  title: 'Contact', description: 'Contact LOCO Clothings: a question about an order, a piece or a collab? We answer within 24 to 48 hours.',
+  body: contactView({ ...props, siteKey: turnstileKey(c.env) }), scripts: ['/js/contact.js?v=1'],
 }), status);
+const CONTACT_TOPICS = ['My order', 'Returns', 'A product', 'Collab', 'Other'];
 app.get('/contact', (c) => contactPage(c, { sent: c.req.query('sent') === '1' }));
 
 // Conversation privée (lien envoyé par e-mail quand la boutique répond) : le client lit et répond ici
@@ -405,21 +408,26 @@ app.post('/messages/:token{[a-f0-9]{32}}', async (c) => {
 });
 app.post('/contact', async (c) => {
   const f = await c.req.parseBody();
+  // La conversation envoie en arrière-plan et attend une réponse JSON ; le formulaire simple attend une page
+  const asJson = (c.req.header('accept') || '').includes('application/json');
+  const topic = CONTACT_TOPICS.includes(f.topic) ? f.topic : '';
+  const order = topic === 'My order' ? String(f.order || '').replace(/[^0-9A-Za-z#-]/g, '').slice(0, 20) : '';
   const v = {
     name: String(f.name || '').trim().slice(0, 100),
     email: String(f.email || '').trim().slice(0, 200),
-    subject: String(f.subject || '').trim().slice(0, 200),
+    subject: (String(f.subject || '').trim() || [topic, order && (order.startsWith('#') ? order : `#${order}`)].filter(Boolean).join(' · ')).slice(0, 200),
     message: String(f.message || '').trim().slice(0, 5000),
   };
-  if (f.website) return c.redirect('/contact?sent=1', 303); // robot (champ piège rempli)
+  const fail = (error) => (asJson ? c.json({ error }, 400) : contactPage(c, { error, values: v }, 400));
+  if (f.website) return asJson ? c.json({ ok: true }) : c.redirect('/contact?sent=1', 303); // robot (champ piège rempli)
   if (!v.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || !v.message || !f.consent) {
-    return contactPage(c, { error: 'Please fill in all required fields and accept the terms.', values: v }, 400);
+    return fail('Please fill in all required fields and accept the terms.');
   }
-  if (!(await verifyTurnstile(c, f['cf-turnstile-response']))) return contactPage(c, { error: ROBOT_MESSAGE, values: v }, 400);
+  if (!(await verifyTurnstile(c, f['cf-turnstile-response']))) return fail(ROBOT_MESSAGE);
   const ins = await c.env.DB.prepare("INSERT INTO messages (name, email, subject, body, token, last_at) VALUES (?, ?, ?, ?, ?, datetime('now'))")
     .bind(v.name, v.email, v.subject, v.message, newToken()).run();
   c.executionCtx.waitUntil(notifyMessage(c.env, { ...v, id: ins.meta.last_row_id }).catch((e) => console.error('mail message', e)));
-  return c.redirect('/contact?sent=1', 303);
+  return asJson ? c.json({ ok: true }) : c.redirect('/contact?sent=1', 303);
 });
 
 // ---------- Retours ----------
