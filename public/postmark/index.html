@@ -2228,8 +2228,7 @@ body:not(.test-mode) .test-only{display:none!important}
   setInterval(() => { if (document.body.dataset.screen === 'home' && document.visibilityState === 'visible') renderHomeSummary(); }, 60e3);
   $('home-summary').addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (!g) return;
-    ui.tab = g.dataset.go === 'done' ? 'done' : 'todo'; ui.query = ''; $('order-search').value = '';
-    window.Postmark.showScreen('prep');
+    const first = prepQueue()[0]; if (g.dataset.go !== 'done' && first) openFromHome(first.id);
   });
 
   /* ---------- Diagnostic ---------- */
@@ -2328,8 +2327,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.7.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.7.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.7.1', 'L’ancienne liste « Préparation de commande » a disparu : « File », le retour depuis une commande et « Retour à l’accueil » ramènent toujours à l’accueil.'],
     ['2.7.0', 'Catalogue en tableau (filtres, stock, poids), réglages et « Étiquette seule » redessinés, avec les dernières étiquettes à réimprimer. La barre de gauche reste visible partout.'],
     ['2.6.0', 'Nouvel accueil (sombre) : salutation selon l’heure, file de préparation de la plus ancienne à la plus récente, encadré « À faire maintenant ». Après « Terminer » : « Commande suivante » ou « Quitter ».'],
     ['2.5.0', 'Codes-barres : nouveau style (chiffres en gras au-dessus du code, police de la boutique), qui s’adapte tout seul à la taille d’étiquette choisie.'],
@@ -2397,6 +2397,8 @@ body:not(.test-mode) .test-only{display:none!important}
   function setView(name) {
     if (name !== ui.view) { const a = document.activeElement; if (a && a !== document.body && a.blur && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); }
     ui.view = name;
+    // L'ancienne liste des commandes n'est plus jamais affichée : l'accueil la remplace
+    if (name === 'list') queueMicrotask(() => { if (ui.view === 'list' && document.body.dataset.screen === 'prep') window.Postmark.showScreen('home'); });
     $('prep-list-view').hidden = name !== 'list'; $('prep-flow-view').hidden = name !== 'flow';
     $('sync-orders').hidden = name !== 'list';
     $('prep-title').textContent = name === 'list' ? 'Préparation de commande' : ((curOrder() || {}).number || '');
@@ -2479,7 +2481,7 @@ body:not(.test-mode) .test-only{display:none!important}
     }
     setView('flow'); renderFlow('fwd');
   }
-  function backToList() { ui.orderId = null; setView('list'); renderOrderList(); const v = $('prep-list-view'); v.classList.remove('step-fwd', 'step-back'); void v.offsetWidth; v.classList.add('step-back'); }
+  function backToList() { ui.orderId = null; ui.view = 'list'; window.Postmark.showScreen('home'); }
   function goStep(n, dir) {
     const o = curOrder(), p = curPrep(); if (!o || n === ui.step) return;
     if (o.status !== 'terminee' && p) { p.maxStep = Math.max(p.maxStep || p.step || 2, Math.min(LAST_STEP, n)); p.step = Math.max(2, Math.min(LAST_STEP, n)); savePrep(p); }
@@ -2648,7 +2650,7 @@ body:not(.test-mode) .test-only{display:none!important}
     const nx = ui.justDone === o.id ? nextAfter(o) : null;
     if (nx) return `<div class="flow-actions"><button class="secondary-button" type="button" data-act="quit">Quitter</button><button class="primary-button" type="button" data-act="next-order" data-id="${esc(nx.id)}">Commande suivante · ${esc(nx.number)}${ICO('right')}</button></div>`;
     if (ui.justDone === o.id) return '<div class="flow-actions"><span class="inline-note">C’était la dernière commande à préparer.</span><button class="primary-button" type="button" data-act="quit">Quitter</button></div>';
-    return '<div class="flow-actions"><button class="primary-button" type="button" data-act="list">Retour aux commandes</button><span></span></div>';
+    return '<div class="flow-actions"><button class="primary-button" type="button" data-act="list">Retour à l’accueil</button><span></span></div>';
   }
   function renderFlow(dir = 'fwd') {
     const o = curOrder(), p = curPrep(); if (!o) return backToList();
@@ -2822,7 +2824,7 @@ body:not(.test-mode) .test-only{display:none!important}
     if (n === 'settings') { renderSettings(); showPane('general'); window.scrollTo(0, 0); } // toujours ouvert sur Général, en haut
     if (n === 'catalog') renderCatalog();
     if (n === 'home') renderHomeSummary();
-    if (n === 'prep') { ui.orderId = null; setView('list'); renderOrderList(); if (state.ready && Date.now() - sync.last > 30e3) syncShop({ silent: true }); }
+    if (n === 'prep') { ui.orderId = null; setView('list'); if (state.ready && Date.now() - sync.last > 30e3) syncShop({ silent: true }); }
   });
 
   /* ---------- Démarrage : écran avec barre de progression et étapes ----------
