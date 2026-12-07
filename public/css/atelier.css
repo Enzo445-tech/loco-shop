@@ -543,3 +543,28 @@
 .atl .atl-tag { padding: 0; background: none; }
 @media (max-width: 760px) { .atl .atl-tpl { --th: 180px; } }
 .at-hint { margin: 6px 0 12px; color: #8a8a8a; font-size: 12.5px; line-height: 1.45; }
+
+/* Plusieurs éléments choisis : cadre commun, contour de chaque élément, rectangle tiré à la souris */
+.at-msel { position: absolute; outline: 2px solid #8b3dff; outline-offset: 3px; border-radius: 3px; }
+.at-msel.grouped { outline-style: dashed; }
+.at-msel[hidden] { display: none; }
+.at-mitems i { position: absolute; outline: 1px solid rgba(139, 61, 255, .55); outline-offset: 1px; border-radius: 2px; }
+.at-marq { position: absolute; border: 1px solid #8b3dff; border-radius: 2px; background: rgba(139, 61, 255, .1); }
+.at-act button.txt { width: auto; gap: 6px; padding: 0 10px 0 8px; display: inline-flex; align-items: center; font: 500 13px/1 inherit; font-family: inherit; }
+.at-adiv { width: 1px; margin: 6px 2px; background: #e6e6ea; }
+.at-tcount { padding: 0 8px; font-size: 13px; font-weight: 600; color: #2b2b2b; white-space: nowrap; }
+
+/* Finitions plus douces */
+.at-sel, .at-hover { border-radius: 3px; }
+.at-hover { outline-color: rgba(139, 61, 255, .45); }
+.at-hd { transition: transform .12s ease, box-shadow .12s ease; }
+.at-hd:hover { transform: scale(1.25); box-shadow: 0 0 0 1.5px #8b3dff, 0 2px 6px rgba(0,0,0,.35); }
+.at-act { border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.04), 0 6px 20px rgba(17, 12, 34, .14); animation: at-pop .14s ease-out; }
+.at-act button { border-radius: 8px; transition: background .12s; }
+@keyframes at-pop { from { opacity: 0; } }
+.at-tbox { transition: box-shadow .15s ease, transform .15s ease; }
+.at-tile:hover .at-tbox { transform: translateY(-1px); box-shadow: 0 0 0 2px #8b3dff, 0 6px 16px rgba(17, 12, 34, .16); }
+.at-tbox canvas { object-fit: contain; }
+.at-drawer { scrollbar-width: thin; scrollbar-color: #d6d6dc transparent; }
+.at-canvas-wrap { box-shadow: 0 0 0 1px rgba(0,0,0,.04), 0 2px 6px rgba(17, 12, 34, .08), 0 18px 50px rgba(17, 12, 34, .12); }
+@media (prefers-reduced-motion: reduce) { .at-act, .at-hd, .at-tbox { animation: none; transition: none; } }
