@@ -328,13 +328,13 @@ export function faqHtml(body) {
 // numéro à part, « Last updated » en petit sous le titre. Le texte enregistré n'est pas modifié (mise en page seulement).
 const stripTags = (x) => String(x).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 export function legalHtml(body) {
-  let src = String(body || '').replace(isEmptyP, '');
+  let src = String(body || '').replace(isEmptyP, ''), plain = false;
   // Pages écrites avec des paragraphes en gras comme titres (AI Disclosure, Holiday…) :
   // un paragraphe entièrement en gras, court et sans point final = un titre.
   if (!/<h2[\s>]/i.test(src)) {
     // Titres faits avec le bouton « Titre » de l'éditeur (<h3>) : même rôle.
     src = src.replace(/<h3>/gi, '<h2>').replace(/<\/h3>/gi, '</h2>');
-    src = src.replace(/<p>\s*<strong>([^<]{1,70})<\/strong>\s*<\/p>/gi, (all, t) => (/[.!?:]\s*$/.test(t) ? all : `<h2>${t.trim()}</h2>`));
+    src = src.replace(/<p>\s*<strong>([^<]{1,70})<\/strong>\s*<\/p>/gi, (all, t) => { if (/[.!?:]\s*$/.test(t)) return all; plain = true; return `<h2>${t.trim()}</h2>`; });
   }
   const parts = src.split(/<h2>/i);
   if (parts.length < 4) return null;
@@ -353,6 +353,8 @@ export function legalHtml(body) {
     return { num: num.padStart(2, '0'), name, id, rest };
   });
   const esc = (x) => x.replace(/&(?!(?:[a-z]+|#\d+);)/gi, '&amp;').replace(/</g, '&lt;');
+  // Pages aux titres en gras (AI Disclosure, Holiday) : sections aérées, sans numéros ni sommaire (à sa demande).
+  if (plain) return `<div class="lg-wrap lg-plain"><div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2>${esc(x.name)}</h2>${x.rest}</section>`).join('')}</div></div>`;
   const toc = `<nav class="lg-toc" aria-label="Contents"><details open><summary>Contents</summary><ol>${secs.map((x) => `<li><a href="#${x.id}"><span>${x.num}</span>${esc(x.name)}</a></li>`).join('')}</ol></details></nav>`;
   return `${updated ? `<p class="lg-updated">${updated}</p>` : ''}<div class="lg-wrap">${toc}<div class="lg-body">${intro ? `<div class="lg-intro">${intro}</div>` : ''}${secs.map((x) => `<section class="lg-sec" id="${x.id}"><h2><span class="lg-num">${x.num}</span><span>${esc(x.name)}</span></h2>${x.rest}</section>`).join('')}</div></div>`;
 }
