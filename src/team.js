@@ -104,7 +104,7 @@ export function allowed(me, method, path) {
   if (/^\/orders\/new(\/|$)/.test(p)) return can(me, 'orders', 2) && hasOpt(me, 'prices');
   if (/^\/orders(\/|$)/.test(p)) return can(me, 'orders', lvl);
   if (/^\/invoices(\/|$)/.test(p)) return can(me, 'accounting', 1) || (can(me, 'orders', 1) && hasOpt(me, 'prices'));
-  if (p === '/stock' && W) return can(me, 'products', 2) || (can(me, 'products', 1) && hasOpt(me, 'stock'));
+  if ((p === '/stock' || p === '/stock/scan') && W) return can(me, 'products', 2) || (can(me, 'products', 1) && hasOpt(me, 'stock'));
   if (/^\/(products|stock|categories)(\/|$)/.test(p)) return can(me, 'products', lvl);
   if (p === '/upload') return can(me, 'products', 2) || can(me, 'editor', 2);
   if (/^\/customers(\/|$)/.test(p)) return can(me, 'customers', lvl);
@@ -242,6 +242,7 @@ export async function describeAction(db, app, method, path, body = {}) {
     return { text: { delete: `a supprimé le produit « ${name} »`, duplicate: `a dupliqué le produit « ${name} »`, toggle: `a mis en ligne / masqué le produit « ${name} »` }[m[2]] };
   }
   if (p === '/stock') return { text: 'a mis à jour le stock' };
+  if (p === '/stock/scan') return null; // un scan par ligne serait trop : rien dans l'historique
   if (p.startsWith('/categories')) return { text: 'a modifié les catégories' };
   if ((m = p.match(/^\/messages\/(\d+)\/reply$/))) {
     const r = await db.prepare('SELECT name FROM messages WHERE id = ?').bind(+m[1]).first();
