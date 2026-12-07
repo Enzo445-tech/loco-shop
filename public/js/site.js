@@ -665,7 +665,7 @@
       });
       markers.forEach((m, k) => { m.setIcon(pin(k, k === i)); m.setZIndexOffset(k === i ? 1000 : 0); });
       use.disabled = i < 0;
-      if (from === 'map') { reveal(i); if (isPhone()) focusSel(); } else if (from !== 'init') focusSel();
+      if (from === 'map') { reveal(i); if (isPhone()) focusSel(); } else if (from !== 'init') { if (from === 'list' && isPhone()) reveal(i); focusSel(); }
     };
     const drawMap = async () => {
       const withPos = points.filter((p) => p.lat && p.lng);
