@@ -1145,17 +1145,49 @@ function toast(text, href) {
   const n = root.querySelector('[data-bell-n]');
   const list = root.querySelector('[data-bell-list]');
   const LAST = 'loco_last_order';
+  // « Vu » : ouvrir la cloche efface la pastille, sauf pour l'urgent (sécurité, problème) qui reste tant que ce n'est pas réglé.
+  // On garde, par type d'alerte, le nombre déjà vu : s'il augmente (une commande de plus), l'alerte redevient nouvelle.
+  const SEEN = 'loco_bell_seen';
+  const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || {}; } catch { return {}; } };
+  let items = [];
+  const lit = new Set(); // points « nouveau » affichés pendant que la cloche est ouverte
+  const isNew = (it, seen) => it.urgent || !it.key || (it.n || 1) > (seen[it.key] || 0);
+  const badge = (marks = true) => {
+    const seen = readSeen();
+    const fresh = items.filter((it) => isNew(it, seen));
+    n.hidden = !fresh.length; n.textContent = fresh.length > 9 ? '9+' : fresh.length;
+    if (pop.hidden) lit.clear();
+    for (const it of fresh) lit.add(it.key);
+    if (marks) list.querySelectorAll('[data-k]').forEach((a) => a.classList.toggle('is-new', lit.has(a.dataset.k)));
+  };
+  const markSeen = () => {
+    const seen = {};
+    for (const it of items) if (it.key && !it.urgent) seen[it.key] = it.n || 1;
+    localStorage.setItem(SEEN, JSON.stringify(seen));
+    badge(false); // les points « nouveau » restent visibles tant que la cloche est ouverte
+  };
   const render = (d) => {
-    n.hidden = !d.count; n.textContent = d.count > 9 ? '9+' : d.count;
+    items = d.items || [];
+    // Une alerte qui a disparu est oubliée : si elle revient, elle comptera de nouveau
+    const seen = readSeen(); let changed = false;
+    for (const k of Object.keys(seen)) {
+      const it = items.find((x) => x.key === k);
+      if (!it) { delete seen[k]; changed = true; } else if ((it.n || 1) < seen[k]) { seen[k] = it.n || 1; changed = true; }
+    }
+    if (changed) localStorage.setItem(SEEN, JSON.stringify(seen));
     list.innerHTML = '';
-    if (!d.items.length) { list.innerHTML = `<li class="bell-empty">${svgIcon('check')}Rien à signaler.</li>`; return; }
-    for (const it of d.items) {
+    if (!items.length) list.innerHTML = `<li class="bell-empty">${svgIcon('check')}Rien à signaler.</li>`;
+    for (const it of items) {
       const li = document.createElement('li');
-      li.innerHTML = `<a class="bell-it ${it.level || ''}" href="${it.url}">${svgIcon(it.icon)}<span></span>${svgIcon('right')}</a>`;
+      li.innerHTML = `<a class="bell-it ${it.level || ''}${it.urgent ? ' urgent' : ''}" href="${it.url}">${svgIcon(it.icon)}<span></span>${svgIcon('right')}</a>`;
+      if (it.key) li.firstChild.dataset.k = it.key;
       li.querySelector('span').textContent = it.text;
       list.append(li);
     }
+    badge();
+    if (!pop.hidden) setTimeout(markSeen, 1500); // cloche ouverte : ce qui vient d'arriver est vu
   };
+  window.addEventListener('storage', (e) => { if (e.key === SEEN) badge(); }); // autres onglets
   // Un appareil demande l'accès : petit encart en bas à droite, avec Autoriser / Refuser
   const ask = document.createElement('div');
   ask.className = 'dev-toast'; ask.hidden = true;
@@ -1199,8 +1231,14 @@ function toast(text, href) {
   setInterval(() => { if (!document.hidden) poll(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'loco-push') poll(); });
-  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); if (!pop.hidden) poll(); });
+  const close = () => { if (!pop.hidden) markSeen(); pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!pop.hidden) { close(); return; }
+    badge(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    markSeen(); poll();
+  });
+  list.addEventListener('click', (e) => { if (e.target.closest('a')) markSeen(); });
   document.addEventListener('click', (e) => { if (!pop.hidden && !root.contains(e.target)) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   // Proposer d'activer les notifications si cet appareil ne les reçoit pas encore

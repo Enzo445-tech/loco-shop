@@ -88,11 +88,11 @@ export async function healthData(c) {
 }
 
 // Nombre de points à vérifier (pour la cloche), gardé 10 min en mémoire
-let cache = { at: 0, n: 0 };
+let cache = { at: 0, n: 0, bad: 0 };
 export async function healthIssues(c) {
-  if (Date.now() - cache.at < 10 * 60e3) return cache.n;
-  try { const d = await healthData(c); cache = { at: Date.now(), n: d.bad + d.warn }; } catch { /* ignoré */ }
-  return cache.n;
+  if (Date.now() - cache.at < 10 * 60e3) return cache;
+  try { const d = await healthData(c); cache = { at: Date.now(), n: d.bad + d.warn, bad: d.bad }; } catch { /* ignoré */ }
+  return cache;
 }
 
 const STATE = { ok: ['check', 'Bon'], warn: ['alert', 'À vérifier'], bad: ['x', 'À corriger'], info: ['info', 'Pour info'] };

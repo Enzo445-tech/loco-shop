@@ -92,15 +92,16 @@ async function alertsData(c) {
     healthIssues(c),
   ]);
   const me = c.get('me');
+  // urgent = sécurité ou problème : la pastille reste tant que ce n'est pas réglé (les autres s'effacent une fois la cloche ouverte)
   const items = [];
   const devices = me?.isAdmin ? (await db.prepare("SELECT id, label, place, pair_code FROM staff_devices WHERE status = 'pending' AND created_at > datetime('now', '-15 minutes') ORDER BY id DESC LIMIT 3").all()).results : [];
-  for (const d of devices) items.push({ icon: 'desktop', level: 'warn', url: '/admin/team/devices', text: `${d.label} demande l'accès (code ${d.pair_code.slice(0, 2)} ${d.pair_code.slice(2)})` });
-  if (todo?.n) items.push({ icon: 'orders', level: late?.n ? 'warn' : '', url: '/admin/orders', text: `${plural(todo.n, 'colis à préparer', 'colis à préparer')}${late?.n ? `, dont ${late.n} en retard` : ''}` });
-  if (unread?.n) items.push({ icon: 'messages', url: '/admin/messages', text: plural(unread.n, 'message non lu', 'messages non lus') });
-  if (returns?.n) items.push({ icon: 'returns', url: '/admin/returns', text: plural(returns.n, 'demande de retour à traiter', 'demandes de retour à traiter') });
-  if (low?.n) items.push({ icon: 'products', url: '/admin/stock', text: `${plural(low.n, 'article', 'articles')} en stock bas` });
-  if (stuck?.n) items.push({ icon: 'label', level: 'bad', url: '/admin/postmark', text: plural(stuck.n, 'étiquette bloquée', 'étiquettes bloquées') });
-  if (health) items.push({ icon: 'pulse', level: 'warn', url: '/admin/health', text: `Santé de la boutique : ${plural(health, 'point', 'points')} à vérifier` });
+  for (const d of devices) items.push({ key: `device-${d.id}`, n: 1, urgent: true, icon: 'desktop', level: 'warn', url: '/admin/team/devices', text: `${d.label} demande l'accès (code ${d.pair_code.slice(0, 2)} ${d.pair_code.slice(2)})` });
+  if (todo?.n) items.push({ key: 'orders', n: todo.n, icon: 'orders', level: late?.n ? 'warn' : '', url: '/admin/orders', text: `${plural(todo.n, 'colis à préparer', 'colis à préparer')}${late?.n ? `, dont ${late.n} en retard` : ''}` });
+  if (unread?.n) items.push({ key: 'messages', n: unread.n, icon: 'messages', url: '/admin/messages', text: plural(unread.n, 'message non lu', 'messages non lus') });
+  if (returns?.n) items.push({ key: 'returns', n: returns.n, icon: 'returns', url: '/admin/returns', text: plural(returns.n, 'demande de retour à traiter', 'demandes de retour à traiter') });
+  if (low?.n) items.push({ key: 'stock', n: low.n, icon: 'products', url: '/admin/stock', text: `${plural(low.n, 'article', 'articles')} en stock bas` });
+  if (stuck?.n) items.push({ key: 'labels', n: stuck.n, urgent: true, icon: 'label', level: 'bad', url: '/admin/postmark', text: plural(stuck.n, 'étiquette bloquée', 'étiquettes bloquées') });
+  if (health?.n) items.push({ key: 'health', n: health.n, urgent: health.bad > 0, icon: 'pulse', level: health.bad ? 'bad' : 'warn', url: '/admin/health', text: `Santé de la boutique : ${plural(health.n, 'point', 'points')} ${health.bad ? 'à corriger' : 'à vérifier'}` });
   const keep = { orders: can(me, 'orders'), messages: can(me, 'messages'), returns: can(me, 'returns'), products: can(me, 'products'), label: can(me, 'postmark', 2), pulse: Boolean(me?.isAdmin), desktop: true };
   const shown = items.filter((it) => keep[it.icon]);
   return {
