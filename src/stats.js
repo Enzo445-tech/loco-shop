@@ -33,12 +33,19 @@ async function hash(s) {
 
 export function isBot(ua) { return !ua || BOTS.test(ua); }
 
+// Réseaux de serveurs (hébergeurs, centres de données) : aucun vrai client ne navigue depuis ces adresses.
+// Google, Amazon, Microsoft, Meta, OVH, Hetzner, DigitalOcean, Linode, Oracle, Alibaba, Tencent, Scaleway, Vultr, Contabo…
+// Volontairement absents : Cloudflare, Fastly, Akamai et Apple (le relais privé d'iCloud des iPhone passe par eux) et les VPN.
+const DATACENTER_ASN = new Set([15169, 396982, 19527, 16509, 14618, 8075, 32934, 63293, 16276, 24940, 14061, 63949, 31898, 45102, 37963, 132203, 12876, 20473, 51167, 36352, 55286, 46606, 8100]);
+export const isDatacenter = (cf) => DATACENTER_ASN.has(Number(cf?.asn));
+
 // type « view » : page vue (compte une visite) ; « ping » : la page est toujours ouverte (globe en direct)
 export async function recordHit(env, req, body) {
   const url = new URL(req.url);
   const ua = req.headers.get('user-agent') || '';
   const ip = req.headers.get('cf-connecting-ip') || '';
   const cf = req.cf || {};
+  if (isDatacenter(cf)) return; // robot qui imite un navigateur depuis un centre de données
   const day = parisDay();
   // Le sel secret empêche de retrouver une adresse IP à partir du code visiteur
   const visitor = await hash(`${day}|${ip}|${ua}|${env.SESSION_SECRET || `stats:${env.ADMIN_PASSWORD || ''}`}`);
