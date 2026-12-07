@@ -345,6 +345,10 @@ body:not(.test-mode) .test-only{display:none!important}
 .v-row .text-button{min-height:36px}
 .scan-row{display:flex;gap:10px}.scan-row input{flex:1;height:44px;font-size:17px;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em}.scan-row .primary-button{height:44px;padding:0 18px}
 #scan-form .field{gap:6px}
+.test-scan{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1.5px dashed var(--border);border-radius:12px}
+.test-scan>span{font-size:12.5px;color:var(--muted)}.test-scan .seg button{height:32px;padding:0 12px}
+.test-scan .seg button[data-test-next="bad"][aria-pressed="true"]{color:var(--danger)}.test-scan .seg button[data-test-next="ok"][aria-pressed="true"]{color:var(--ok)}
+.test-banner{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--soft);border:1.5px dashed var(--border);font-size:13px;color:var(--muted)}.test-banner b{color:var(--text)}
 .scan-row input[readonly]{caret-color:transparent;cursor:default}
 .scan-mode{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px}
 .scan-ready[hidden]{display:none}.scan-ready{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted,#777)}.scan-ready i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
@@ -514,6 +518,7 @@ body:not(.test-mode) .test-only{display:none!important}
         <button type="button" class="pn-item" data-pane="device"><span class="pn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2.2"/><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17 10.5h.01M8 14.5h8"/></svg></span><span>Clavier et sons</span></button>
         <button type="button" class="pn-item" data-pane="scanner"><span class="pn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 8v8M11 8v8M13.5 8v8M16 8v8"/></svg></span><span>Scanette</span></button>
         <button type="button" class="pn-item" data-pane="diag"><span class="pn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-5.5 4 11L16 12h5"/></svg></span><span>Diagnostic</span></button>
+        <button type="button" class="pn-item" data-pane="test"><span class="pn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.6h11.2a1.8 1.8 0 0 0 1.6-2.6L14 8.7V3.5"/><path d="M7.5 14.5h9"/></svg></span><span>Mode test</span></button>
       </nav>
       <div class="prefs-body">
       <div class="pane" data-pane="general" hidden>
@@ -610,6 +615,17 @@ body:not(.test-mode) .test-only{display:none!important}
         <p class="sub">Vérifie en un clic le stockage, la connexion à la boutique, le catalogue, l’impression et la scanette. Chaque point est marqué en vert (fonctionne), orange (à surveiller) ou rouge (à corriger).</p>
         <div class="btn-row"><button id="diag-run" class="primary-button" type="button">Lancer le diagnostic</button></div>
         <ul id="diag-list" class="diag-list" hidden></ul>
+      </section>
+      </div>
+      <div class="pane" data-pane="test" hidden>
+        <h2 class="pane-title">Mode test</h2>
+      <section class="card" aria-labelledby="set-test-title">
+        <h2 id="set-test-title">Mode test</h2>
+        <div class="row">
+          <div class="row-text"><strong>Commande d’entraînement</strong><span>Ajoute une commande « TEST » dans Préparation pour essayer la scanette et le parcours. N’importe quel code-barres fonctionne, rien n’est acheté ni envoyé à la boutique ou au client.</span></div>
+          <button id="set-test" class="switch" type="button" role="switch" aria-checked="false" aria-label="Mode test"></button>
+        </div>
+        <p class="sub" style="margin:10px 0 0">Désactiver supprime la commande test. La réactiver en crée une nouvelle, à zéro.</p>
       </section>
       </div>
       </div>
@@ -1825,7 +1841,7 @@ body:not(.test-mode) .test-only{display:none!important}
       state.orders = (Array.isArray(data.orders) ? data.orders : []).map(toOrder);
       await repo.saveShop(state.products, state.orders);
       // préparations de commandes qui ne sont plus à faire (annulées, remboursées, expédiées il y a plus de 30 jours) : effacées
-      for (const id of Object.keys(state.preps)) if (!state.orders.some((o) => o.id === id)) { delete state.preps[id]; await repo.deletePrep(id); }
+      for (const id of Object.keys(state.preps)) if (id !== TEST_ID && !state.orders.some((o) => o.id === id)) { delete state.preps[id]; await repo.deletePrep(id); }
       const fresh = state.orders.filter((o) => !before.has(o.id) && o.status !== 'terminee');
       sync.last = Date.now(); sync.error = '';
       LS.set('postmark.shopSync', { at: new Date().toISOString(), ok: true, added: before.size ? fresh.length : 0 });
@@ -2108,8 +2124,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.3.2'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.4.0'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.4.0', 'Paramètres › Mode test : commande d’entraînement (n’importe quel code-barres, boutons « Code valable / non valable », pas d’étiquette, rien n’est envoyé à la boutique). La scanette remplit le champ sans toucher l’écran ni ouvrir le clavier.'],
     ['2.2.1', 'Préparation : la référence d’un article modifiée après la commande est reconnue au scan (référence actuelle du catalogue, l’ancienne reste acceptée).'],
     ['2.2.0', 'Les éléments à ajouter dans les colis sont gardés par la boutique (modifiables aussi dans l’admin, rien n’est perdu si l’iPad est réinitialisé).'],
     ['2.1.1', 'Paramètres › Étiquettes : plus de chevauchement, boutons sur une seule ligne.'],
@@ -2139,13 +2156,35 @@ body:not(.test-mode) .test-only{display:none!important}
   /* ---------- Préparation de commande ---------- */
   const STEP_NAMES = ['Commande', 'Vérification', 'Emballage', 'Étiquette', 'Expédition'];
   const LAST_STEP = STEP_NAMES.length;
-  const orderOf = (id) => state.orders.find((o) => o.id === id);
+  /* ---------- Mode test : une commande d'entraînement gardée seulement sur cet iPad (jamais envoyée à la boutique) ---------- */
+  const TEST_ID = 'test';
+  const testMode = { on: LS.get('postmark.testMode', false) === true, order: null, next: 'ok' };
+  function makeTestOrder() {
+    const pick = state.products.filter((x) => x.imageUrl).slice(0, 2);
+    const base = pick.length ? pick : state.products.slice(0, 2);
+    const items = base.length ? base.map((x, i) => ({ id: 'test-' + i, vid: null, name: x.name, variant: x.variant || '', sku: 'TEST-' + (i + 1), imageUrl: x.imageUrl || '', quantity: i === 0 ? 2 : 1 }))
+      : [{ id: 'test-0', vid: null, name: 'Article test', variant: '', sku: 'TEST-1', imageUrl: '', quantity: 2 }, { id: 'test-1', vid: null, name: 'Article test 2', variant: '', sku: 'TEST-2', imageUrl: '', quantity: 1 }];
+    return { id: TEST_ID, serverId: null, number: 'TEST', isTest: true, test: true, status: 'a_preparer', serverStatus: 'test', date: new Date().toISOString(), customer: 'Commande d’entraînement', method: 'Sans étiquette', items, address: ['Commande test', 'Rien n’est envoyé'], completedAt: null, weight: 0, weightGaps: [] };
+  }
+  const testOrder = () => { if (!testMode.on) return null; if (!testMode.order) testMode.order = makeTestOrder(); return testMode.order; };
+  const allOrders = () => { const t = testOrder(); return t ? [t, ...state.orders] : state.orders; };
+  function setTestMode(on) {
+    testMode.on = on; LS.set('postmark.testMode', on); testMode.order = null; testMode.next = 'ok';
+    delete state.preps[TEST_ID];
+    if (ui.orderId === TEST_ID) ui.orderId = null;
+  }
+  const orderOf = (id) => allOrders().find((o) => o.id === id);
+  $('set-test').setAttribute('aria-checked', String(testMode.on));
+  $('set-test').addEventListener('click', (e) => {
+    const on = e.currentTarget.getAttribute('aria-checked') !== 'true'; setTestMode(on); e.currentTarget.setAttribute('aria-checked', String(on));
+    toast(on ? 'Commande TEST ajoutée' : 'Commande TEST supprimée');
+  });
   const curOrder = () => orderOf(ui.orderId);
   const curPrep = () => state.preps[ui.orderId];
   const qtyTotal = (o) => o.items.reduce((s, i) => s + i.quantity, 0);
   const doneQty = (o, p) => o.items.reduce((s, i) => s + Math.min(i.quantity, p.verified[i.id] || 0), 0);
   const allVerified = (o, p) => o.items.every((i) => (p.verified[i.id] || 0) >= i.quantity);
-  const savePrep = (p) => persist(() => repo.savePrep(p));
+  const savePrep = (p) => (p && p.orderId === TEST_ID ? Promise.resolve() : persist(() => repo.savePrep(p)));
   const itemLabel = (i) => i.name + (i.variant ? ' — ' + i.variant : '');
 
   function setView(name) {
@@ -2168,15 +2207,15 @@ body:not(.test-mode) .test-only{display:none!important}
     return `<button class="order-card" type="button" style="--i:${i}" data-id="${esc(o.id)}">
         <div class="oc-top"><strong>${esc(o.number)}</strong><span class="pill st-${esc(o.status)}">${STATUS[o.status] || ''}</span></div>
         <div class="oc-date">${esc(fmtDate(o.date))}${o.customer ? ' · ' + esc(o.customer) : ''}</div>
-        ${o.method || o.test ? `<div class="oc-note">${esc([o.method, o.demo ? 'Démo' : o.test ? 'Commande test' : ''].filter(Boolean).join(' · '))}</div>` : ''}
+        ${o.method || o.test ? `<div class="oc-note">${esc([o.method, o.demo ? 'Démo' : o.isTest ? 'Mode test' : o.test ? 'Commande test' : ''].filter(Boolean).join(' · '))}</div>` : ''}
         ${items}
         <div class="oc-foot"><span>${n} article${n > 1 ? 's' : ''}</span>${ICO('right')}</div></button>`;
   }
   function renderOrderList() {
     const q = norm(ui.query || '');
     const lists = {
-      todo: state.orders.filter((o) => o.status !== 'terminee').sort((a, b) => new Date(a.date) - new Date(b.date)),
-      done: state.orders.filter((o) => o.status === 'terminee').sort((a, b) => new Date(b.completedAt || b.date) - new Date(a.completedAt || a.date))
+      todo: allOrders().filter((o) => o.status !== 'terminee').sort((a, b) => (b.isTest ? 1 : 0) - (a.isTest ? 1 : 0) || new Date(a.date) - new Date(b.date)),
+      done: allOrders().filter((o) => o.status === 'terminee').sort((a, b) => new Date(b.completedAt || b.date) - new Date(a.completedAt || a.date))
     };
     if (!lists[ui.tab]) ui.tab = 'todo';
     const NAMES = { todo: 'À préparer', done: 'Terminées' };
@@ -2213,7 +2252,7 @@ body:not(.test-mode) .test-only{display:none!important}
   }
   // Préparation commencée : la commande passe « En préparation » sur la boutique (e-mail au client si activé)
   function startOnShop(o) {
-    if (o.serverStatus !== 'paid') return;
+    if (o.isTest || o.serverStatus !== 'paid') return;
     o.serverStatus = 'preparing';
     api(`/orders/${o.serverId}/start`, { method: 'POST' }).catch((e) => { if (!(e instanceof AuthError)) { o.serverStatus = 'paid'; toast('Statut « En préparation » non envoyé à la boutique : ' + e.message, 'err'); } });
   }
@@ -2287,6 +2326,7 @@ body:not(.test-mode) .test-only{display:none!important}
             <div class="scan-row"><input id="scan-input" data-caps="lock" data-enter="submit" readonly inputmode="none" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Scannez un produit"><button id="scan-ok" class="primary-button" type="submit">Valider</button></div>
             <div class="scan-mode"><span class="scan-ready" id="scan-ready"><i></i>Scanette prête, rien à toucher</span><button id="scan-kbd" class="text-button" type="button">Taper au clavier</button></div></div>
           <div id="scan-feedback" class="scan-feedback" aria-live="polite"></div>
+          ${o.isTest ? `<div class="test-scan"><span>Mode test · prochain code scanné :</span><div class="seg" role="group" aria-label="Prochain code scanné"><button type="button" data-test-next="ok" aria-pressed="${testMode.next === 'ok'}">Code valable</button><button type="button" data-test-next="bad" aria-pressed="${testMode.next === 'bad'}">Code non valable</button></div></div>` : ''}
         </form></section>
       </div>` + actions(showNext(p) ? `<button class="primary-button" type="button" data-act="next"${allVerified(o, p) ? '' : ' disabled'}>Continuer${ICO('right')}</button>` : '<span></span>');
   }
@@ -2331,6 +2371,11 @@ body:not(.test-mode) .test-only{display:none!important}
     const st = p.label || {};
     const sub = st.printedAt ? 'Imprimée' : st.skipped ? 'Faite autrement' : o.labelId ? 'Achetée, à imprimer' : 'À acheter puis imprimer';
     let card;
+    if (o.isTest) {
+      card = `<section class="card label-card"><h3 class="pack-h">Commande test</h3><p class="inline-note">Pas d’étiquette en mode test : rien n’est acheté chez Sendcloud.</p>
+        <div class="btn-row"><button class="primary-button" type="button" data-act="label-skip">Passer${ICO('right')}</button></div></section>`;
+      return head('Étiquette', 'Mode test') + `<div class="pack"><div class="pack-main">${card}</div></div>` + actions('<span></span>');
+    }
     if (o.labelId) {
       card = `<section class="card label-card"><h3 class="pack-h">Étiquette ${esc(o.method || 'Sendcloud')}</h3>
         <p class="label-ok">${CHECK}<span>${o.demo ? 'Étiquette de démonstration' : 'Étiquette achetée'}${o.labelCost ? ` · ${euro(o.labelCost)} HT` : ''}</span></p>
@@ -2380,11 +2425,11 @@ body:not(.test-mode) .test-only{display:none!important}
   function stepShip(o, p) {
     const done = o.status === 'terminee'; const total = qtyTotal(o);
     const tracking = o.tracking ? `<p class="inline-note" style="margin:12px 0 0">Suivi : <b>${esc(o.tracking)}</b>${o.trackingUrl ? ` · <a href="${esc(o.trackingUrl)}" target="_blank" rel="noopener">voir le suivi</a>` : ''}</p>` : '';
-    const manualTracking = !done && !o.labelId ? `<div class="field-grid" style="margin-top:14px"><div class="field"><label for="ship-carrier">Transporteur</label><select id="ship-carrier"><option value="mondialrelay">Mondial Relay</option><option value="colissimo">Colissimo</option><option value="other" selected>Autre</option></select></div><div class="field"><label for="ship-tracking">Numéro de suivi <span>(facultatif)</span></label><input id="ship-tracking" data-caps="lock" data-enter="next" autocomplete="off" autocorrect="off" spellcheck="false"></div></div>` : '';
+    const manualTracking = !done && !o.labelId && !o.isTest ? `<div class="field-grid" style="margin-top:14px"><div class="field"><label for="ship-carrier">Transporteur</label><select id="ship-carrier"><option value="mondialrelay">Mondial Relay</option><option value="colissimo">Colissimo</option><option value="other" selected>Autre</option></select></div><div class="field"><label for="ship-tracking">Numéro de suivi <span>(facultatif)</span></label><input id="ship-tracking" data-caps="lock" data-enter="next" autocomplete="off" autocorrect="off" spellcheck="false"></div></div>` : '';
     const recap = `<section class="card"><div class="recap-meta"><span>Commande <b>${esc(o.number)}</b></span><span>Date <b>${esc(fmtDate(o.date))}</b></span>${o.customer ? `<span>Client <b>${esc(o.customer)}</b></span>` : ''}<span><b>${total}</b> article${total > 1 ? 's' : ''}</span></div>
       <ul class="recap-lines">${o.items.map((i) => `<li><span><b>${i.quantity} ×</b> ${esc(i.name)} <em>${esc(i.variant)}${i.gift ? ' · cadeau' : ''}</em></span><em>${esc(i.sku)}</em></li>`).join('')}</ul>
       ${addressBlock(o)}${tracking}${manualTracking}
-      ${done ? `<div class="done-panel"><span class="done-badge">${CHECK}</span><h3>Commande expédiée</h3><p>${o.completedAt ? esc(fmtDate(o.completedAt)) : ''}</p></div>` : `<p class="inline-note" style="margin:14px 0 0">${p && p.label && p.label.printedAt ? 'Étiquette imprimée le ' + esc(fmtDate(p.label.printedAt)) + '. ' : ''}Le colis est fermé et l’étiquette est collée ? « Terminer » passe la commande en « Expédiée » sur la boutique et envoie au client l’e-mail avec le suivi.</p>`}</section>`;
+      ${done ? `<div class="done-panel"><span class="done-badge">${CHECK}</span><h3>Commande expédiée</h3><p>${o.completedAt ? esc(fmtDate(o.completedAt)) : ''}</p></div>` : `<p class="inline-note" style="margin:14px 0 0">${p && p.label && p.label.printedAt ? 'Étiquette imprimée le ' + esc(fmtDate(p.label.printedAt)) + '. ' : ''}${o.isTest ? 'Mode test : « Terminer » clôt la commande sur cet iPad seulement. Rien n’est envoyé à la boutique ni au client.' : 'Le colis est fermé et l’étiquette est collée ? « Terminer » passe la commande en « Expédiée » sur la boutique et envoie au client l’e-mail avec le suivi.'}</p>`}</section>`;
     return head('Expédition', done ? 'Expédiée' : 'Récapitulatif') + recap
       + (done ? '<div class="flow-actions"><button class="primary-button" type="button" data-act="list">Retour aux commandes</button><span></span></div>' : actions('<button class="primary-button" type="button" data-act="finish">Terminer la commande</button>'));
   }
@@ -2412,6 +2457,11 @@ body:not(.test-mode) .test-only{display:none!important}
     const input = $('scan-input'); const value = String(raw || '').trim();
     const bad = (msg) => { Sound.error(); feedback('bad', msg); if (input) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); if (document.activeElement === input) input.select(); } };
     if (!value) return bad('Saisissez ou collez un code, puis validez.');
+    if (o.isTest) { // n'importe quel code : valable ou non selon le choix sous le champ
+      if (testMode.next === 'bad') return bad(`Code « ${value} » inconnu : il ne correspond à aucun produit du catalogue.`);
+      const it = o.items.find((i) => (p.verified[i.id] || 0) < i.quantity);
+      return it ? validateOne(o, p, it) : bad('Tous les produits sont déjà vérifiés.');
+    }
     let item = null;
     for (const v of scanVariants(value)) {
       const k = lc(v);
@@ -2461,6 +2511,8 @@ body:not(.test-mode) .test-only{display:none!important}
   $('prep-body').addEventListener('focusin', (e) => { if (e.target.id === 'scan-input' && e.target.readOnly) e.target.blur(); });
   $('prep-body').addEventListener('focusout', (e) => { if (e.target.id === 'scan-input' && !e.target.readOnly) setTimeout(() => { if (document.activeElement !== e.target && !e.target.value.trim()) scanKeyboard(false); }, 150); });
   $('prep-body').addEventListener('click', (e) => {
+    const tn = e.target.closest('[data-test-next]');
+    if (tn) { testMode.next = tn.dataset.testNext; document.querySelectorAll('[data-test-next]').forEach((b) => b.setAttribute('aria-pressed', String(b === tn))); return; }
     if (e.target.closest('#scan-kbd')) { const input = $('scan-input'); scanKeyboard(!!input && input.readOnly); return; }
     const input = e.target.closest('#scan-input'); if (!input || !input.readOnly) return;
     const now = Date.now(); scanUi.taps = now - scanUi.t < 4000 ? scanUi.taps + 1 : 1; scanUi.t = now;
@@ -2511,6 +2563,11 @@ body:not(.test-mode) .test-only{display:none!important}
         if (p.label) { p.label.printedAt = null; savePrep(p); }
         toast('Étiquette annulée'); await refreshOrder(o);
       });
+    }
+    if (act === 'finish' && o.isTest) {
+      o.status = 'terminee'; o.completedAt = new Date().toISOString(); p.completedAt = o.completedAt; p.step = LAST_STEP;
+      Sound.finish(); renderFlow('fwd'); toast('Commande test terminée : rien n’a été envoyé');
+      return;
     }
     if (act === 'finish') {
       const body = o.labelId ? {} : { carrier: ($('ship-carrier') || {}).value || 'other', tracking: (($('ship-tracking') || {}).value || '').trim() };
