@@ -208,33 +208,72 @@ const editView = ({ p, categories, error, vatFree }) => {
   ${!isNew ? html`<form id="del-product" method="post" action="/admin/products/${p.id}/delete" data-confirm="Supprimer définitivement « ${p.name} » ? (Pour le cacher seulement, décoche plutôt « En ligne ».)"></form>` : ''}`;
 };
 
-// Stock rapide : toutes les variantes de tous les produits, modifiables d'un coup
-const stockView = ({ rows, threshold }) => html`
+// Stock rapide : toutes les variantes de tous les produits, modifiables d'un coup, ou à la scanette
+const stockView = ({ rows, threshold }) => {
+  const total = rows.reduce((n, r) => n + Math.max(0, r.stock), 0);
+  const out = rows.filter((r) => r.stock <= 0).length;
+  const lowN = rows.filter((r) => r.stock > 0 && r.stock <= threshold).length;
+  const coded = rows.filter((r) => r.barcode || r.sku).length;
+  return html`
   <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">${icon('plus')}Ajouter un produit</a></header>
   ${tabs('stock')}
-  <p class="hint">Change les quantités directement dans le tableau, puis clique sur « Enregistrer ». Les lignes modifiées sont surlignées. Si une commande arrive pendant que tu modifies, elle est bien prise en compte : seule la différence que tu as tapée est appliquée.</p>
+  <section class="sk-hero card" data-sk-hero>
+    <div class="sk-hero-ic">${icon('scan')}</div>
+    <div class="sk-hero-txt">
+      <h2>Scanner les articles</h2>
+      <p>Clique sur « Scanner », puis scanne chaque article avec la scanette : le stock du bon article monte (ou descend) tout de suite, sans rien enregistrer.</p>
+      ${coded < rows.length ? html`<p class="sk-hero-warn">${icon('info')}${rows.length - coded} variante${rows.length - coded > 1 ? 's n\'ont' : ' n\'a'} ni code-barres ni référence : elle${rows.length - coded > 1 ? 's ne peuvent' : ' ne peut'} pas être scannée${rows.length - coded > 1 ? 's' : ''}. <a href="/admin/postmark/barcodes">Créer les codes-barres</a></p>` : ''}
+    </div>
+    <button type="button" class="btn primary sk-go" data-sk-start>${icon('scan')}Scanner</button>
+  </section>
+
+  <section class="sk-panel card" data-sk-panel hidden aria-live="polite">
+    <div class="sk-top">
+      <div class="sk-status" data-sk-status><span class="sk-dot"></span><b>Prêt à scanner</b><small>Scanne un article…</small></div>
+      <div class="sk-seg" role="group" aria-label="Que faire à chaque scan">
+        <button type="button" class="on" data-sk-mode="1">${icon('plus')}Ajouter</button>
+        <button type="button" data-sk-mode="-1">${icon('minus')}Retirer</button>
+      </div>
+      <div class="sk-qty" aria-label="Quantité par scan">
+        <span>Par scan</span>
+        <button type="button" class="iconbtn" data-sk-qty="-1" aria-label="Moins">${icon('minus')}</button>
+        <b data-sk-n>1</b>
+        <button type="button" class="iconbtn" data-sk-qty="1" aria-label="Plus">${icon('plus')}</button>
+      </div>
+      <button type="button" class="iconbtn sk-snd" data-sk-sound title="Son des scans" aria-label="Son des scans">${icon('volume')}</button>
+      <button type="button" class="btn" data-sk-stop>${icon('check')}Terminer</button>
+    </div>
+    <form class="sk-field" data-sk-form autocomplete="off">
+      ${icon('scan')}
+      <input type="text" data-sk-input placeholder="Code-barres ou référence (la scanette l'écrit toute seule)" aria-label="Code-barres ou référence" spellcheck="false" autocapitalize="off">
+      <button class="btn small" type="submit">Valider</button>
+    </form>
+    <div class="sk-sum" data-sk-sum hidden></div>
+    <ol class="sk-feed" data-sk-feed></ol>
+  </section>
+
+  <div class="sk-kpis">
+    <div><b>${rows.length}</b><span>variante${rows.length > 1 ? 's' : ''}</span></div>
+    <div><b data-k="total">${total}</b><span>pièce${total > 1 ? 's' : ''} en stock</span></div>
+    <div class="${lowN ? 'warn' : ''}" data-kw="low"><b data-k="low">${lowN}</b><span>stock bas</span></div>
+    <div class="${out ? 'bad' : ''}" data-kw="out"><b data-k="out">${out}</b><span>épuisé${out > 1 ? 's' : ''}</span></div>
+  </div>
+
   <div class="filters stock-filters">
-    <input type="search" placeholder="Rechercher un produit, une taille, une couleur, une référence…" aria-label="Rechercher" data-stock-search>
+    <input type="search" placeholder="Rechercher un produit, une taille, une référence, un code-barres…" aria-label="Rechercher" data-stock-search>
     <label class="check"><input type="checkbox" data-stock-low> Stock bas uniquement (${threshold} ou moins)</label>
   </div>
-  <form method="post" action="/admin/stock/threshold" class="card stock-alert">
-    <label for="lst">${icon('alert')}<b>Alerte de stock bas</b> : prévenir quand il reste</label>
-    <input id="lst" name="low_stock_threshold" type="number" min="0" max="999" value="${threshold}" class="num">
-    <span>article(s) ou moins</span>
-    <button class="btn small" type="submit">Enregistrer</button>
-    <small class="hint">Badge « Bas » ici et dans Produits, chiffre sur l'accueil, et e-mail d'alerte quand le seuil est franchi.</small>
-  </form>
   <form method="post" action="/admin/stock" data-stock-form>
     <section class="card flush">
       ${rows.length ? html`<table class="tbl big stock-tbl">
-        <thead><tr><th></th><th>Produit</th><th class="m-hide">Variante</th><th class="m-hide">Référence</th><th class="r">Stock</th></tr></thead>
-        <tbody>${rows.map((r) => html`<tr data-stock-row data-text="${`${r.name} ${r.size} ${r.color} ${r.sku}`.toLowerCase()}" data-low="${r.stock <= threshold ? 1 : 0}" class="${r.active ? '' : 'dim'}">
+        <thead><tr><th></th><th>Produit</th><th class="m-hide">Variante</th><th class="m-hide">Référence · code-barres</th><th class="r">Stock</th></tr></thead>
+        <tbody>${rows.map((r) => html`<tr data-stock-row data-id="${r.id}" data-text="${`${r.name} ${r.size} ${r.color} ${r.sku} ${r.barcode}`.toLowerCase()}" data-low="${r.stock <= threshold ? 1 : 0}" class="${r.active ? '' : 'dim'}">
           <td class="thumb">${r.image_key ? html`<img src="${media(r.image_key)}" alt="" width="40" height="40" loading="lazy">` : html`<span class="noimg"></span>`}</td>
-          <td><a href="/admin/products/${r.product_id}"><b>${r.name}</b></a>${r.active ? '' : html` <span class="badge">Masqué</span>`}<small class="m-only muted">${[r.size, r.color].filter(Boolean).join(' / ') || 'Unique'}</small></td>
-          <td class="m-hide">${[r.size, r.color].filter(Boolean).join(' / ') || html`<span class="muted">Unique</span>`}</td>
-          <td class="muted m-hide">${r.sku || '—'}</td>
+          <td><a href="/admin/products/${r.product_id}"><b data-sk-name>${r.name}</b></a>${r.active ? '' : html` <span class="badge">Masqué</span>`}<small class="m-only muted">${[r.size, r.color].filter(Boolean).join(' / ') || 'Unique'}</small></td>
+          <td class="m-hide" data-sk-var>${[r.size, r.color].filter(Boolean).join(' / ') || html`<span class="muted">Unique</span>`}</td>
+          <td class="muted m-hide sk-codes">${r.sku || r.barcode ? html`${r.sku ? html`<span>${r.sku}</span>` : ''}${r.barcode ? html`<span class="sk-ean">${icon('scan')}${r.barcode}</span>` : ''}` : '—'}</td>
           <td class="r"><div class="stock-cell">
-            ${r.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : r.stock <= threshold ? html`<span class="badge b-orange">Bas</span>` : ''}
+            <span data-sk-badge>${r.stock <= 0 ? html`<span class="badge b-red">Épuisé</span>` : r.stock <= threshold ? html`<span class="badge b-orange">Bas</span>` : ''}</span>
             <button type="button" class="iconbtn" data-step="-1" aria-label="Enlever 1" title="Enlever 1">${icon('minus')}</button>
             <input type="number" name="s_${r.id}" value="${r.stock}" min="0" max="99999" class="num" data-orig="${r.stock}" aria-label="Stock ${r.name} ${r.size} ${r.color}">
             <input type="hidden" name="o_${r.id}" value="${r.stock}">
@@ -244,7 +283,16 @@ const stockView = ({ rows, threshold }) => html`
         <p class="empty pad" data-stock-empty hidden>Aucune variante ne correspond.</p>` : html`<p class="empty pad">Aucun produit pour l'instant.</p>`}
     </section>
     <div class="savebar"><span class="muted" data-stock-count></span><button class="btn primary" type="submit" data-stock-save disabled>Enregistrer</button></div>
+  </form>
+  <p class="hint sk-foot">Tu peux aussi changer les quantités à la main dans le tableau, puis « Enregistrer ». Si une commande arrive pendant ce temps, elle est bien prise en compte : seule la différence est appliquée.</p>
+  <form method="post" action="/admin/stock/threshold" class="card stock-alert" data-threshold="${threshold}">
+    <label for="lst">${icon('alert')}<b>Alerte de stock bas</b> : prévenir quand il reste</label>
+    <input id="lst" name="low_stock_threshold" type="number" min="0" max="999" value="${threshold}" class="num">
+    <span>article(s) ou moins</span>
+    <button class="btn small" type="submit">Enregistrer</button>
+    <small class="hint">Badge « Bas » ici et dans Produits, chiffre sur l'accueil, et e-mail d'alerte quand le seuil est franchi.</small>
   </form>`;
+};
 
 const categoriesView = ({ categories }) => html`
   <header class="ph"><h1>Produits</h1><a class="btn primary" href="/admin/products/new">${icon('plus')}Ajouter un produit</a></header>
@@ -375,7 +423,7 @@ export function productRoutes(admin, page) {
   });
 
   admin.get('/stock', async (c) => {
-    const { results: rows } = await c.env.DB.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, v.stock, p.name, p.active,
+    const { results: rows } = await c.env.DB.prepare(`SELECT v.id, v.product_id, v.size, v.color, v.sku, coalesce(v.barcode, '') barcode, v.stock, p.name, p.active,
         (SELECT image_key FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) image_key
       FROM variants v JOIN products p ON p.id = v.product_id
       ORDER BY p.active DESC, p.name COLLATE NOCASE, v.position, v.id`).all();
@@ -398,6 +446,29 @@ export function productRoutes(admin, page) {
     }
     if (stmts.length) await db.batch(stmts.slice(0, 2000));
     return c.redirect(`/admin/stock?ok=${stmts.length ? 'stock' : 'nochange'}`, 303);
+  });
+
+  // Scanette : un scan = le stock de l'article change tout de suite (différence appliquée, jamais en dessous de 0)
+  admin.post('/stock/scan', async (c) => {
+    const db = c.env.DB;
+    let b = {};
+    try { b = await c.req.json(); } catch { return c.json({ error: 'Demande illisible.' }, 400); }
+    const delta = Math.max(-999, Math.min(999, parseInt(b.delta, 10) || 0));
+    if (!delta) return c.json({ error: 'Quantité invalide.' }, 400);
+    let v = null;
+    const cols = `v.id, v.size, v.color, v.sku, coalesce(v.barcode, '') barcode, v.stock, p.name`;
+    if (b.id) v = await db.prepare(`SELECT ${cols} FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?`).bind(parseInt(b.id, 10) || 0).first();
+    else {
+      const code = String(b.code || '').trim().slice(0, 64);
+      if (!code) return c.json({ error: 'Code vide.' }, 400);
+      v = await db.prepare(`SELECT ${cols} FROM variants v JOIN products p ON p.id = v.product_id
+        WHERE v.barcode = ?1 OR (v.sku <> '' AND lower(v.sku) = lower(?1))
+        ORDER BY (v.barcode = ?1) DESC, p.active DESC, v.id LIMIT 1`).bind(code).first();
+      if (!v) return c.json({ unknown: true, code }, 404);
+    }
+    if (!v) return c.json({ error: 'Article introuvable.' }, 404);
+    const row = await db.prepare('UPDATE variants SET stock = MIN(99999, MAX(0, stock + ?)) WHERE id = ? RETURNING stock').bind(delta, v.id).first();
+    return c.json({ id: v.id, name: v.name, variant: [v.size, v.color].filter(Boolean).join(' / '), before: v.stock, stock: row.stock, applied: row.stock - v.stock });
   });
 
   admin.post('/stock/threshold', async (c) => {

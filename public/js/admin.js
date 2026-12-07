@@ -726,15 +726,17 @@ document.querySelectorAll('[data-reveal]').forEach((cb) => {
   input.addEventListener('input', update);
 })();
 
-// ---------- Stock rapide : filtre, boutons + / −, lignes modifiées, compteur ----------
+// ---------- Stock rapide : filtre, boutons + / −, lignes modifiées, compteur, et mode scanette ----------
 (() => {
   const form = document.querySelector('[data-stock-form]');
   if (!form) return;
   const rows = [...form.querySelectorAll('[data-stock-row]')];
+  const byId = new Map(rows.map((r) => [r.dataset.id, r]));
   const search = document.querySelector('[data-stock-search]');
   const low = document.querySelector('[data-stock-low]');
   const count = form.querySelector('[data-stock-count]');
   const save = form.querySelector('[data-stock-save]');
+  const threshold = Number(document.querySelector('[data-threshold]')?.dataset.threshold || 3);
   let dirty = false;
   const refresh = () => {
     let n = 0;
@@ -778,6 +780,157 @@ document.querySelectorAll('[data-reveal]').forEach((cb) => {
   low.addEventListener('change', filter);
   form.addEventListener('submit', () => { dirty = false; });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ----- Mode scanette : chaque scan change le stock tout de suite sur le serveur -----
+  const panel = document.querySelector('[data-sk-panel]');
+  const hero = document.querySelector('[data-sk-hero]');
+  if (!panel) return;
+  const input = panel.querySelector('[data-sk-input]');
+  const feed = panel.querySelector('[data-sk-feed]');
+  const sum = panel.querySelector('[data-sk-sum]');
+  const status = panel.querySelector('[data-sk-status]');
+  const nEl = panel.querySelector('[data-sk-n]');
+  const sndBtn = panel.querySelector('[data-sk-sound]');
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  let on = false; let sign = 1; let per = 1; let scans = 0; let pieces = 0; const touched = new Set();
+  let queue = Promise.resolve();
+
+  // Petits bips (aucun fichier) : aigu = bon, grave = inconnu
+  let ac = null;
+  const soundOn = () => localStorage.getItem('loco_scan_sound') !== '0';
+  const beep = (ok) => {
+    if (!soundOn()) return;
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      ac = ac || new C(); if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime + 0.01;
+      const tone = (f, at, d, type = 'sine', vol = 0.18) => {
+        const o = ac.createOscillator(); const g = ac.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+        o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + d + 0.02);
+      };
+      if (ok) { tone(1320, t, 0.09); tone(1760, t + 0.07, 0.11); } else { tone(220, t, 0.22, 'square', 0.08); tone(180, t + 0.18, 0.26, 'square', 0.08); }
+    } catch { /* pas de son, tant pis */ }
+  };
+  const paintSound = () => { sndBtn.innerHTML = svgIcon(soundOn() ? 'volume' : 'mute'); sndBtn.classList.toggle('off', !soundOn()); };
+  sndBtn.addEventListener('click', () => { localStorage.setItem('loco_scan_sound', soundOn() ? '0' : '1'); paintSound(); input.focus(); });
+  paintSound();
+
+  const setStatus = (kind, title, text) => {
+    status.className = `sk-status ${kind || ''}`;
+    status.innerHTML = `<span class="sk-dot"></span><b>${esc(title)}</b><small>${esc(text)}</small>`;
+  };
+  const idle = () => setStatus('', 'Prêt à scanner', sign > 0 ? `Chaque scan ajoute ${per} pièce${per > 1 ? 's' : ''}` : `Chaque scan retire ${per} pièce${per > 1 ? 's' : ''}`);
+  const summary = () => {
+    sum.hidden = !scans;
+    sum.textContent = `${scans} scan${scans > 1 ? 's' : ''} · ${touched.size} article${touched.size > 1 ? 's' : ''} différent${touched.size > 1 ? 's' : ''} · ${pieces >= 0 ? '+' : '−'}${Math.abs(pieces)} pièce${Math.abs(pieces) > 1 ? 's' : ''} au total`;
+  };
+
+  // Met la ligne du tableau à jour (valeur, valeur d'origine, badge) sans toucher aux modifications à la main
+  const applyRow = (id, stock) => {
+    const r = byId.get(String(id)); if (!r) return null;
+    const i = r.querySelector('input[type=number]'); const o = r.querySelector('input[type=hidden]');
+    const manual = Number(i.value) - Number(i.dataset.orig);
+    i.dataset.orig = stock; o.value = stock; i.value = Math.max(0, stock + manual);
+    const lowNow = stock <= threshold; r.dataset.low = lowNow ? 1 : 0;
+    r.querySelector('[data-sk-badge]').innerHTML = stock <= 0 ? '<span class="badge b-red">Épuisé</span>' : lowNow ? '<span class="badge b-orange">Bas</span>' : '';
+    r.classList.remove('scanned'); void r.offsetWidth; r.classList.add('scanned');
+    refresh(); kpis();
+    return r;
+  };
+
+  // Chiffres du haut, recalculés à chaque scan
+  const kpis = () => {
+    let total = 0; let lowN = 0; let out = 0;
+    rows.forEach((r) => { const v = Number(r.querySelector('input[type=number]').dataset.orig); total += Math.max(0, v); if (v <= 0) out++; else if (v <= threshold) lowN++; });
+    const set = (k, v) => { const el = document.querySelector(`[data-k="${k}"]`); if (el) el.textContent = v; };
+    set('total', total); set('low', lowN); set('out', out);
+    document.querySelector('[data-kw="low"]')?.classList.toggle('warn', lowN > 0);
+    document.querySelector('[data-kw="out"]')?.classList.toggle('bad', out > 0);
+  };
+  const addItem = (html, cls) => {
+    const li = document.createElement('li'); li.className = cls; li.innerHTML = html;
+    feed.prepend(li);
+    while (feed.children.length > 40) feed.lastChild.remove();
+    return li;
+  };
+
+  const send = (body) => fetch('/admin/stock/scan', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) })
+    .then(async (res) => ({ res, d: await res.json().catch(() => ({})) }));
+
+  const scan = (code) => {
+    code = code.trim(); if (!code) return;
+    const delta = sign * per;
+    queue = queue.then(async () => {
+      try {
+        const { res, d } = await send({ code, delta });
+        if (d.unknown) {
+          beep(false);
+          setStatus('bad', 'Code inconnu', code);
+          addItem(`<span class="sk-fi bad">${svgIcon('alert')}</span><div><b>Code inconnu</b><small>${esc(code)} · aucun article n'a ce code-barres ou cette référence</small></div>`, 'bad');
+          return;
+        }
+        if (!res.ok) throw new Error(d.error || 'Erreur');
+        beep(true);
+        scans += 1; pieces += d.applied; touched.add(d.id); summary();
+        const r = applyRow(d.id, d.stock);
+        const img = r?.querySelector('.thumb')?.innerHTML || '<span class="noimg"></span>';
+        const capped = d.applied !== delta;
+        const label = `${esc(d.name)}${d.variant ? ` · ${esc(d.variant)}` : ''}`;
+        setStatus('ok', `${d.applied >= 0 ? '+' : '−'}${Math.abs(d.applied)} · ${d.name}`, `${d.variant ? `${d.variant} · ` : ''}${d.stock} en stock`);
+        const li = addItem(`<span class="sk-thumb">${img}</span>
+          <div><b>${label}</b><small>${d.before} → <strong>${d.stock}</strong> en stock${capped ? ' · déjà à 0' : ''}</small></div>
+          <span class="sk-delta ${d.applied < 0 ? 'neg' : ''}">${d.applied >= 0 ? '+' : '−'}${Math.abs(d.applied)}</span>
+          <button type="button" class="iconbtn" title="Annuler ce scan" aria-label="Annuler ce scan">${svgIcon('undo')}</button>`, 'ok');
+        li.querySelector('button').addEventListener('click', () => {
+          if (!d.applied) { li.remove(); return; }
+          li.classList.add('busy');
+          queue = queue.then(async () => {
+            const back = await send({ id: d.id, delta: -d.applied });
+            if (!back.res.ok) { li.classList.remove('busy'); return; }
+            applyRow(d.id, back.d.stock);
+            scans -= 1; pieces -= d.applied; summary();
+            li.classList.remove('busy'); li.classList.add('undone');
+            li.querySelector('small').textContent = `Scan annulé · ${back.d.stock} en stock`;
+            li.querySelector('button').remove();
+          });
+          input.focus();
+        });
+      } catch (err) {
+        beep(false);
+        setStatus('bad', 'Pas enregistré', err.message === 'Failed to fetch' ? 'Pas de connexion, rescanne cet article' : err.message);
+        addItem(`<span class="sk-fi bad">${svgIcon('alert')}</span><div><b>Pas enregistré</b><small>${esc(code)} · rescanne-le</small></div>`, 'bad');
+      }
+    });
+  };
+
+  const start = () => {
+    on = true; panel.hidden = false; hero.hidden = true; document.body.classList.add('sk-on');
+    idle(); input.value = ''; input.focus();
+    panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  const stop = () => { on = false; panel.hidden = true; hero.hidden = false; document.body.classList.remove('sk-on'); };
+  document.querySelector('[data-sk-start]').addEventListener('click', start);
+  panel.querySelector('[data-sk-stop]').addEventListener('click', stop);
+  panel.querySelector('[data-sk-form]').addEventListener('submit', (e) => { e.preventDefault(); const v = input.value; input.value = ''; scan(v); input.focus(); });
+  panel.querySelectorAll('[data-sk-mode]').forEach((b) => b.addEventListener('click', () => {
+    sign = Number(b.dataset.skMode);
+    panel.querySelectorAll('[data-sk-mode]').forEach((x) => x.classList.toggle('on', x === b));
+    panel.classList.toggle('minus', sign < 0); idle(); input.focus();
+  }));
+  panel.querySelectorAll('[data-sk-qty]').forEach((b) => b.addEventListener('click', () => {
+    per = Math.max(1, Math.min(99, per + Number(b.dataset.skQty))); nEl.textContent = per; idle(); input.focus();
+  }));
+  // La scanette « tape » au clavier : si le curseur est ailleurs, on renvoie ce qu'elle écrit dans le champ de scan
+  document.addEventListener('keydown', (e) => {
+    if (!on || e.target === input || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { stop(); return; }
+    if (e.key.length === 1) { e.preventDefault(); input.focus(); input.value += e.key; }
+    else if (e.key === 'Enter' && input.value) { e.preventDefault(); input.focus(); panel.querySelector('[data-sk-form]').requestSubmit(); }
+  }, true);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') stop(); });
+  if (new URLSearchParams(location.search).has('scan')) start();
 })();
 
 // ---------- Commande manuelle : recherche d'articles, lignes, totaux, client existant ----------
