@@ -1591,6 +1591,8 @@ function editor(root) {
   if (fresh && TEMPLATES[story.tpl]?.video && !story.video) story.video = { on: true, dur: TEMPLATES[story.tpl].video.dur };
   if (!story.video || typeof story.video !== 'object') story.video = { on: false, dur: 10 };
   const vOn = () => Boolean(story.video.on);
+  // Modèle ouvert sans rien changer : il ne compte pas comme un design (pas dans « Designs récents »)
+  let edited = !fresh;
 
   // ----- Interface -----
   const rail = h('nav', { class: 'at-rail' });
@@ -1783,6 +1785,7 @@ function editor(root) {
   function commit() {
     clearTimeout(commitT);
     const s = snap(); if (s === hist[hpos]) return;
+    edited = true;
     hist = hist.slice(0, hpos + 1); hist.push(s); if (hist.length > 120) hist.shift(); hpos = hist.length - 1;
     markDirty(); syncHist();
   }
@@ -1802,14 +1805,14 @@ function editor(root) {
     if (saving) { saveT = setTimeout(save, 500); return; }
     saving = true; setState('Enregistrement…');
     try {
-      const r = await fetch(`/admin/atelier/${id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: titleIn.value, data: { v: 2, fmt: FMT, tpl: story.tpl, touched: true, video: { on: vOn(), dur: story.video.dur || 10 }, els: clone(story.els) } }) });
+      const r = await fetch(`/admin/atelier/${id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: titleIn.value, data: { v: 2, fmt: FMT, tpl: story.tpl, touched: edited, pristine: !edited || undefined, video: { on: vOn(), dur: story.video.dur || 10 }, els: clone(story.els) } }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
       dirty = false; setState('Enregistré', 'ok');
     } catch (err) { setState(`Pas enregistré : ${err.message}`, 'err'); }
     saving = false;
   }
-  titleIn.addEventListener('input', markDirty);
+  titleIn.addEventListener('input', () => { edited = true; markDirty(); });
   document.querySelector('[data-at-undo]').addEventListener('click', undo);
   document.querySelector('[data-at-redo]').addEventListener('click', redo);
   const undoBtn = document.querySelector('[data-at-undo]'), redoBtn = document.querySelector('[data-at-redo]');
