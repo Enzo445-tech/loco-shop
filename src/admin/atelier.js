@@ -65,7 +65,7 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 19; // version de atelier.js / atelier.css
+const V = 20; // version de atelier.js / atelier.css
 
 // Modèles animés (exportés en vidéo MP4), montrés aussi dans la rangée « Vidéos »
 const VIDEO_TPLS = new Set(['countdown', 'v_drop', 'ticker', 'v_reveal', 'xmas_snow', 'jul_fireworks', 'ny_countdown']);
@@ -188,14 +188,19 @@ ${iconScript}
 </body></html>`;
 }
 
+// Jamais modifié par elle : seulement { tpl, fmt } (créé par « Utiliser ce modèle »), ou enregistré avec pristine
+const isPristine = (d) => d.pristine === true || (d.v === undefined && !d.fields && !d.els && !d.free && Object.keys(d).every((k) => k === 'tpl' || k === 'fmt'));
 function safeData(s) {
   try { const d = JSON.parse(s || '{}'); return d && typeof d === 'object' ? d : {}; } catch { return {}; }
 }
 
 export function atelierRoutes(admin, page) {
   admin.get('/atelier', async (c) => {
-    const { results } = await c.env.DB.prepare('SELECT id, title, data, updated_at FROM atelier_stories ORDER BY updated_at DESC, id DESC LIMIT 200').all();
-    return page(c, { title: 'Atelier', active: 'atelier', body: listView(results, await samples(c.env.DB)) });
+    const db = c.env.DB;
+    // Modèles ouverts puis quittés sans modification : jamais montrés, effacés après un jour
+    await db.prepare(`DELETE FROM atelier_stories WHERE created_at < datetime('now', '-1 day') AND (json_extract(data, '$.pristine') = 1 OR (json_extract(data, '$.v') IS NULL AND json_extract(data, '$.fields') IS NULL AND json_extract(data, '$.els') IS NULL AND json_extract(data, '$.free') IS NULL AND json_extract(data, '$.touched') IS NULL))`).run().catch(() => {});
+    const { results } = await db.prepare('SELECT id, title, data, updated_at FROM atelier_stories ORDER BY updated_at DESC, id DESC LIMIT 200').all();
+    return page(c, { title: 'Atelier', active: 'atelier', body: listView(results.filter((s) => !isPristine(safeData(s.data))), await samples(db)) });
   });
 
   admin.post('/atelier/new', async (c) => {
