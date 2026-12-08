@@ -1316,6 +1316,36 @@ function thumbs() {
   });
   let t; assetHooks.add(() => { clearTimeout(t); t = setTimeout(draw, 60); });
   fontReady.then(draw);
+  hoverPlay(list);
+}
+// Ordinateur : survoler un modèle ou un design vidéo joue l'animation dans la vignette (sans clic)
+function hoverPlay(list) {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  list.forEach((c) => {
+    let d;
+    if (c.dataset.tpl) d = { tpl: c.dataset.tpl };
+    else { try { d = JSON.parse(c.nextElementSibling?.textContent || '{}'); } catch { d = {}; } }
+    setFormat(d.fmt || c.dataset.fmt);
+    const sd = upgrade(d); if (!sd.video?.on) return;
+    const fmt = FMT, dur = sd.video.dur || 10, host = c.closest('button, a, .atl-card') || c;
+    let raf = 0, t0 = 0, timer = 0;
+    const frame = (now) => {
+      setFormat(fmt);
+      const tt = ((now - t0) / 1000) % (dur + 0.8); // petite pause sur la dernière image, puis on recommence
+      const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+      render(x, sd, { t: Math.min(tt, dur - 0.01) });
+      raf = requestAnimationFrame(frame);
+    };
+    const stop = () => {
+      clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; host.classList.remove('at-playing');
+      setFormat(fmt); const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); render(x, sd, { t: restT(sd) });
+    };
+    host.addEventListener('mouseenter', () => {
+      // petit délai : on ne lance pas tout en traversant la page avec la souris
+      timer = setTimeout(() => { if (raf) return; host.classList.add('at-playing'); fontReady.then(() => { t0 = performance.now(); raf = requestAnimationFrame(frame); }); }, 150);
+    });
+    host.addEventListener('mouseleave', stop);
+  });
 }
 
 // ---------- Petits outils d'interface ----------
@@ -2355,6 +2385,12 @@ function editor(root) {
         const tc = c.getContext('2d'); tc.setTransform(270 / W, 0, 0, th / H, 0, 0);
         const doDraw = () => render(tc, { els: T.build(T.defaults) }, { t: T.video ? T.video.dur - 0.01 : undefined });
         doDraw(); tileCanvases.push([c, { make: () => [], page: true, raw: doDraw }]);
+        if (T.video && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+          const sd = { els: T.build(T.defaults) }; let raf = 0, t0 = 0, timer = 0;
+          const frame = (now) => { const tt = ((now - t0) / 1000) % (T.video.dur + 0.8); render(tc, sd, { t: Math.min(tt, T.video.dur - 0.01) }); raf = requestAnimationFrame(frame); };
+          c.addEventListener('mouseenter', () => { timer = setTimeout(() => { if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(frame); } }, 150); });
+          c.addEventListener('mouseleave', () => { clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; doDraw(); });
+        }
         return h('button', { type: 'button', class: `at-tplb${story.tpl === key ? ' on' : ''}`, onclick: () => {
           if (story.els.length && !confirm(`Remplacer la page par le modèle « ${T.name} » ? (⌘Z pour revenir en arrière)`)) return;
           story.tpl = key; story.els = T.build(T.defaults); sel = -1; story.touched = true;
