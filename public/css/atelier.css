@@ -568,3 +568,89 @@
 .at-drawer { scrollbar-width: thin; scrollbar-color: #d6d6dc transparent; }
 .at-canvas-wrap { box-shadow: 0 0 0 1px rgba(0,0,0,.04), 0 2px 6px rgba(17, 12, 34, .08), 0 18px 50px rgba(17, 12, 34, .12); }
 @media (prefers-reduced-motion: reduce) { .at-act, .at-hd, .at-tbox { animation: none; transition: none; } }
+
+/* ---------- Vidéo : animation des stories ---------- */
+.sw-gold { background: linear-gradient(135deg, #f6d77f, #b98a2e); }
+.sw-tri { background: linear-gradient(90deg, #2f5bff 33%, #fff 33% 66%, #ff3b3b 66%); }
+.at-phbtns .at-vtog { width: auto; gap: 5px; padding: 0 9px 0 7px; display: inline-flex; align-items: center; font: inherit; font-size: 12.5px; font-weight: 600; color: #4a4a4f; }
+.at-phbtns .at-vtog.on { background: #0d0d0d; color: #fff; }
+.at-phbtns .at-vtog.on:hover { background: #2a2a2e; color: #fff; }
+.at-foot.vid .at-ftip { display: none; }
+.at-vbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.at-vbar[hidden] { display: none; }
+.at-play { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: #0d0d0d; color: #fff; cursor: pointer; }
+.at-play:hover { background: #2a2a2e; }
+.at-play .ic { width: 14px; height: 14px; fill: currentColor; }
+.at-tr { --p: 0%; flex: 1; min-width: 60px; max-width: 520px; height: 4px; margin: 0; appearance: none; -webkit-appearance: none; border-radius: 4px; background: linear-gradient(90deg, #8b3dff var(--p), #dcdde2 var(--p)); cursor: pointer; }
+.at-tr::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #8b3dff, 0 1px 3px rgba(0,0,0,.25); }
+.at-tr::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #8b3dff; }
+.at-tl { flex: none; min-width: 84px; font-size: 12.5px; color: #4a4a4f; font-variant-numeric: tabular-nums; }
+.at-dur { flex: none; height: 30px; padding: 0 26px 0 10px; border: 1px solid #d6d7db; border-radius: 7px; background-color: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
+.at-canvas-wrap.previewing .at-ov, .at-canvas-wrap.previewing .at-act { visibility: hidden; }
+/* Fenêtre « Animer » */
+.at-pop.at-anpop { width: 312px; max-width: 312px; gap: 4px; }
+.at-angrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 2px 8px; }
+.at-an { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 7px; border: 0; border-radius: 10px; background: #f4f4f6; font: inherit; color: #0d0d0d; cursor: pointer; }
+.at-an:hover { background: #ececf0; }
+.at-an.on { background: #ede4ff; box-shadow: inset 0 0 0 2px #8b3dff; color: #5a1fd1; }
+.at-an small { font-size: 11.5px; font-weight: 500; }
+.at-an i { position: relative; display: grid; place-items: center; width: 44px; height: 34px; overflow: hidden; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px #e2e3e6; }
+.at-an i span { width: 22px; height: 12px; border-radius: 3px; background: #0d0d0d; }
+.at-an.on i span { background: #8b3dff; }
+.at-an:hover i span, .at-an.on i span { animation: at-an 1.4s cubic-bezier(.2,.7,.3,1) infinite; }
+.an-none i span { opacity: .25; animation: none !important; }
+.an-fade i span { --a: at-fade; } .an-up i span { --a: at-up; } .an-down i span { --a: at-down; } .an-left i span { --a: at-left; }
+.an-zoom i span { --a: at-zoom; } .an-pop i span { --a: at-pop; } .an-wipe i span { --a: at-wipe; } .an-type i span { --a: at-type; }
+.at-an:hover i span, .at-an.on i span { animation-name: var(--a); }
+@keyframes at-fade { 0% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes at-up { 0% { opacity: 0; transform: translateY(10px); } 60%, 100% { opacity: 1; transform: none; } }
+@keyframes at-down { 0% { opacity: 0; transform: translateY(-10px); } 60%, 100% { opacity: 1; transform: none; } }
+@keyframes at-left { 0% { opacity: 0; transform: translateX(-14px); } 60%, 100% { opacity: 1; transform: none; } }
+@keyframes at-zoom { 0% { opacity: 0; transform: scale(.7); } 60%, 100% { opacity: 1; transform: none; } }
+@keyframes at-pop { 0% { opacity: 0; transform: scale(.3); } 40% { opacity: 1; transform: scale(1.2); } 60%, 100% { transform: none; } }
+@keyframes at-wipe { 0% { clip-path: inset(0 100% 0 0); } 60%, 100% { clip-path: inset(0 0 0 0); } }
+@keyframes at-type { 0% { clip-path: inset(0 100% 0 0); } 15% { clip-path: inset(0 75% 0 0); } 30% { clip-path: inset(0 50% 0 0); } 45% { clip-path: inset(0 25% 0 0); } 60%, 100% { clip-path: inset(0 0 0 0); } }
+.at-anrow { display: flex; align-items: center; justify-content: space-between; padding-right: 6px; }
+.at-switch { position: relative; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 20px; background: #d6d7db; cursor: pointer; transition: background .15s; }
+.at-switch i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.at-switch.on { background: #8b3dff; }
+.at-switch.on i { transform: translateX(16px); }
+.at-mvrow { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px 8px; }
+.at-mv { height: 30px; padding: 0 11px; border: 1px solid #d6d7db; border-radius: 15px; background: #fff; font: inherit; font-size: 12.5px; color: #0d0d0d; cursor: pointer; }
+.at-mv:hover { background: #f4f4f6; }
+.at-mv.on { border-color: #8b3dff; background: #ede4ff; color: #5a1fd1; }
+.at-anplay { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin-top: 4px; border: 0; border-radius: 8px; background: #0d0d0d; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.at-anplay .ic { width: 13px; height: 13px; fill: currentColor; }
+.at-hms { display: flex; align-items: center; gap: 6px; }
+.at-hms input { width: 64px; }
+.at-hms span { font-size: 12.5px; color: #6b6b70; }
+/* Téléchargement : image ou vidéo */
+.at-pop.at-dlpop { width: 280px; }
+.at-dlo { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border: 0; border-radius: 9px; background: none; font: inherit; color: #0d0d0d; text-align: left; cursor: pointer; }
+.at-dlo:hover { background: #f1f2f4; }
+.at-dlo > .ic { flex: none; width: 20px; height: 20px; }
+.at-dlo b { display: block; font-size: 13.5px; font-weight: 600; }
+.at-dlo small { display: block; font-size: 12px; color: #6b6b70; }
+.at-export { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(13,13,13,.55); backdrop-filter: blur(3px); }
+.at-exbox { width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 16px; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.at-ext { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; font-weight: 600; }
+.at-ext .ic { width: 20px; height: 20px; }
+.at-exbox > b { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.at-exbar { height: 6px; border-radius: 6px; background: #ececf0; overflow: hidden; }
+.at-exbar i { display: block; width: 0; height: 100%; border-radius: 6px; background: var(--atl-grad, #8b3dff); transition: width .2s; }
+.at-exbox small { font-size: 12px; color: #6b6b70; line-height: 1.45; }
+.at-exno { align-self: flex-end; height: 34px; padding: 0 14px; border: 1px solid #d6d7db; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+@media (max-width: 760px) {
+  .at-tl { min-width: 0; }
+  .at-dur { display: none; }
+  .at-vbar { gap: 8px; }
+}
+.atl-vid { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 20px; background: rgba(255,255,255,.92); color: #0d0d0d; font-style: normal; font-size: 11px; font-weight: 600; }
+.atl-vid .ic, .atl-vid svg { width: 10px; height: 10px; fill: currentColor; }
+.at-vbar input.at-tr { height: 4px; min-height: 0; padding: 0; border: 0; box-shadow: none; outline: none; }
+.at-vbar select.at-dur { height: 30px; min-height: 0; width: auto; }
+@media (max-width: 760px) {
+  .at-foot.vid { display: flex; height: 48px; padding: 0 12px; }
+  .at-foot.vid .at-fz { display: none; }
+  .at-pop.at-anpop, .at-pop.at-dlpop { width: auto; max-width: none; }
+}

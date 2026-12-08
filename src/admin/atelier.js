@@ -6,12 +6,14 @@ import { parseDims } from '../dimensions.js';
 
 const TEMPLATES = [
   ['poster', 'Drop en affiche', 'Photo pleine page, date et numéro du drop', 'drops', 'photo'],
-  ['ticker', 'Bandeaux new drop', 'Texte répété en biais, photo encadrée', 'drops', 'typo'],
-  ['countdown', 'Compte à rebours', 'Grand compteur vertical, infos du drop', 'drops', 'typo'],
+  ['ticker', 'Bandeaux new drop', 'Vidéo · le texte en biais défile, la photo apparaît', 'drops', 'typo'],
+  ['countdown', 'Compte à rebours', 'Vidéo · le compteur défile seconde par seconde', 'drops', 'typo'],
+  ['v_drop', 'Drop animé', 'Vidéo · titre tapé à la machine, photo qui se dévoile', 'drops', 'photo'],
   ['soldout', 'Sold out', 'Deux rubans sur la photo', 'drops', 'photo'],
   ['starframe', 'Photo dans l\'étoile', 'La photo découpée dans la grande étoile', 'produit', 'photo'],
   ['anatomy', 'Anatomie', 'Les détails d\'un article, fléchés sur la photo', 'produit', 'photo'],
   ['white', 'Version blanche', 'Fond blanc, grand titre gras, photo fondue', 'produit', 'blanc'],
+  ['v_reveal', 'Article dévoilé', 'Vidéo · photo qui zoome, nom, prix qui rebondit', 'produit', 'photo'],
   ['product', 'Produit', 'Photo, nom, taille et dimensions d\'un article', 'produit', 'photo'],
   ['shipping', 'Livraison', 'Nos transporteurs, Mondial Relay et Colissimo', 'infos', 'minimal'],
   ['payment', 'Paiement', 'Paiement sécurisé avec Stripe', 'infos', 'minimal'],
@@ -44,10 +46,11 @@ const TEMPLATES = [
   ['hw_missing', 'Avis de disparition', 'Affiche « Missing » façon film d\'horreur', 'fetes', 'photo'],
   ['hw_specimen', 'Radiographie', 'Toile d\'araignée, étiquettes fléchées, chauves-souris', 'fetes', 'photo'],
   ['hw_trick', 'Trick or Treat', 'Deux cartes pour le sondage d\'Instagram', 'fetes', 'minimal'],
-  ['jul_fireworks', 'Feu d\'artifice', 'La photo dans un éclat, touches bleu et rouge', 'fetes', 'photo'],
+  ['xmas_snow', 'Neige de Noël', 'Vidéo · la neige tombe sur la photo', 'fetes', 'photo'],
+  ['jul_fireworks', 'Feu d\'artifice', 'Vidéo · vrai feu d\'artifice bleu, blanc, rouge', 'fetes', 'photo'],
   ['jul_liberte', 'Liberté, égalité, silver', 'Le jeu de mots en très gros, trait tricolore', 'fetes', 'typo'],
   ['ny_receipt', 'Le ticket de l\'année', 'Les chiffres de ton année sur un ticket', 'fetes', 'minimal'],
-  ['ny_countdown', 'Compte à rebours du nouvel an', 'Un énorme « 10 » et des confettis', 'fetes', 'typo'],
+  ['ny_countdown', 'Compte à rebours du nouvel an', 'Vidéo · 10, 9, 8… puis feu d\'artifice doré', 'fetes', 'typo'],
   ['bday_candle', 'Anniversaire LOCO Clothings', 'Le nombre d\'années en très grand, une flamme', 'fetes', 'typo'],
   ['black_friday', 'Black Friday tout en noir', 'Texte presque invisible, sans promo', 'fetes', 'minimal'],
   ['free', 'Page vide', 'Une page à composer avec la galerie', 'infos', 'minimal'],
@@ -62,9 +65,11 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 17; // version de atelier.js / atelier.css
+const V = 18; // version de atelier.js / atelier.css
 
-const GROUPS = [['all', 'Tous'], ['une', 'À la une'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté'], ['fetes', 'Fêtes']];
+// Modèles animés (exportés en vidéo MP4), montrés aussi dans la rangée « Vidéos »
+const VIDEO_TPLS = new Set(['countdown', 'v_drop', 'ticker', 'v_reveal', 'xmas_snow', 'jul_fireworks', 'ny_countdown']);
+const GROUPS = [['all', 'Tous'], ['videos', 'Vidéos'], ['une', 'À la une'], ['drops', 'Drops'], ['produit', 'Produit'], ['infos', 'Infos boutique'], ['communaute', 'Communauté'], ['fetes', 'Fêtes']];
 // « il y a 5 min », « hier à 18:02 », « 3 déc. »
 function when(iso) {
   const d = new Date(iso.replace(' ', 'T') + 'Z'), diff = (Date.now() - d) / 60000;
@@ -98,8 +103,8 @@ function listView(stories, sample) {
   ];
   const tplCard = ([k, label, sub, g, st, fm = 'story']) => html`<form method="post" action="/admin/atelier/new" class="atl-tpl" data-name="${label.toLowerCase()} ${sub.toLowerCase()}" data-group="${g}" data-fmt="${fm}">
     <input type="hidden" name="tpl" value="${k}"><input type="hidden" name="fmt" value="${fm}">
-    <button type="submit" title="${sub}"><span class="atl-shot f-${fm}"><canvas data-at-thumb data-tpl="${k}" data-fmt="${fm}" width="270" height="${thumbH(fm)}"></canvas><i class="atl-use">Utiliser ce modèle</i></span>
-      <span class="atl-n">${label.replace(/^À la une · /, '')}</span><span class="atl-tag">${TAGS[fm]}</span></button>
+    <button type="submit" title="${sub}"><span class="atl-shot f-${fm}"><canvas data-at-thumb data-tpl="${k}" data-fmt="${fm}" width="270" height="${thumbH(fm)}"></canvas>${VIDEO_TPLS.has(k) ? html`<i class="atl-vid">${icon('play')}Vidéo</i>` : ''}<i class="atl-use">Utiliser ce modèle</i></span>
+      <span class="atl-n">${label.replace(/^À la une · /, '')}</span><span class="atl-tag">${TAGS[fm]}${VIDEO_TPLS.has(k) ? ' · vidéo' : ''}</span></button>
   </form>`;
   return html`
   <div class="atl" data-atl>
@@ -144,7 +149,7 @@ function listView(stories, sample) {
       ${GROUPS.slice(1).map(([g, l]) => html`<div class="atl-row" data-atl-row="${g}">
         <div class="atl-rh"><b>${l}</b><button type="button" class="atl-all" data-atl-tab-go="${g}">Tout voir</button>
           <span class="atl-arrows"><button type="button" data-atl-scroll="-1" title="Précédents" aria-label="Précédents">${icon('left')}</button><button type="button" data-atl-scroll="1" title="Suivants" aria-label="Suivants">${icon('right')}</button></span></div>
-        <div class="atl-strip">${tpls.filter((t) => t[3] === g).map(tplCard)}</div>
+        <div class="atl-strip">${tpls.filter((t) => (g === 'videos' ? VIDEO_TPLS.has(t[0]) : t[3] === g)).map(tplCard)}</div>
       </div>`)}
       <p class="atl-none" data-atl-none-tpl hidden>Aucun modèle ne correspond à ta recherche.</p>
     </section>
