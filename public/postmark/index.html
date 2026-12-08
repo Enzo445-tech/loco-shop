@@ -2342,8 +2342,9 @@ body:not(.test-mode) .test-only{display:none!important}
   showPane('general');
 
   /* ---------- Version et nouveautés ---------- */
-  const APP_VERSION = '2.9.1'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
+  const APP_VERSION = '2.9.2'; // à augmenter à chaque publication : déclenche la mise à jour automatique des appareils
   const CHANGELOG = [
+    ['2.9.2', 'Saisie du code à la main : seul le clavier Postmark s’ouvre (plus de clavier Apple par-dessus).'],
     ['2.9.1', 'Démarrage un peu plus long (environ 4 secondes) pour laisser aux iPad plus anciens le temps de tout préparer.'],
     ['2.9.0', 'Au démarrage : photos des articles chargées d’avance, alerte si un poids manque ou si Sendcloud ne répond pas, rangement des préparations de plus de 30 jours.'],
     ['2.8.1', 'Écran de démarrage : salutation sans prénom (plusieurs profils possibles).'],
@@ -2739,7 +2740,9 @@ body:not(.test-mode) .test-only{display:none!important}
   const scanUi = { taps: 0, t: 0 };
   function scanKeyboard(on) {
     const input = $('scan-input'); if (!input) return;
-    input.readOnly = !on; input.inputMode = on ? 'text' : 'none';
+    // Clavier intégré de Postmark actif (iPad, réglage « Clavier Postmark ») : jamais le clavier Apple par-dessus.
+    let builtin = false; try { builtin = matchMedia('(pointer: coarse)').matches && localStorage.getItem('postmark.keyboard') !== 'system'; } catch (_) { /* ignoré */ }
+    input.readOnly = !on; input.inputMode = on && !builtin ? 'text' : 'none';
     input.placeholder = on ? 'Tapez le SKU ou le code-barres' : 'Scannez un produit';
     const r = $('scan-ready'); if (r) r.hidden = on;
     const b = $('scan-kbd'); if (b) b.textContent = on ? 'Revenir à la scanette' : 'Taper au clavier';
