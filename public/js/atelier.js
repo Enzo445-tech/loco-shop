@@ -292,16 +292,32 @@ const DRAW = {
     const h = e.h || H, size = e.size || 150, t = `${String(e.text || 'NEW DROP').toUpperCase()} · `;
     x.save(); rrect(x, e.x, e.y, e.w, h, 0); x.clip();
     x.translate(e.x + e.w / 2, e.y + h / 2); x.rotate((e.angle ?? -8) * Math.PI / 180);
-    const D = Math.hypot(e.w, h), step = size * 1.25, line = t.repeat(Math.ceil(D * 2 / Math.max(1, textWidth(x, t, size, 0, true))) + 2);
+    const D = Math.hypot(e.w, h), step = size * 1.25, unitW = textWidth(x, t, size, 0, true), line = t.repeat(Math.ceil(D * 2 / Math.max(1, unitW)) + 4);
     x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, size * 0.02); x.textBaseline = 'middle';
     const base = x.globalAlpha;
     for (let i = -Math.ceil(D / step / 2) - 1, n = 0; i <= Math.ceil(D / step / 2) + 1; i++, n++) {
       x.globalAlpha = base * (e.alt === false ? 1 : (n % 2 ? 0.9 : 1));
-      spaced(x, line, -D - (n % 2) * size * 1.1, i * step, size, 0, e.alt !== false && n % 2 === 1, true);
+      const sh = TIME == null ? 0 : (TIME * (e.speed ?? 90)) % Math.max(1, unitW); // défile dans la vidéo, une ligne sur deux dans l'autre sens
+      spaced(x, line, -D - (n % 2) * size * 1.1 - unitW + (n % 2 ? -sh : sh), i * step, size, 0, e.alt !== false && n % 2 === 1, true);
     }
     x.restore();
     return { x: e.x, y: e.y, w: e.w, h };
   },
+  // Compteur (10, 9, 8… ou 72:00:00 qui défile) : un texte dont la valeur suit le temps de la vidéo
+  counter(x, e) {
+    const val = counterValue(e, TIME), te = { ...e, t: 'text', text: val };
+    if (TIME != null && e.bump !== false) {
+      const k = Math.max(0, (TIME - (e.at || 0)) / Math.max(0.1, Number(e.step || 1)));
+      const ph = k - Math.floor(k), s = st(te), lh = tsize(te) * s.lh, cx = e.x + e.w / 2, cy = e.y + lh / 2;
+      if (k > 0 && ph < 0.22 && counterValue(e, TIME) !== counterValue(e, TIME - 0.25)) {
+        const z = 1 + 0.07 * (1 - ph / 0.22); x.save(); x.translate(cx, cy); x.scale(z, z); x.translate(-cx, -cy);
+        const b = DRAW.text(x, te); x.restore(); return b;
+      }
+    }
+    return DRAW.text(x, te);
+  },
+  // Effets en mouvement : confettis, neige, feu d'artifice, paillettes (figés sur l'image fixe)
+  fx(x, e) { return drawFx(x, e, TIME == null ? (e.kind === 'fireworks' ? 2.35 : 1.7) : TIME); },
   // Ruban en biais (« SOLD OUT · SOLD OUT »), x / y = centre
   tape(x, e) {
     const L = e.w || 1900, th = e.h || 140, a = (e.angle ?? -15) * Math.PI / 180, size = th * 0.5;
@@ -311,7 +327,8 @@ const DRAW = {
     if (e.dark) { x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(-L / 2, -th / 2, L, th); }
     x.beginPath(); x.rect(-L / 2, -th / 2, L, th); x.clip();
     x.fillStyle = e.dark ? '#fff' : '#000'; x.textBaseline = 'middle';
-    spaced(x, t.repeat(Math.ceil(L / Math.max(1, textWidth(x, t, size, 0.02, true))) + 1), -L / 2 + 20, 4, size, 0.02, false, true);
+    const uw = textWidth(x, t, size, 0.02, true) + size * 0.02, sh = TIME == null ? 0 : (TIME * (e.speed ?? 110)) % Math.max(1, uw);
+    spaced(x, t.repeat(Math.ceil(L / Math.max(1, uw)) + 2), -L / 2 + 20 - uw + sh, 4, size, 0.02, false, true);
     x.restore();
     const c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), bw = L * c + th * sn, bh = L * sn + th * c;
     return { x: e.x - bw / 2, y: e.y - bh / 2, w: bw, h: bh };
@@ -574,7 +591,7 @@ function picto(name, col, sw) {
   }
   return e.ok ? e.img : null;
 }
-const NAMES = { advent: 'Calendrier de l\'Avent', text: 'Texte', star: 'Étoile', ring: 'Cercle Europe', image: 'Photo', rows: 'Dimensions', button: 'Bouton', pill: 'Pastille', price: 'Prix', partner: 'Transporteur', logos: 'Logos', lockup: 'Étoile × logo', line: 'Trait', arrow: 'Flèche', box: 'Cadre', circle: 'Cercle', rect: 'Forme', shade: 'Dégradé', ticker: 'Texte répété', tape: 'Ruban', starphoto: 'Photo dans l\'étoile', tag: 'Étiquette fléchée', steps: 'Étapes', polaroid: 'Polaroïd', badge: 'Badge', stamp: 'Tampon', icon: 'Pictogramme' };
+const NAMES = { counter: 'Compteur', fx: 'Effet animé', advent: 'Calendrier de l\'Avent', text: 'Texte', star: 'Étoile', ring: 'Cercle Europe', image: 'Photo', rows: 'Dimensions', button: 'Bouton', pill: 'Pastille', price: 'Prix', partner: 'Transporteur', logos: 'Logos', lockup: 'Étoile × logo', line: 'Trait', arrow: 'Flèche', box: 'Cadre', circle: 'Cercle', rect: 'Forme', shade: 'Dégradé', ticker: 'Texte répété', tape: 'Ruban', starphoto: 'Photo dans l\'étoile', tag: 'Étiquette fléchée', steps: 'Étapes', polaroid: 'Polaroïd', badge: 'Badge', stamp: 'Tampon', icon: 'Pictogramme' };
 // Photos d'exemple (premières photos des articles en ligne), pour que les modèles ne soient pas vides
 const SAMPLES = (() => { try { return JSON.parse(document.querySelector('[data-at-samples]')?.textContent || '[]'); } catch { return []; } })();
 const ph = (i) => SAMPLES.length ? SAMPLES[i % SAMPLES.length] : '';
@@ -644,13 +661,13 @@ const TEMPLATES = {
     ],
   },
   ticker: {
-    name: 'Bandeaux new drop', sub: 'Texte répété en biais, photo encadrée', group: 'Drops',
+    name: 'Bandeaux new drop', sub: 'Vidéo · le texte en biais défile, la photo apparaît', group: 'Drops', video: { dur: 8 },
     build: () => [
       { t: 'ticker', x: 0, y: 0, w: W, h: H, text: 'NEW DROP', size: 150, angle: -8 },
-      { t: 'rect', fill: 'black', x: 190, y: 560, w: 700, h: 800 },
-      { t: 'image', role: 'photo', src: ph(0), x: 210, y: 580, w: 660, h: 760, fit: 'cover', round: false },
-      { t: 'box', x: 190, y: 560, w: 700, h: 800, radius: 0 },
-      { t: 'button', filled: true, x: 290, y: 1440, w: 500, h: 110, text: 'FRIDAY 6 PM' },
+      { t: 'rect', fill: 'black', x: 190, y: 560, w: 700, h: 800, in: 'zoom', at: 0.3 },
+      { t: 'image', role: 'photo', src: ph(0), x: 210, y: 580, w: 660, h: 760, fit: 'cover', round: false, in: 'zoom', at: 0.4 },
+      { t: 'box', x: 190, y: 560, w: 700, h: 800, radius: 0, in: 'zoom', at: 0.4 },
+      { t: 'button', filled: true, x: 290, y: 1440, w: 500, h: 110, text: 'FRIDAY 6 PM', in: 'pop', at: 1.1 },
     ],
   },
   starframe: {
@@ -685,14 +702,14 @@ const TEMPLATES = {
     ],
   },
   countdown: {
-    name: 'Compte à rebours', sub: 'Grand compteur vertical, infos du drop', group: 'Drops',
+    name: 'Compte à rebours', sub: 'Vidéo · le compteur défile seconde par seconde', group: 'Drops', video: { dur: 10 },
     build: () => [
-      { t: 'text', style: 'heavyline', scale: 0.8, rot: -90, x: -400, y: 845, w: 1110, text: '72:00:00' },
-      { t: 'line', v: true, x: 320, y: 120, h: H - 240 },
-      { t: 'text', role: 'label', style: 'label', x: 380, y: 232, w: 600, text: 'Drop 02' },
-      { t: 'text', role: 'title', style: 'title', x: 380, y: 300, w: 600, text: 'Until\nthe drop.' },
-      { t: 'star', x: 720, y: 640, w: 260 },
-      { t: 'rows', plain: true, x: 380, y: 1200, w: 600, rows: [{ k: 'Friday', v: '12.12' }, { k: 'Time', v: '18:00' }, { k: 'Pieces', v: '3' }] },
+      { t: 'counter', fmt: 'clock', from: 72 * 3600, to: 0, step: 1, at: 0.6, bump: false, style: 'heavyline', scale: 0.8, rot: -90, x: -400, y: 845, w: 1110, in: 'fade' },
+      { t: 'line', v: true, x: 320, y: 120, h: H - 240, in: 'wipe', at: 0 },
+      { t: 'text', role: 'label', style: 'label', x: 380, y: 232, w: 600, text: 'Drop 02', in: 'fade', at: 0.3 },
+      { t: 'text', role: 'title', style: 'title', x: 380, y: 300, w: 600, text: 'Until\nthe drop.', in: 'up', at: 0.5 },
+      { t: 'star', x: 720, y: 640, w: 260, in: 'pop', at: 0.9, move: 'spin', speed: 0.5 },
+      { t: 'rows', plain: true, x: 380, y: 1200, w: 600, rows: [{ k: 'Friday', v: '12.12' }, { k: 'Time', v: '18:00' }, { k: 'Pieces', v: '3' }], in: 'up', at: 1.2 },
     ],
   },
   soldout: {
@@ -949,14 +966,15 @@ Object.assign(TEMPLATES, {
     ],
   },
   jul_fireworks: {
-    name: 'Feu d\'artifice', sub: 'La photo dans un éclat, touches bleu et rouge', group: 'Fêtes',
+    name: 'Feu d\'artifice', sub: 'Vidéo · vrai feu d\'artifice bleu, blanc, rouge', group: 'Fêtes', video: { dur: 10 },
     build: () => [
-      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'Bastille Day' },
-      { t: 'text', style: 'heavyline', x: 80, y: 340, w: 1000, text: '14.07' },
-      { t: 'icon', name: 'burst', x: 40, y: 610, w: 1000, sw: 0.22 },
-      { t: 'image', role: 'photo', src: ph(0), shape: 'circle', fit: 'cover', x: 350, y: 920, w: 380, h: 380 },
-      ...[[250, 760, 'blue'], [820, 760, 'red'], [200, 1420, 'red'], [860, 1430, 'blue'], [540, 640, 'blue'], [540, 1580, 'red']].map(([x, y, fill]) => ({ t: 'rect', fill, radius: 12, x, y, w: 24, h: 24 })),
-      { t: 'text', role: 'title', style: 'title', x: M, y: 1660, w: W - 2 * M, text: 'Shine like\nfireworks.' },
+      { t: 'fx', kind: 'fireworks', col: 'tri', level: 2, seed: 14, x: 0, y: 0, w: W, h: H },
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'Bastille Day', in: 'fade', at: 0.2 },
+      { t: 'text', style: 'heavyline', x: 80, y: 340, w: 1000, text: '14.07', in: 'up', at: 0.4 },
+      { t: 'icon', name: 'burst', x: 40, y: 610, w: 1000, sw: 0.22, in: 'zoom', at: 0.8, move: 'spin', speed: 0.25 },
+      { t: 'image', role: 'photo', src: ph(0), shape: 'circle', fit: 'cover', x: 350, y: 920, w: 380, h: 380, in: 'pop', at: 1 },
+      ...[[250, 760, 'blue'], [820, 760, 'red'], [200, 1420, 'red'], [860, 1430, 'blue'], [540, 640, 'blue'], [540, 1580, 'red']].map(([x, y, fill], i) => ({ t: 'rect', fill, radius: 12, x, y, w: 24, h: 24, in: 'pop', at: 1.2 + i * 0.1, move: 'float' })),
+      { t: 'text', role: 'title', style: 'title', x: M, y: 1660, w: W - 2 * M, text: 'Shine like\nfireworks.', in: 'type', at: 1.6 },
     ],
   },
   jul_liberte: {
@@ -997,13 +1015,15 @@ Object.assign(TEMPLATES, {
     },
   },
   ny_countdown: {
-    name: 'Compte à rebours du nouvel an', sub: 'Un énorme « 10 » et des confettis', group: 'Fêtes',
+    name: 'Compte à rebours du nouvel an', sub: 'Vidéo · 10, 9, 8… puis feu d\'artifice doré', group: 'Fêtes', video: { dur: 15 },
     build: () => [
-      ...confettiBits(120, 560, 14, 3), ...confettiBits(1440, 1840, 14, 5),
-      { t: 'text', style: 'label', align: 'center', x: 0, y: TOP(), w: W, text: 'December 31 · 23:59' },
-      { t: 'text', style: 'heavy', scale: 2, align: 'center', x: 0, y: 600, w: W, text: '10' },
-      { t: 'text', style: 'label', align: 'center', x: 0, y: 1210, w: W, text: '9 · 8 · 7 · 6 · 5 · 4 · 3 · 2 · 1' },
-      { t: 'text', role: 'title', style: 'heavyline', scale: 0.5, align: 'center', x: 0, y: 1300, w: W, text: 'HAPPY 2027' },
+      { t: 'fx', kind: 'fireworks', col: 'gold', level: 3, seed: 31, x: 0, y: 0, w: W, h: H, in: 'fade', at: 11 },
+      { t: 'text', style: 'label', align: 'center', x: 0, y: TOP(), w: W, text: 'December 31 · 23:59:50', in: 'fade', at: 0.2, end: 11 },
+      { t: 'counter', from: 10, to: 1, step: 1, at: 1, end: 11, style: 'heavy', scale: 2, align: 'center', x: 0, y: 600, w: W, in: 'fade' },
+      { t: 'text', style: 'heavyline', scale: 1.1, align: 'center', x: 0, y: 560, w: W, text: '2027', in: 'pop', at: 11 },
+      { t: 'text', role: 'title', style: 'heavy', scale: 0.38, align: 'center', x: 0, y: 1300, w: W, text: 'HAPPY NEW YEAR', in: 'up', at: 11.4 },
+      { t: 'text', style: 'body', tone: 'grey', align: 'center', x: M, y: 1560, w: W - 2 * M, text: 'Thank you for this year.\nLOCO Clothings', in: 'fade', at: 12.2 },
+      { t: 'fx', kind: 'confetti', col: 'gold', level: 2, seed: 9, x: 0, y: 0, w: W, h: H, in: 'fade', at: 11 },
     ],
   },
   bday_candle: {
@@ -1014,6 +1034,38 @@ Object.assign(TEMPLATES, {
       { t: 'text', style: 'heavyline', scale: 2.6, align: 'center', x: 0, y: 560, w: W, text: '1' },
       { t: 'text', role: 'title', style: 'title', x: M, y: 1400, w: W - 2 * M, text: 'One year of\nLOCO Clothings.' },
       { t: 'text', style: 'body', tone: 'grey', x: M, y: 1620, w: W - 2 * M, text: 'Thank you for every order,\nevery story, every share.' },
+    ],
+  },
+  v_drop: {
+    name: 'Drop animé', sub: 'Vidéo · titre tapé à la machine, photo qui se dévoile', group: 'Drops', video: { dur: 8 },
+    build: () => [
+      { t: 'fx', kind: 'sparkle', col: 'bw', level: 1, seed: 5, x: 0, y: 0, w: W, h: H },
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'New drop', in: 'fade', at: 0.2 },
+      { t: 'text', role: 'title', style: 'title', x: M, y: titleY(), w: W - 2 * M, text: 'The Silver\nCollection.', in: 'type', at: 0.5 },
+      { t: 'image', role: 'photo', src: ph(0), x: M, y: 700, w: W - 2 * M, h: 900, fit: 'cover', round: false, in: 'wipe', at: 1.6 },
+      { t: 'button', filled: true, x: M, y: 1660, w: 520, h: 110, text: 'FRIDAY 6 PM', in: 'pop', at: 2.6 },
+      { t: 'star', x: 800, y: 1630, w: 180, in: 'pop', at: 2.9, move: 'spin', speed: 0.6 },
+    ],
+  },
+  v_reveal: {
+    name: 'Article dévoilé', sub: 'Vidéo · photo qui zoome, nom, prix qui rebondit', group: 'Produit', video: { dur: 8 },
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(1), x: 0, y: 0, w: W, h: 1300, fit: 'cover', round: false, in: 'zoom', at: 0 },
+      { t: 'shade', x: 0, y: 1000, w: W, h: 300, a: 1 },
+      { t: 'text', role: 'label', style: 'label', x: M, y: 1360, w: W - 2 * M, text: 'Just landed', in: 'fade', at: 0.8 },
+      { t: 'text', role: 'title', style: 'title', x: M, y: 1420, w: W - 2 * M, text: 'Silver Basic\nNecklace.', in: 'up', at: 1.1 },
+      { t: 'price', x: M, y: 1640, w: 700, now: '€29.90', was: '', in: 'pop', at: 1.8 },
+    ],
+  },
+  xmas_snow: {
+    name: 'Neige de Noël', sub: 'Vidéo · la neige tombe sur la photo', group: 'Fêtes', video: { dur: 10 },
+    build: () => [
+      { t: 'image', role: 'photo', src: ph(0), x: 0, y: 0, w: W, h: H, fit: 'cover', round: false },
+      { t: 'shade', flat: true, x: 0, y: 0, w: W, h: H, a: 0.35 },
+      { t: 'fx', kind: 'snow', col: 'bw', level: 2, seed: 25, x: 0, y: 0, w: W, h: H },
+      { t: 'text', role: 'label', style: 'label', x: M, y: TOP(), w: W - 2 * M, text: 'December 2026', in: 'fade', at: 0.4 },
+      { t: 'text', role: 'title', style: 'title', scale: 1.1, x: M, y: 1460, w: W - 2 * M, text: 'Merry\nChristmas.', in: 'type', at: 0.8 },
+      { t: 'star', x: 830, y: 1500, w: 150, in: 'pop', at: 2, move: 'pulse' },
     ],
   },
   black_friday: {
@@ -1036,7 +1088,7 @@ COVERS.forEach(([key, n, icon]) => {
   TEMPLATES[key] = { name: `À la une · ${n}`, sub: 'Couverture de story à la une', group: 'À la une', formats: ['square'],
     build: () => [{ t: 'icon', name: icon, x: 140, y: 140, w: 800, sw: 1.2 }] };
 });
-const TPL_GROUPS = ['À la une', 'Drops', 'Produit', 'Infos boutique', 'Communauté', 'Fêtes'];
+const TPL_GROUPS = ['Vidéos', 'À la une', 'Drops', 'Produit', 'Infos boutique', 'Communauté', 'Fêtes'];
 Object.values(TEMPLATES).forEach((T) => { T.defaults = T.defaults || {}; T.formats = T.formats || ['story']; });
 TEMPLATES.free.formats = Object.keys(FORMATS);
 
@@ -1048,7 +1100,7 @@ function upgrade(d) {
   let els;
   if (d.free || (tpl === 'free' && Array.isArray(d.els))) els = d.els || [];
   else els = TEMPLATES[tpl].build({ ...TEMPLATES[tpl].defaults, ...(d.fields || {}) });
-  return inferRoles({ v: 2, tpl, els, fmt: FMT });
+  return inferRoles({ v: 2, tpl, els, fmt: FMT, video: TEMPLATES[tpl].video ? { on: true, dur: TEMPLATES[tpl].video.dur } : undefined });
 }
 // Anciennes stories sans rôles : on retrouve le titre, le petit titre, la photo et la carte des dimensions
 function inferRoles(d) {
@@ -1061,23 +1113,195 @@ function inferRoles(d) {
   set(first((e) => e.t === 'rows'), 'dims');
   return d;
 }
+// ---------- Animation (export vidéo) ----------
+// TIME = null : image fixe (aperçu, vignettes, PNG) ; sinon secondes depuis le début de la vidéo.
+let TIME = null;
+const VIDEO_DURS = [5, 8, 10, 12, 15, 20, 30];
+const ANIMS = [['none', 'Aucune'], ['fade', 'Fondu'], ['up', 'Monter'], ['down', 'Descendre'], ['left', 'Glisser'], ['zoom', 'Zoom'], ['pop', 'Rebond'], ['wipe', 'Dévoiler'], ['type', 'Machine à écrire']];
+const MOVES = [['none', 'Aucun'], ['spin', 'Rotation'], ['pulse', 'Pulsation'], ['float', 'Flotter'], ['blink', 'Clignoter']];
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeBack = (p) => { const c = 2.2; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const animLen = (e) => e.len || (e.in === 'type' ? Math.max(0.4, Math.min(3, String(e.text || '').length * 0.05)) : e.in === 'pop' ? 0.55 : 0.7);
+// Un élément est-il animé ? (sert à proposer la vidéo)
+const isAnimated = (e) => Boolean((e.in && e.in !== 'none') || (e.move && e.move !== 'none') || e.end != null || e.t === 'counter' || e.t === 'fx');
+// État d'un élément à l'instant t : visible ou non, transparence, déplacement, échelle, rotation, découpe, texte partiel
+function animState(e, t) {
+  const at = e.at || 0, s = { a: 1, dx: 0, dy: 0, sc: 1, rot: 0, wipe: 1, chars: null, tf: false };
+  if (e.in && e.in !== 'none') {
+    if (t < at) return null;
+    const p = clamp01((t - at) / animLen(e)), q = easeOut(p);
+    switch (e.in) {
+      case 'fade': s.a = q; break;
+      case 'up': s.a = q; s.dy = (1 - q) * 90; break;
+      case 'down': s.a = q; s.dy = -(1 - q) * 90; break;
+      case 'left': s.a = q; s.dx = -(1 - q) * 140; break;
+      case 'zoom': s.a = q; s.sc = 0.82 + 0.18 * q; break;
+      case 'pop': s.a = clamp01(p * 3); s.sc = Math.max(0.01, easeBack(p)); break;
+      case 'wipe': s.wipe = q; break;
+      case 'type': if (e.t === 'text') s.chars = Math.floor(p * [...String(e.text || '')].length); else s.a = q; break;
+      default: break;
+    }
+  }
+  if (e.end != null && t > e.end) { const p = (t - e.end) / 0.35; if (p >= 1) return null; s.a *= 1 - p; }
+  const mt = t - at, sp = e.speed || 1;
+  if (e.move === 'spin') s.rot = mt * 24 * sp;
+  if (e.move === 'pulse') s.sc *= 1 + 0.045 * Math.sin(mt * Math.PI * 2 / 1.3 * sp);
+  if (e.move === 'float') s.dy += 16 * Math.sin(mt * Math.PI * 2 / 2.6 * sp);
+  if (e.move === 'blink') s.a *= 0.55 + 0.45 * Math.cos(mt * Math.PI * 2 / 1.2 * sp);
+  s.tf = Boolean(s.dx || s.dy || s.sc !== 1 || s.rot);
+  return s;
+}
+// Compteur : valeur affichée à l'instant t (image fixe = valeur de départ)
+function counterValue(e, t) {
+  const from = Number(e.from ?? 10), to = Number(e.to ?? 0), step = Math.max(0.1, Number(e.step || 1));
+  const n = t == null ? 0 : Math.max(0, Math.floor((t - (e.at || 0)) / step));
+  const v = from > to ? Math.max(to, from - n) : Math.min(to, from + n);
+  if (e.fmt === 'clock') {
+    const hh = Math.floor(v / 3600), mm = Math.floor(v / 60) % 60, ss = v % 60, p2 = (k) => String(k).padStart(2, '0');
+    return `${p2(hh)}:${p2(mm)}:${p2(ss)}`;
+  }
+  return String(v);
+}
+const FX_COLORS = { bw: ['#fff', '#cfcfcf', '#8f8f8f'], gold: ['#f6d77f', '#d9ab45', '#fff1c2', '#b98a2e'], tri: ['#2f5bff', '#fff', '#ff3b3b'] };
+const FX_KINDS = [['confetti', 'Confettis'], ['snow', 'Neige'], ['fireworks', 'Feu d\'artifice'], ['sparkle', 'Paillettes']];
+// Particules calculées directement à partir du temps (on peut avancer, reculer, exporter image par image)
+function drawFx(x, e, t) {
+  const bx = e.x || 0, by = e.y || 0, bw = e.w || W, bh = e.h || H, R = rng(e.seed || 7);
+  const cols = FX_COLORS[e.col] || FX_COLORS.bw, lvl = e.level || 2, kind = e.kind || 'confetti';
+  x.save(); x.beginPath(); x.rect(bx, by, bw, bh); x.clip();
+  if (kind === 'confetti' || kind === 'snow') {
+    const snow = kind === 'snow', n = (snow ? 45 : 32) * lvl;
+    for (let i = 0; i < n; i++) {
+      const x0 = R() * bw, y0 = R() * (bh + 200), v = snow ? 60 + R() * 110 : 260 + R() * 260, ph = R() * 6.28, sw = snow ? 20 + R() * 30 : 25 + R() * 40;
+      const col = cols[Math.floor(R() * cols.length)], size = snow ? 3 + R() * 7 : 12 + R() * 12, spin = 2 + R() * 5, alpha = snow ? 0.45 + R() * 0.55 : 0.75 + R() * 0.25;
+      const y = by - 100 + ((y0 + v * t) % (bh + 200)), xx = bx + x0 + sw * Math.sin(t * (snow ? 0.9 : 1.6) + ph);
+      x.globalAlpha = alpha; x.fillStyle = col;
+      if (snow) { x.beginPath(); x.arc(xx, y, size, 0, Math.PI * 2); x.fill(); }
+      else { x.save(); x.translate(xx, y); x.rotate(ph + t * spin * 0.6); x.scale(1, Math.cos(t * spin + ph)); x.fillRect(-size / 2, -size / 4, size, size / 2); x.restore(); }
+    }
+  } else if (kind === 'sparkle') {
+    const n = 22 * lvl;
+    for (let i = 0; i < n; i++) {
+      const xx = bx + R() * bw, y = by + R() * bh, per = 1.2 + R() * 1.8, ph = R() * per, size = 10 + R() * 26, col = cols[Math.floor(R() * cols.length)];
+      const k = Math.sin(((t + ph) % per) / per * Math.PI); if (k <= 0.02) continue;
+      x.globalAlpha = k; x.fillStyle = col; x.save(); x.translate(xx, y); x.scale(k, k); x.beginPath();
+      for (let j = 0; j < 8; j++) { const r = j % 2 ? size * 0.18 : size, a = j * Math.PI / 4; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      x.closePath(); x.fill(); x.restore();
+    }
+  } else {
+    // Feu d'artifice : une fusée monte, éclate, les étincelles retombent et s'éteignent
+    const per = 1.6 / lvl, rise = 0.7, life = 1.7, g = 260, drag = 1.7;
+    const k0 = Math.max(0, Math.floor((t - rise - life) / per) - 1), k1 = Math.floor(t / per);
+    for (let k = k0; k <= k1; k++) {
+      const r = rng((e.seed || 7) * 977 + k * 131), t0 = k * per + r() * per * 0.6, tx = bx + bw * (0.18 + r() * 0.64), ty = by + bh * (0.12 + r() * 0.36);
+      const col = cols[Math.floor(r() * cols.length)], col2 = cols[Math.floor(r() * cols.length)], n = 46 + Math.floor(r() * 24), spd = 260 + r() * 220;
+      const dt = t - t0; if (dt < 0) continue;
+      if (dt < rise) {
+        const p = easeOut(dt / rise), sx = tx + (r() - 0.5) * 60, yy = by + bh + 20 - (by + bh + 20 - ty) * p;
+        x.globalAlpha = 0.9; x.strokeStyle = col; x.lineWidth = 4; x.lineCap = 'round';
+        x.beginPath(); x.moveTo(sx + (tx - sx) * p, yy); x.lineTo(sx + (tx - sx) * p, yy + 50); x.stroke();
+        continue;
+      }
+      const b = dt - rise; if (b > life) continue;
+      const fade = 1 - b / life, pos = (tt) => (1 - Math.exp(-drag * tt)) / drag;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + r() * 0.2, v = spd * (0.55 + r() * 0.45), p1 = pos(b), p0 = pos(Math.max(0, b - 0.08));
+        const x1 = tx + Math.cos(a) * v * p1, y1 = ty + Math.sin(a) * v * p1 + 0.5 * g * b * b * 0.35;
+        const x0 = tx + Math.cos(a) * v * p0, y0 = ty + Math.sin(a) * v * p0 + 0.5 * g * Math.max(0, b - 0.08) ** 2 * 0.35;
+        x.globalAlpha = fade * (0.75 + 0.25 * Math.sin(b * 30 + i)); x.strokeStyle = i % 3 ? col : col2; x.lineWidth = 4.5; x.lineCap = 'round';
+        x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+      }
+      if (b < 0.15) { x.globalAlpha = 1 - b / 0.15; x.fillStyle = '#fff'; x.beginPath(); x.arc(tx, ty, 40 * (1 - b / 0.15) + 10, 0, Math.PI * 2); x.fill(); }
+    }
+  }
+  x.restore();
+  return { x: bx, y: by, w: bw, h: bh };
+}
+// Images d'une story chargées (avant l'export vidéo)
+async function assetsReady(story) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  for (let i = 0; i < 3; i++) {
+    render(c.getContext('2d'), story);
+    const wait = [...imgs.values()].filter((v) => !v.ok && !v.bad).map((v) => new Promise((ok) => { v.img.addEventListener('load', ok, { once: true }); v.img.addEventListener('error', () => { v.bad = true; ok(); }, { once: true }); setTimeout(ok, 8000); }));
+    if (!wait.length) break;
+    await Promise.all(wait);
+  }
+}
+// Petite bibliothèque MP4 (licence MIT), chargée seulement au premier export
+let muxerP = null;
+const loadMuxer = () => muxerP || (muxerP = new Promise((ok, ko) => {
+  if (window.Mp4Muxer) { ok(window.Mp4Muxer); return; }
+  const s = document.createElement('script'); s.src = '/vendor/mp4-muxer.js?v=1';
+  s.onload = () => (window.Mp4Muxer ? ok(window.Mp4Muxer) : ko(new Error('Outil vidéo indisponible.'))); s.onerror = () => { muxerP = null; ko(new Error('Outil vidéo introuvable (connexion ?).')); };
+  document.head.append(s);
+}));
+const canMakeVideo = () => typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
+// Vidéo MP4 (H.264, 30 images / s, sans son : Instagram ajoute la musique), image par image : nette et sans saccade
+async function makeVideo(story, { onProgress, signal } = {}) {
+  if (!canMakeVideo()) throw new Error('Ce navigateur ne sait pas créer de vidéo. Utilise Safari ou Chrome à jour sur le Mac.');
+  await fontReady; await assetsReady(story);
+  const Mux = await loadMuxer();
+  const fps = 30, dur = Math.max(1, Math.min(60, story.video?.dur || 10)), n = Math.round(dur * fps);
+  let config = null;
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.640032', 'avc1.4d0032', 'avc1.42e032']) {
+    const cfg = { codec, width: W, height: H, bitrate: 12e6, framerate: fps, avc: { format: 'avc' } };
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) { config = cfg; break; } } catch { /* suivant */ }
+  }
+  if (!config) throw new Error('Ce navigateur ne sait pas encoder en MP4 (H.264).');
+  const muxer = new Mux.Muxer({ target: new Mux.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+  let failed = null;
+  const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (err) => { failed = err; } });
+  enc.configure(config);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d');
+  const work = { els: story.els.map((e) => ({ ...e })) };
+  try {
+    for (let i = 0; i < n; i++) {
+      if (signal?.aborted) throw new DOMException('Annulé', 'AbortError');
+      if (failed) throw failed;
+      render(cx, work, { t: i / fps });
+      const fr = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
+      while (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 4));
+      if (i % 3 === 0) { onProgress?.(i / n); await new Promise((r) => setTimeout(r, 0)); }
+    }
+    await enc.flush();
+    if (failed) throw failed;
+  } finally { try { enc.close(); } catch { /* déjà fermé */ } }
+  muxer.finalize(); onProgress?.(1);
+  return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+}
+
 function render(x, story, opt = {}) {
+  const prevT = TIME; TIME = opt.t ?? null;
   x.save();
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   story.els.forEach((e) => {
     const f = DRAW[e.t];
     if (!f || (e.hidden && !opt.ghost)) { e._box = null; return; }
-    x.save(); x.globalAlpha = opt.skip === e ? 0 : (e.opacity ?? 1) * (e.hidden ? 0.25 : 1);
-    if (e.rot) {
-      const b = measure(e), cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = e.rot * Math.PI / 180;
-      x.translate(cx, cy); x.rotate(a); x.translate(-cx, -cy); f(x, e);
-      const c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), bw = b.w * c + b.h * sn, bh = b.w * sn + b.h * c;
-      e._raw = b; e._box = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
-    } else { e._raw = null; e._box = f(x, e); }
+    const an = TIME == null ? null : animState(e, TIME);
+    if (TIME != null && !an) return; // pas encore apparu, ou déjà parti
+    x.save(); x.globalAlpha = opt.skip === e ? 0 : (e.opacity ?? 1) * (e.hidden ? 0.25 : 1) * (an ? an.a : 1);
+    const de = an?.chars != null ? { ...e, text: [...String(e.text || '')].slice(0, an.chars).join('') } : e;
+    if (e.rot || an?.tf || (an && an.wipe < 1)) {
+      const b = measure(e), cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = ((e.rot || 0) + (an?.rot || 0)) * Math.PI / 180;
+      if (an && an.wipe < 1) { x.beginPath(); x.rect(b.x - 4, b.y - 4, (b.w + 8) * an.wipe, b.h + 8); x.clip(); }
+      x.translate(cx + (an?.dx || 0), cy + (an?.dy || 0)); x.rotate(a); if (an && an.sc !== 1) x.scale(an.sc, an.sc); x.translate(-cx, -cy); f(x, de);
+      const ra = (e.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(ra)), sn = Math.abs(Math.sin(ra)), bw = b.w * c + b.h * sn, bh = b.w * sn + b.h * c;
+      e._raw = e.rot ? b : null; e._box = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+    } else { e._raw = null; e._box = f(x, de); }
     x.restore();
   });
   x.restore();
+  TIME = prevT;
 }
+
+// Vidéo : les vignettes montrent la dernière image (tout est apparu)
+const restT = (sd) => (sd?.video?.on ? Math.max(0, (sd.video.dur || 10) - 0.01) : undefined);
 
 // ---------- Vignettes (page de liste) ----------
 function thumbs() {
@@ -1088,7 +1312,7 @@ function thumbs() {
     if (c.dataset.tpl) d = { tpl: c.dataset.tpl };
     else { try { d = JSON.parse(c.nextElementSibling?.textContent || '{}'); } catch { d = {}; } }
     setFormat(d.fmt || c.dataset.fmt);
-    const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); render(x, upgrade(d));
+    const x = c.getContext('2d'); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); const sd = upgrade(d); render(x, sd, { t: restT(sd) });
   });
   let t; assetHooks.add(() => { clearTimeout(t); t = setTimeout(draw, 60); });
   fontReady.then(draw);
@@ -1168,6 +1392,18 @@ const RING_ICONS = ['group', 'heart', 'review', 'box', 'truck', 'store', 'ruler'
 // Galerie rangée par catégories (une rangée par catégorie, « Tout voir » pour la liste complète)
 const GALLERY = {
   el: [
+    ['Animations (vidéo)', [
+      { n: 'Compteur 10 → 0', make: () => ({ t: 'counter', from: 10, to: 0, step: 1, at: 0.5, style: 'heavy', scale: 1.4, align: 'center', w: 700 }) },
+      { n: 'Chrono 72:00:00', make: () => ({ t: 'counter', fmt: 'clock', from: 72 * 3600, to: 0, step: 1, bump: false, style: 'heavyline', scale: 0.55, align: 'center', w: W - 2 * M }) },
+      { n: 'Confettis noir et blanc', page: true, make: () => ({ t: 'fx', kind: 'confetti', col: 'bw', level: 2, seed: 3, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Confettis dorés', page: true, make: () => ({ t: 'fx', kind: 'confetti', col: 'gold', level: 2, seed: 4, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Neige', page: true, make: () => ({ t: 'fx', kind: 'snow', col: 'bw', level: 2, seed: 5, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Feu d\'artifice doré', page: true, make: () => ({ t: 'fx', kind: 'fireworks', col: 'gold', level: 2, seed: 6, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Feu d\'artifice bleu, blanc, rouge', page: true, make: () => ({ t: 'fx', kind: 'fireworks', col: 'tri', level: 2, seed: 7, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Feu d\'artifice blanc', page: true, make: () => ({ t: 'fx', kind: 'fireworks', col: 'bw', level: 2, seed: 8, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Paillettes', page: true, make: () => ({ t: 'fx', kind: 'sparkle', col: 'bw', level: 2, seed: 9, x: 0, y: 0, w: W, h: H }) },
+      { n: 'Bande de texte qui défile', make: () => ({ t: 'ticker', w: W, h: 200, text: 'NEW DROP', size: 120, angle: 0, alt: false }) },
+    ]],
     ...PICTO_THEMES.map(([theme, keys]) => [`Pictogrammes · ${theme}`, keys.map((k) => ({ n: PICTOS[k][0], small: true, make: () => ({ t: 'icon', name: k, w: 200 }) }))]),
     ['Pictogrammes en cercle', RING_ICONS.map((k) => ({ n: `${PICTOS[k][0]} en cercle`, small: true, make: () => ({ t: 'icon', name: k, ring: true, w: 220 }) }))],
     ['Étoiles LOCO Clothings', [
@@ -1352,6 +1588,9 @@ function editor(root) {
   const story = upgrade(raw0);
   if (story.tpl === 'free' && !story.els.length && !story.touched) story.els = TEMPLATES.free.build(TEMPLATES.free.defaults);
   const fresh = !story.touched;
+  if (fresh && TEMPLATES[story.tpl]?.video && !story.video) story.video = { on: true, dur: TEMPLATES[story.tpl].video.dur };
+  if (!story.video || typeof story.video !== 'object') story.video = { on: false, dur: 10 };
+  const vOn = () => Boolean(story.video.on);
 
   // ----- Interface -----
   const rail = h('nav', { class: 'at-rail' });
@@ -1372,6 +1611,7 @@ function editor(root) {
   const pageHead = h('div', { class: 'at-phead' },
     h('span', {}, h('b', {}, FORMATS[FMT].name), ` · 1080 × ${H}`),
     h('span', { class: 'at-phbtns' },
+      h('button', { type: 'button', class: 'at-vtog', 'data-vtog': '', title: 'Transformer en vidéo animée (MP4)', onclick: () => setVideo(!vOn()) }, ICON('video'), h('span', {}, 'Vidéo')),
       h('button', { type: 'button', title: 'Tout afficher dans les calques', onclick: () => { tab = 'layers'; panel = null; setDrawer(true); renderDrawer(); renderCtx(); } }, ICON('layers')),
       h('button', { type: 'button', title: 'Télécharger l\'image', onclick: () => document.querySelector('[data-at-download]').click() }, ICON('download'))));
   const page = h('div', { class: 'at-page' }, pageHead, wrapEl);
@@ -1382,7 +1622,15 @@ function editor(root) {
   const zoomRange = h('input', { type: 'range', min: 15, max: 200, step: 1, class: 'at-zr', 'aria-label': 'Zoom' });
   zoomRange.addEventListener('input', () => setZoom(Number(zoomRange.value) / 100));
   const tipEl = h('span', { class: 'at-ftip' });
-  const footBar = h('div', { class: 'at-foot' }, tipEl, h('div', { class: 'at-fz' },
+  // Barre de lecture de la vidéo (lecture, curseur du temps, durée)
+  const playBtn = h('button', { type: 'button', class: 'at-play', title: 'Lire l\'animation (barre d\'espace)', onclick: () => (playing ? pausePreview() : playPreview()) }, ICON('play'));
+  const timeRange = h('input', { type: 'range', min: 0, max: 10, step: 0.01, value: 0, class: 'at-tr', 'aria-label': 'Temps de la vidéo' });
+  timeRange.addEventListener('input', () => { const v = Number(timeRange.value); playing = false; cancelAnimationFrame(playRaf); playT = v; paint(); syncTime(); });
+  const timeLbl = h('span', { class: 'at-tl' });
+  const durSel = h('select', { class: 'at-dur', title: 'Durée de la vidéo' }, VIDEO_DURS.map((d) => h('option', { value: d }, `${d} s`)));
+  durSel.addEventListener('change', () => { story.video.dur = Number(durSel.value); commit(); syncVideo(); });
+  const vidBar = h('div', { class: 'at-vbar', hidden: true }, playBtn, timeRange, timeLbl, durSel);
+  const footBar = h('div', { class: 'at-foot' }, tipEl, vidBar, h('div', { class: 'at-fz' },
     h('button', { type: 'button', title: 'Dézoomer (⌘−)', onclick: () => setZoom(k() / 1.25) }, ICON('minus')), zoomRange,
     h('button', { type: 'button', title: 'Zoomer (⌘+)', onclick: () => setZoom(k() * 1.25) }, ICON('plus')), zoomLbl,
     h('span', { class: 'at-zdiv' }),
@@ -1417,7 +1665,7 @@ function editor(root) {
   const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
   assetHooks.add(redraw);
   function paint() {
-    render(x, story, { skip: editing?.el });
+    render(x, story, { skip: editing?.el, t: playT });
     if (guides.length) {
       x.save(); x.strokeStyle = '#ff3d7f'; x.lineWidth = Math.max(2, 1.5 / k()); x.setLineDash([12, 8]);
       guides.forEach(([o, v]) => { x.beginPath(); if (o === 'v') { x.moveTo(v, 0); x.lineTo(v, H); } else { x.moveTo(0, v); x.lineTo(W, v); } x.stroke(); });
@@ -1427,6 +1675,7 @@ function editor(root) {
   }
   const pct = (b) => ({ left: `${b.x / W * 100}%`, top: `${b.y / H * 100}%`, width: `${b.w / W * 100}%`, height: `${b.h / H * 100}%` });
   function placeOverlay() {
+    wrapEl.classList.toggle('previewing', playT != null);
     const e = story.els[sel], hv = story.els[hover], m = multi(), mb = m && unionBox(m);
     if (mb && !editing) {
       Object.assign(mBox.style, pct(mb)); mBox.hidden = false; mBox.classList.toggle('grouped', isGroup(m));
@@ -1453,6 +1702,67 @@ function editor(root) {
     if (cutting) placeBusy();
   }
 
+  // ----- Vidéo : aperçu animé, durée, animation automatique -----
+  let playT = null, playing = false, playFrom = 0, playRaf = 0;
+  const fmtT = (v) => `${v.toFixed(1).replace('.', ',')} s`;
+  function syncTime() {
+    const d = story.video.dur || 10, t = playT ?? 0;
+    timeRange.max = d; timeRange.value = t; timeRange.style.setProperty('--p', `${t / d * 100}%`);
+    timeLbl.textContent = `${fmtT(t)} / ${d} s`;
+    playBtn.replaceChildren(ICON(playing ? 'pause' : 'play')); playBtn.title = playing ? 'Pause (barre d\'espace)' : 'Lire l\'animation (barre d\'espace)';
+  }
+  function syncVideo() {
+    const on = vOn();
+    vidBar.hidden = !on; footBar.classList.toggle('vid', on);
+    document.querySelectorAll('[data-vtog]').forEach((b) => b.classList.toggle('on', on));
+    durSel.value = String(story.video.dur || 10);
+    if (!on) stopPreview();
+    syncTime();
+  }
+  function tickPreview(now) {
+    if (!playing) return;
+    const d = story.video.dur || 10;
+    playT = Math.min(d, (now - playFrom) / 1000);
+    if (playT >= d) playing = false;
+    paint(); syncTime();
+    if (playing) playRaf = requestAnimationFrame(tickPreview);
+  }
+  function playPreview(from) {
+    if (editing) finishEdit(true);
+    if (!vOn()) setVideo(true);
+    const d = story.video.dur || 10;
+    let t0 = from ?? playT ?? 0; if (t0 >= d - 0.05) t0 = 0;
+    playing = true; playFrom = performance.now() - t0 * 1000; playT = t0;
+    cancelAnimationFrame(playRaf); playRaf = requestAnimationFrame(tickPreview); syncTime();
+  }
+  function pausePreview() { playing = false; cancelAnimationFrame(playRaf); syncTime(); }
+  function stopPreview() { const was = playT != null; playing = false; cancelAnimationFrame(playRaf); playT = null; if (was) { redraw(); syncTime(); } }
+  // Animation automatique : les éléments apparaissent l'un après l'autre (le fond reste en place)
+  function autoAnimate() {
+    let i = 0;
+    story.els.forEach((e) => {
+      const b = e._box || measure(e), bg = e.locked || ['fx', 'ticker', 'shade'].includes(e.t) || (b && b.w >= W - 2 && b.h >= H - 2) || (e.t === 'rect' && b && b.w >= W - 2);
+      if (bg || (e.in && e.in !== 'none')) return;
+      e.in = e.t === 'text' ? (e.style === 'title' || e.style === 'heavy' || e.style === 'heavyline' ? 'up' : 'fade')
+        : ['star', 'icon', 'badge', 'stamp', 'button', 'pill', 'price', 'circle', 'counter'].includes(e.t) ? 'pop'
+          : e.t === 'image' || e.t === 'starphoto' || e.t === 'polaroid' ? 'zoom' : e.t === 'line' ? 'wipe' : 'fade';
+      e.at = +Math.min((story.video.dur || 10) * 0.45, 0.2 + i * 0.25).toFixed(2); i++;
+    });
+  }
+  function setVideo(on) {
+    story.video.on = on;
+    if (on && !story.els.some(isAnimated)) autoAnimate();
+    commit(); syncVideo(); renderCtx();
+    if (on) playPreview(0);
+  }
+  // Clic sur la story pendant l'aperçu : on revient à la page fixe pour la modifier
+  wrapEl.addEventListener('pointerdown', () => { if (playT != null) stopPreview(); }, true);
+  document.addEventListener('keydown', (ev) => {
+    if (ev.code !== 'Space' || !vOn() || editing || ev.metaKey || ev.ctrlKey) return;
+    if (ev.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    ev.preventDefault(); playing ? pausePreview() : playPreview();
+  });
+
   // ----- Zoom -----
   const fitK = () => { const r = stage.getBoundingClientRect(), ph = PHONE.matches; return Math.max(0.1, Math.min((r.width - (ph ? 24 : 96)) / W, (r.height - (ph ? 84 : 176)) / H)); };
   const k = () => (zoom === 'fit' ? fitK() : zoom);
@@ -1467,7 +1777,7 @@ function editor(root) {
   new ResizeObserver(() => { if (zoom === 'fit') setZoom('fit'); }).observe(stage);
 
   // ----- Historique et enregistrement -----
-  const snap = () => JSON.stringify({ tpl: story.tpl, els: clone(story.els) });
+  const snap = () => JSON.stringify({ tpl: story.tpl, els: clone(story.els), video: { ...story.video } });
   let hist = [snap()], hpos = 0, commitT;
   function markDirty() { dirty = true; setState('Modifications non enregistrées'); clearTimeout(saveT); saveT = setTimeout(save, 1500); }
   function commit() {
@@ -1479,7 +1789,7 @@ function editor(root) {
   const commitSoon = () => { clearTimeout(commitT); commitT = setTimeout(commit, 500); };
   function live() { redraw(); markDirty(); commitSoon(); }
   function restore(i) {
-    hpos = i; const d = JSON.parse(hist[hpos]); story.tpl = d.tpl; story.els = d.els;
+    hpos = i; const d = JSON.parse(hist[hpos]); story.tpl = d.tpl; story.els = d.els; story.video = d.video || { on: false, dur: 10 }; stopPreview(); syncVideo();
     if (sel >= story.els.length) sel = -1; hover = -1; msel = [];
     markDirty(); syncHist(); refresh();
   }
@@ -1492,7 +1802,7 @@ function editor(root) {
     if (saving) { saveT = setTimeout(save, 500); return; }
     saving = true; setState('Enregistrement…');
     try {
-      const r = await fetch(`/admin/atelier/${id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: titleIn.value, data: { v: 2, fmt: FMT, tpl: story.tpl, touched: true, els: clone(story.els) } }) });
+      const r = await fetch(`/admin/atelier/${id}/save`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: titleIn.value, data: { v: 2, fmt: FMT, tpl: story.tpl, touched: true, video: { on: vOn(), dur: story.video.dur || 10 }, els: clone(story.els) } }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
       dirty = false; setState('Enregistré', 'ok');
@@ -1506,22 +1816,55 @@ function editor(root) {
   const syncHist = () => { undoBtn.disabled = hpos <= 0; redoBtn.disabled = hpos >= hist.length - 1; };
   window.addEventListener('beforeunload', (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 
-  // Téléchargement : image nette, sans cadre de sélection
-  document.querySelector('[data-at-download]').addEventListener('click', async () => {
+  // Téléchargement : image nette (PNG) ou vidéo animée (MP4), sans cadre de sélection
+  const dlBtn = document.querySelector('[data-at-download]');
+  async function giveFile(b, ext, type) {
+    // Sur téléphone : feuille de partage (« Enregistrer » va dans Photos)
+    const file = new File([b], `${slug(titleIn.value)}.${ext}`, { type });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+    }
+    const a = h('a', { href: URL.createObjectURL(b), download: file.name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  async function downloadPng() {
     if (editing) finishEdit(true);
-    await fontReady;
+    await fontReady; await assetsReady(story);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
-    render(c.getContext('2d'), { els: story.els.map((e) => ({ ...e })) });
+    render(c.getContext('2d'), { els: story.els.map((e) => ({ ...e })) }, { t: restT(story) });
     redraw();
-    c.toBlob(async (b) => {
-      // Sur téléphone : feuille de partage (« Enregistrer l'image » va dans Photos)
-      const file = new File([b], `${slug(titleIn.value)}.png`, { type: 'image/png' });
-      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; } catch (err) { if (err?.name === 'AbortError') return; }
-      }
-      const a = h('a', { href: URL.createObjectURL(b), download: `${slug(titleIn.value)}.png` });
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    }, 'image/png');
+    c.toBlob((b) => giveFile(b, 'png', 'image/png'), 'image/png');
+  }
+  let exporting = null;
+  async function downloadVideo() {
+    if (editing) finishEdit(true);
+    if (exporting) return;
+    stopPreview();
+    const ctrl = new AbortController();
+    const bar = h('i'), pctEl = h('b', {}, '0 %');
+    const box = h('div', { class: 'at-export', role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'at-exbox' },
+      h('p', { class: 'at-ext' }, ICON('video'), h('span', {}, 'Création de la vidéo')), pctEl,
+      h('div', { class: 'at-exbar' }, bar),
+      h('small', {}, `${story.video.dur || 10} secondes · MP4 · 1080 × ${H} · sans son (ajoute ta musique dans Instagram)`),
+      h('button', { type: 'button', class: 'at-exno', onclick: () => ctrl.abort() }, 'Annuler')));
+    document.body.append(box); exporting = ctrl;
+    try {
+      const blob = await makeVideo({ els: story.els, video: story.video }, { signal: ctrl.signal, onProgress: (p) => { bar.style.width = `${Math.round(p * 100)}%`; pctEl.textContent = `${Math.round(p * 100)} %`; } });
+      box.remove(); await giveFile(blob, 'mp4', 'video/mp4');
+    } catch (err) {
+      box.remove();
+      if (err?.name !== 'AbortError') alert(`La vidéo n'a pas pu être créée : ${err?.message || err}`);
+    } finally { exporting = null; redraw(); }
+  }
+  dlBtn.addEventListener('click', () => {
+    if (!vOn()) { downloadPng(); return; }
+    pop(dlBtn, (p) => {
+      p.classList.add('at-dlpop');
+      p.append(h('b', { class: 'at-pt' }, 'Télécharger'),
+        h('button', { type: 'button', class: 'at-dlo', onclick: () => { closePop(); downloadVideo(); } }, ICON('video'), h('span', {}, h('b', {}, 'Vidéo MP4'), h('small', {}, `${story.video.dur || 10} s · pour la story Instagram`))),
+        h('button', { type: 'button', class: 'at-dlo', onclick: () => { closePop(); downloadPng(); } }, ICON('image'), h('span', {}, h('b', {}, 'Image PNG'), h('small', {}, 'La dernière image de la vidéo'))),
+        canMakeVideo() ? null : h('p', { class: 'hint' }, 'Ce navigateur ne sait pas créer de vidéo : utilise Safari ou Chrome à jour.'));
+    });
   });
 
   // ----- Sélection -----
@@ -1565,7 +1908,9 @@ function editor(root) {
     if (made.some((e) => e.t === 'image' && e.src)) made.forEach((e) => e.t === 'image' && autoInvert(e));
     if (item.back) { story.els.unshift(...made); sel = made.length - 1; } else { story.els.push(...made); sel = story.els.length - 1; }
     story.touched = true;
+    if (made.some(isAnimated) && !vOn()) { story.video.on = true; syncVideo(); }
     commit(); refresh(); phoneDone();
+    if (made.some(isAnimated)) playPreview(0);
   }
   // Première place libre de la page (de haut en bas, entre les marges), sans chevaucher un autre élément
   function freeSpot(r) {
@@ -1663,7 +2008,7 @@ function editor(root) {
   const hit = (p) => { for (let i = story.els.length - 1; i >= 0; i--) { const e = story.els[i]; if (!e.locked && !e.hidden && inBox(e._box, p)) return i; } return -1; };
   // Quelles poignées pour quel élément
   const RS = {
-    text: { sides: 'x', corners: 'ratio' }, image: { sides: 'xy', corners: 'ratio' }, star: { corners: 'ratio' }, ring: { corners: 'ratio' },
+    text: { sides: 'x', corners: 'ratio' }, counter: { sides: 'x', corners: 'ratio' }, fx: { sides: 'xy', corners: 'free' }, image: { sides: 'xy', corners: 'ratio' }, star: { corners: 'ratio' }, ring: { corners: 'ratio' },
     circle: { corners: 'ratio' }, pill: { corners: 'ratio' }, price: { sides: 'x', corners: 'ratio' }, arrow: { corners: 'ratio' },
     rows: { sides: 'x' }, partner: { sides: 'x' }, line: { sides: 'x' },
     button: { sides: 'xy' }, logos: { sides: 'xy' }, lockup: { sides: 'xy' }, box: { sides: 'xy', corners: 'free' },
@@ -1797,7 +2142,7 @@ function editor(root) {
     nb.y = sy < 0 ? b.y + b.h - nb.h : b.y;
     const ox = nb.x - b.x, oy = nb.y - b.y;
     switch (e.t) {
-      case 'text': if (corner) { e.scale = +(((s.scale || 1) * f).toFixed(3)); e.w = Math.round(s.w * f); } else e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
+      case 'text': case 'counter': if (corner) { e.scale = +(((s.scale || 1) * f).toFixed(3)); e.w = Math.round(s.w * f); } else e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'line': if (e.v) { e.h = Math.round(nb.h); e.y = Math.round(s.y + oy); } else { e.w = Math.round(nb.w); e.x = Math.round(s.x + ox); } break;
       case 'starphoto': case 'badge': case 'advent': case 'stamp': case 'icon': case 'polaroid': e.w = Math.round(s.w * f); e.x = Math.round(s.x + ox); e.y = Math.round(s.y + oy); break;
       case 'image': case 'box': case 'rect': case 'shade': case 'ticker': Object.assign(e, { x: Math.round(nb.x), y: Math.round(nb.y), w: Math.round(nb.w), h: Math.round(nb.h) }); break;
@@ -2002,14 +2347,16 @@ function editor(root) {
       drawer.append(drawerHead('Modèles', 'Les mises en page validées. Tout reste modifiable.'));
       const fits = Object.entries(TEMPLATES).filter(([, T]) => T.formats.includes(FMT));
       if (FMT !== 'story' && fits.length < 2) drawer.append(h('p', { class: 'hint' }, `Pas encore de modèle pour ce format : compose ta ${FORMATS[FMT].short.toLowerCase()} avec les onglets Éléments, Textes et Articles.`));
-      TPL_GROUPS.forEach((g) => { const list = fits.filter(([, T]) => T.group === g); if (list.length) drawer.append(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tpl-grid' }, list.map(([key, T]) => {
+      TPL_GROUPS.forEach((g) => { const list = fits.filter(([, T]) => (g === 'Vidéos' ? T.video : T.group === g)); if (list.length) drawer.append(h('p', { class: 'at-g' }, g), h('div', { class: 'at-tpl-grid' }, list.map(([key, T]) => {
         const th = Math.round(270 * H / W), c = h('canvas', { width: 270, height: th });
         const tc = c.getContext('2d'); tc.setTransform(270 / W, 0, 0, th / H, 0, 0);
-        const doDraw = () => render(tc, { els: T.build(T.defaults) });
+        const doDraw = () => render(tc, { els: T.build(T.defaults) }, { t: T.video ? T.video.dur - 0.01 : undefined });
         doDraw(); tileCanvases.push([c, { make: () => [], page: true, raw: doDraw }]);
         return h('button', { type: 'button', class: `at-tplb${story.tpl === key ? ' on' : ''}`, onclick: () => {
           if (story.els.length && !confirm(`Remplacer la page par le modèle « ${T.name} » ? (⌘Z pour revenir en arrière)`)) return;
           story.tpl = key; story.els = T.build(T.defaults); sel = -1; story.touched = true;
+          if (T.video) story.video = { on: true, dur: T.video.dur }; else if (story.video) story.video.on = false;
+          syncVideo();
           story.els.forEach((e) => e.src && (e.t === 'image' || e.t === 'polaroid') && autoInvert(e));
           if (autoTitle()) titleIn.value = T.name;
           commit(); refresh(); renderDrawer(); phoneDone();
@@ -2038,7 +2385,7 @@ function editor(root) {
   const panelHead = (title) => h('div', { class: 'at-ph' },
     h('b', {}, title),
     h('button', { type: 'button', class: 'at-ib dark', title: 'Fermer', onclick: () => { panel = null; renderDrawer(); renderCtx(); phoneDone(); } }, ICON('x')));
-  const hasEdit = (e) => e && ['rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text', 'rect', 'shade', 'ticker', 'tape', 'starphoto', 'tag', 'steps', 'polaroid', 'badge', 'advent', 'stamp', 'icon'].includes(e.t);
+  const hasEdit = (e) => e && ['counter', 'rows', 'partner', 'logos', 'lockup', 'image', 'price', 'button', 'pill', 'ring', 'box', 'text', 'rect', 'shade', 'ticker', 'tape', 'starphoto', 'tag', 'steps', 'polaroid', 'badge', 'advent', 'stamp', 'icon'].includes(e.t);
   function editPanel(e) { drawer.append(panelHead(elName(e)), contentSection(e)); }
   function posPanel(e) {
     drawer.append(panelHead('Position'),
@@ -2278,6 +2625,25 @@ function editor(root) {
     }));
     return b;
   }
+  // Animation d'un élément : entrée, moment d'apparition, disparition, mouvement continu
+  function animBtn(e) {
+    const name = (ANIMS.find(([kk]) => kk === (e.in || 'none')) || ANIMS[0])[1];
+    const label = e.in && e.in !== 'none' ? name : e.move && e.move !== 'none' ? (MOVES.find(([kk]) => kk === e.move) || MOVES[0])[1] : 'Animer';
+    const b = tb('anim', 'Animation de l\'élément (vidéo)', () => pop(b, (p) => {
+      p.classList.add('wide', 'at-anpop');
+      const d = story.video.dur || 10;
+      const choose = (fn) => { closePop(); if (!vOn()) { story.video.on = true; syncVideo(); } apply(fn); playPreview(Math.max(0, (e.at || 0) - 0.3)); };
+      p.append(h('b', { class: 'at-pt' }, 'Entrée'), h('div', { class: 'at-angrid' }, ANIMS.filter(([kk]) => kk !== 'type' || e.t === 'text').map(([kk, lbl]) =>
+        h('button', { type: 'button', class: `at-an an-${kk}${(e.in || 'none') === kk ? ' on' : ''}`, onclick: () => choose(() => { if (kk === 'none') delete e.in; else e.in = kk; }) }, h('i', {}, h('span')), h('small', {}, lbl)))));
+      p.append(h('b', { class: 'at-pt' }, 'Apparaît à'), slider(() => e.at || 0, (v) => { e.at = v; }, 0, Math.max(0, d - 0.5), 0.1, fmtT));
+      const endOn = e.end != null;
+      p.append(h('div', { class: 'at-anrow' }, h('b', { class: 'at-pt' }, 'Disparaît'), h('button', { type: 'button', class: `at-switch${endOn ? ' on' : ''}`, title: 'Faire disparaître l\'élément pendant la vidéo', onclick: () => choose(() => { if (endOn) delete e.end; else e.end = +Math.min(d - 0.5, (e.at || 0) + 3).toFixed(1); }) }, h('i'))));
+      if (endOn) p.append(slider(() => e.end, (v) => { e.end = v; }, 0.5, d, 0.1, fmtT));
+      p.append(h('b', { class: 'at-pt' }, 'Mouvement continu'), h('div', { class: 'at-mvrow' }, MOVES.map(([kk, lbl]) => h('button', { type: 'button', class: `at-mv${(e.move || 'none') === kk ? ' on' : ''}`, onclick: () => choose(() => { if (kk === 'none') delete e.move; else e.move = kk; }) }, lbl))));
+      p.append(h('button', { type: 'button', class: 'at-anplay', onclick: () => { closePop(); playPreview(Math.max(0, (e.at || 0) - 0.3)); } }, ICON('play'), h('span', {}, 'Voir l\'animation')));
+    }), { label, on: Boolean((e.in && e.in !== 'none') || (e.move && e.move !== 'none')) });
+    return b;
+  }
   function renderCtx() {
     const e = cur(), m = multi();
     closePop(); renderAct();
@@ -2392,7 +2758,16 @@ function editor(root) {
     }
     if (e.t === 'star') items.push(colorPop('Couleur', [[undefined, 'Blanc', 'white'], ['black', 'Noir', 'black']], () => e.tone, (v) => { e.tone = v; }));
     if (e.t === 'image') items.push(toggle('Rond', e.shape === 'circle', () => { e.shape = e.shape === 'circle' ? undefined : 'circle'; if (e.shape) e.fit = 'cover'; }));
+    if (e.t === 'counter') items.push(editBtn('Réglages du compteur'), toggle('Chrono', e.fmt === 'clock', () => { if (e.fmt === 'clock') { e.fmt = 'n'; e.from = 10; e.to = 0; } else { e.fmt = 'clock'; e.from = 72 * 3600; e.to = 0; } }),
+      stepper(`${Math.round((e.scale || 1) * 100)} %`, 'Taille', () => scaleBy(e, -0.1), () => scaleBy(e, 0.1)));
+    if (e.t === 'fx') {
+      const kb = h('button', { type: 'button', class: 'at-tdrop', title: 'Type d\'effet', onclick: () => pop(kb, (p) => FX_KINDS.forEach(([kk, label]) => p.append(popItem(label, (e.kind || 'confetti') === kk, () => { closePop(); apply(() => { e.kind = kk; }); playPreview(0); }))) ) }, h('span', {}, (FX_KINDS.find(([kk]) => kk === (e.kind || 'confetti')) || FX_KINDS[0])[1]), ICON('down'));
+      items.push(kb, colorPop('Couleurs', [['bw', 'Noir et blanc', 'white'], ['gold', 'Doré', 'gold'], ['tri', 'Bleu, blanc, rouge', 'tri']], () => e.col || 'bw', (v) => { e.col = v; }),
+        stepper(['', 'Léger', 'Moyen', 'Fort'][e.level || 2], 'Quantité', () => apply(() => { e.level = Math.max(1, (e.level || 2) - 1); }), () => apply(() => { e.level = Math.min(3, (e.level || 2) + 1); })),
+        tb(null, 'Autre tirage au hasard', () => { apply(() => { e.seed = 1 + Math.floor(Math.random() * 9999); }); playPreview(0); }, { label: 'Mélanger' }));
+    }
     if (items.length) items.push(tdiv());
+    items.push(animBtn(e));
     items.push(opacityBtn(e), tb('position', 'Position, alignement et calques', () => openPanel('pos'), { label: 'Position', on: panel === 'pos' }));
     ctxBar.append(...items.filter(Boolean));
   }
@@ -2478,6 +2853,24 @@ function editor(root) {
   function contentSection(e) {
     const s = sec(null);
     switch (e.t) {
+      case 'counter': {
+        const clock = e.fmt === 'clock';
+        const num = (key, min, max, stp = 1, hint) => { const inp = h('input', { type: 'number', min, max, step: stp, value: e[key] ?? '' }); inp.addEventListener('input', () => { const v = Number(inp.value); if (Number.isFinite(v)) { e[key] = Math.max(min, Math.min(max, v)); live(); } }); return inp; };
+        const hms = (key) => {
+          const v = Number(e[key] ?? 0), parts = [Math.floor(v / 3600), Math.floor(v / 60) % 60, v % 60];
+          const ins = parts.map((n, i) => h('input', { type: 'number', min: 0, max: i ? 59 : 999, value: n }));
+          ins.forEach((inp) => inp.addEventListener('input', () => { const [a, b, c] = ins.map((q) => Math.max(0, Number(q.value) || 0)); e[key] = a * 3600 + Math.min(59, b) * 60 + Math.min(59, c); live(); }));
+          return h('div', { class: 'at-hms' }, ins[0], h('span', {}, 'h'), ins[1], h('span', {}, 'min'), ins[2], h('span', {}, 's'));
+        };
+        s.append(field('Affichage', seg([['n', 'Nombre (10, 9, 8…)'], ['clock', 'Chrono (72:00:00)']], clock ? 'clock' : 'n', (v) => { e.fmt = v; if (v === 'clock') { e.from = 72 * 3600; e.to = 0; } else { e.from = 10; e.to = 0; } })),
+          clock ? field('Part de', hms('from'), 'Le chrono descend d\'une seconde par seconde dans la vidéo.') : field('Part de', num('from', -9999, 99999)),
+          clock ? field('S\'arrête à', hms('to')) : field('S\'arrête à', num('to', -9999, 99999)),
+          clock ? null : field('Une étape toutes les', num('step', 0.1, 10, 0.1), 'En secondes. 1 = le nombre change chaque seconde.'),
+          field('Style', h('div', { class: 'at-styles' }, Object.entries(STYLES).map(([kk, v]) => h('button', { type: 'button', class: `at-style st-${kk}${e.style === kk ? ' on' : ''}`, onclick: () => { e.style = kk; e.scale = 1; commit(); refresh(); } }, h('span', {}, v.sample), h('small', {}, v.name))))),
+          field('Alignement', seg([['left', 'Gauche'], ['center', 'Centre'], ['right', 'Droite']], e.align || 'left', (v) => { e.align = v; })),
+          h('p', { class: 'hint' }, 'Le compteur commence à défiler au moment choisi dans « Animer ». Sur l\'image fixe, il affiche la valeur de départ.'));
+        break;
+      }
       case 'text':
         s.append(field('Texte', textIn(e, 'text', { multi: true, rows: 3, max: 400 }), 'Ou double-clique sur le texte de la story.'),
           field('Style', h('div', { class: 'at-styles' }, Object.entries(STYLES).map(([kk, v]) => h('button', { type: 'button', class: `at-style st-${kk}${e.style === kk ? ' on' : ''}`, onclick: () => { e.style = kk; e.scale = 1; commit(); refresh(); } }, h('span', {}, v.sample), h('small', {}, v.name))))),
@@ -2621,7 +3014,8 @@ function editor(root) {
   // ----- Départ -----
   setState('Enregistré', 'ok');
   setZoom('fit');
-  syncHist(); renderDrawer(); renderCtx();
+  syncHist(); renderDrawer(); renderCtx(); syncVideo();
+  if (fresh && vOn()) fontReady.then(() => setTimeout(() => playPreview(0), 400));
   if (fresh) story.els.forEach((e) => e.src && (e.t === 'image' || e.t === 'polaroid') && autoInvert(e));
   fontReady.then(() => { redraw(); tileCanvases.forEach(([c, it]) => (it.raw ? it.raw() : drawTile(c, it))); });
 }

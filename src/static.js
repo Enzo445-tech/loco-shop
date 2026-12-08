@@ -36,6 +36,7 @@ import atPay from '../public/img/atelier/pay.png';
 import adminManifest from '../public/admin.webmanifest';
 import leafletJs from '../public/vendor/leaflet.js';
 import leafletCss from '../public/vendor/leaflet.css';
+import mp4MuxerJs from '../public/vendor/mp4-muxer.js';
 
 const year = 'public, max-age=31536000, immutable';
 const files = {
@@ -73,6 +74,7 @@ const files = {
   '/admin-assets/manifest.webmanifest': [adminManifest, 'application/manifest+json; charset=utf-8', 'public, max-age=3600'],
   '/vendor/leaflet.js': [leafletJs, 'text/javascript; charset=utf-8', 'public, max-age=604800'],
   '/vendor/leaflet.css': [leafletCss, 'text/css; charset=utf-8', 'public, max-age=604800'],
+  '/vendor/mp4-muxer.js': [mp4MuxerJs, 'text/javascript; charset=utf-8', 'public, max-age=604800'],
   '/fonts/roboto-mono-400.woff2': [robotoMono, 'font/woff2', year],
   '/fonts/roboto-mono-700.woff2': [robotoMono700, 'font/woff2', year],
   '/fonts/open-sans-400.woff2': [openSans400, 'font/woff2', year],
