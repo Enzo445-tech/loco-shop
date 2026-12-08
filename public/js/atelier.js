@@ -746,6 +746,90 @@ const TEMPLATES = {
       { t: 'text', style: 'label', x: 90, y: 1770, w: 600, text: 'LOCO Clothings' },
     ],
   },
+  drop_day: {
+    name: 'Le jour du drop', sub: 'Le jour en énorme, l\'heure en contour', group: 'Drops',
+    build: () => [
+      { t: 'text', role: 'label', style: 'label', x: M, y: 220, w: W - 2 * M, text: 'Drop 02' },
+      { t: 'text', style: 'heavy', scale: 0.86, x: 70, y: 300, w: 1000, text: 'Friday' },
+      { t: 'text', style: 'body', scale: 1.6, tone: 'white', x: 90, y: 590, w: 900, text: 'the silver collection.' },
+      { t: 'text', style: 'heavyline', scale: 0.86, x: 70, y: 780, w: 1000, text: '18:00' },
+      { t: 'text', style: 'body', scale: 1.6, tone: 'white', x: 90, y: 1070, w: 900, text: 'paris time. online only.' },
+      ...bigStar('right'),
+    ],
+  },
+  gone: {
+    name: 'Épuisé', sub: 'Un merci après le drop, sans promo', group: 'Drops',
+    build: () => {
+      const title = 'Gone in\nfour minutes.';
+      return [...bigStar('left'), ...head({ label: 'Drop 02', title }), { t: 'text', style: 'body', tone: 'grey', scale: 1.15, x: M, y: Math.round(titleBottom(title) + 70), w: W - 2 * M, text: 'Thank you.\nNext time, you hear it first.' }];
+    },
+  },
+  new_white: {
+    name: 'Nouveauté blanche', sub: 'Fond blanc, nom en gras, photo en bas', group: 'Produit',
+    build: () => [
+      { t: 'rect', fill: 'white', x: 0, y: 0, w: W, h: H, locked: true },
+      { t: 'text', style: 'label', tone: 'black', x: 90, y: TOP(), w: 880, text: 'New' },
+      { t: 'text', role: 'title', style: 'bold', scale: 1.7, tone: 'black', x: 90, y: titleY(), w: 900, text: 'The\nRope\nChain.' },
+      { t: 'image', role: 'photo', src: ph(0), white: true, x: 280, y: 980, w: 760, h: 760 },
+      { t: 'text', role: 'label', style: 'label', tone: 'black', x: 90, y: 1774, w: 600, text: '55 cm · Silver' },
+    ],
+  },
+  lengths: {
+    name: 'Les longueurs', sub: 'Les tailles d\'un article, dans la carte', group: 'Produit',
+    build: () => {
+      const title = 'Three lengths.\nOne chain.';
+      return [...bigStar('right'), ...head({ label: 'Sizes', title }), { t: 'rows', role: 'dims', x: M, y: Math.round(titleBottom(title) + 110), w: W - 2 * M, rows: [{ k: '45 cm', v: 'Close to the neck' }, { k: '50 cm', v: 'On the collarbone' }, { k: '55 cm', v: 'Just below' }] }];
+    },
+  },
+  returns_info: {
+    name: 'Retours', sub: 'Grande question, les règles de retour', group: 'Infos boutique',
+    build: () => {
+      const title = 'Changed\nyour mind?';
+      return [...bigStar('left'), ...head({ label: 'Returns', title }), { t: 'rows', plain: true, x: M, y: Math.round(titleBottom(title) + 110), w: W - 2 * M, rows: [{ k: 'Window', v: '14 days' }, { k: 'Request', v: 'Online form' }, { k: 'Refund', v: 'Same card' }] }];
+    },
+  },
+  packed: {
+    name: 'Préparation', sub: 'Préparé à la main, à Paris', group: 'Infos boutique',
+    build: () => {
+      const title = 'Every order\nis packed by hand\nin Paris.';
+      return [...bigStar('right'), ...head({ label: 'Packing', title }), { t: 'rows', plain: true, x: M, y: Math.round(titleBottom(title) + 110), w: W - 2 * M, rows: [{ k: 'Prepared', v: 'By hand' }, { k: 'Shipped', v: 'Within 2 days' }, { k: 'Tracking', v: 'Every order' }] }];
+    },
+  },
+  care: {
+    name: 'Entretien', sub: 'Les bons gestes pour un bijou', group: 'Infos boutique',
+    build: () => {
+      const title = 'Keep it\nshining.';
+      return [...head({ label: 'Care', title }), { t: 'rows', plain: true, x: M, y: Math.round(titleBottom(title) + 110), w: W - 2 * M, rows: [{ k: 'Store', v: 'Dry pouch' }, { k: 'Avoid', v: 'Perfume, water' }, { k: 'Clean', v: 'Soft cloth' }] }, { t: 'ring', x: 790, y: 1390, r: 290, s: 72 }];
+    },
+  },
+  asked: {
+    name: 'Vous avez demandé', sub: 'Une question de client, la réponse en gris', group: 'Infos boutique',
+    build: () => {
+      const title = 'Can I return\na necklace?';
+      return [...bigStar('right'), ...head({ label: 'You asked', title }), { t: 'text', style: 'body', tone: 'grey', scale: 1.15, x: M, y: Math.round(titleBottom(title) + 70), w: W - 2 * M, text: 'Yes. Within 14 days of delivery,\nthrough the returns form\non our website.' }];
+    },
+  },
+  manifesto2: {
+    name: 'Manifeste II', sub: 'Less noise. More silver.', group: 'Communauté',
+    build: () => [
+      { t: 'text', style: 'heavy', scale: 1.1, x: 70, y: 260, w: 1000, text: 'Less' },
+      { t: 'text', style: 'body', scale: 1.6, tone: 'white', x: 90, y: 585, w: 900, text: 'noise.' },
+      { t: 'text', style: 'heavyline', scale: 1.1, x: 70, y: 800, w: 1000, text: 'More' },
+      { t: 'text', style: 'body', scale: 1.6, tone: 'white', x: 90, y: 1125, w: 900, text: 'silver.' },
+      { t: 'star', x: 640, y: 1420, w: 360 },
+      { t: 'text', style: 'label', x: 90, y: 1770, w: 600, text: 'LOCO Clothings' },
+    ],
+  },
+  thanks: {
+    name: 'Merci (blanc)', sub: 'Fond blanc, un merci simple, l\'étoile noire', group: 'Communauté',
+    build: () => [
+      { t: 'rect', fill: 'white', x: 0, y: 0, w: W, h: H, locked: true },
+      { t: 'text', style: 'label', tone: 'black', x: 90, y: TOP(), w: 880, text: 'From us' },
+      { t: 'text', style: 'bold', scale: 2, tone: 'black', x: 90, y: titleY(), w: 900, text: 'Thank\nyou.' },
+      { t: 'text', style: 'body', scale: 1.3, tone: 'black', x: 90, y: 820, w: 900, text: 'For every order,\nevery story,\nevery share.' },
+      { t: 'star', tone: 'black', x: 400, y: H - 641, w: 1000 },
+    ],
+  },
   timeline: {
     name: 'Suivi de commande', sub: 'Les étapes, de la commande au colis', group: 'Infos boutique',
     build: () => [
