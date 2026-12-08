@@ -34,7 +34,7 @@ const STYLES = {
 };
 const FONT = 'AtMono', FONTB = 'AtMonoB';
 const fontReady = Promise.all([[FONT, 400], [FONTB, 700]].map(async ([name, wt]) => {
-  try { const f = new FontFace(name, `url(/fonts/roboto-mono-${wt}.woff2)`); await f.load(); document.fonts.add(f); } catch { /* police du système */ }
+  try { const f = new FontFace(name, `url(/fonts/roboto-mono-${wt}.woff2)`, { weight: String(wt), style: "normal" }); await f.load(); document.fonts.add(f); } catch { /* police du système */ }
 }));
 
 // ---------- Images (chargées une fois, redessin quand elles arrivent) ----------
