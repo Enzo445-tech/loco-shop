@@ -8,19 +8,29 @@ const TEMPLATES = [
   ['poster', 'Drop en affiche', 'Photo pleine page, date et numéro du drop', 'drops', 'photo'],
   ['ticker', 'Bandeaux new drop', 'Vidéo · le texte en biais défile, la photo apparaît', 'drops', 'typo'],
   ['countdown', 'Compte à rebours', 'Vidéo · le compteur défile seconde par seconde', 'drops', 'typo'],
+  ['drop_day', 'Le jour du drop', 'Le jour en énorme, l\'heure en contour', 'drops', 'typo'],
+  ['gone', 'Épuisé', 'Un merci après le drop, sans promo', 'drops', 'minimal'],
   ['v_drop', 'Drop animé', 'Vidéo · titre tapé à la machine, photo qui se dévoile', 'drops', 'photo'],
   ['soldout', 'Sold out', 'Deux rubans sur la photo', 'drops', 'photo'],
   ['starframe', 'Photo dans l\'étoile', 'La photo découpée dans la grande étoile', 'produit', 'photo'],
   ['anatomy', 'Anatomie', 'Les détails d\'un article, fléchés sur la photo', 'produit', 'photo'],
   ['white', 'Version blanche', 'Fond blanc, grand titre gras, photo fondue', 'produit', 'blanc'],
   ['v_reveal', 'Article dévoilé', 'Vidéo · photo qui zoome, nom, prix qui rebondit', 'produit', 'photo'],
+  ['new_white', 'Nouveauté blanche', 'Fond blanc, nom en gras, photo en bas', 'produit', 'blanc'],
+  ['lengths', 'Les longueurs', 'Les tailles d\'un article, dans la carte', 'produit', 'minimal'],
   ['product', 'Produit', 'Photo, nom, taille et dimensions d\'un article', 'produit', 'photo'],
   ['shipping', 'Livraison', 'Nos transporteurs, Mondial Relay et Colissimo', 'infos', 'minimal'],
   ['payment', 'Paiement', 'Paiement sécurisé avec Stripe', 'infos', 'minimal'],
   ['europe', 'Europe', 'Le cercle d\'étoiles, livraison dans toute l\'UE', 'infos', 'minimal'],
   ['timeline', 'Suivi de commande', 'Les étapes, de la commande au colis', 'infos', 'minimal'],
+  ['returns_info', 'Retours', 'Grande question, les règles de retour', 'infos', 'minimal'],
+  ['packed', 'Préparation', 'Préparé à la main, à Paris', 'infos', 'minimal'],
+  ['care', 'Entretien', 'Les bons gestes pour un bijou', 'infos', 'minimal'],
+  ['asked', 'Vous avez demandé', 'Une question de client, la réponse en gris', 'infos', 'typo'],
   ['poll', 'Sondage', 'Moitié blanche, moitié noire : argent ou or ?', 'communaute', 'blanc'],
   ['manifesto', 'Manifeste', 'Très grands mots, plein et contour', 'communaute', 'typo'],
+  ['manifesto2', 'Manifeste II', 'Less noise. More silver.', 'communaute', 'typo'],
+  ['thanks', 'Merci (blanc)', 'Fond blanc, un merci simple, l\'étoile noire', 'communaute', 'blanc'],
   ['repost', 'Vos photos', 'Trois polaroïds, « tag us »', 'communaute', 'photo'],
   ['magazine', 'Couverture magazine', 'Photo pleine page, LOCO en énorme, titre du numéro', 'drops', 'photo', 'post'],
   ['soldout2', 'Sold out', 'Deux rubans croisés sur la photo', 'drops', 'photo', 'post'],
@@ -65,7 +75,7 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 21; // version de atelier.js / atelier.css
+const V = 22; // version de atelier.js / atelier.css
 
 // Modèles animés (exportés en vidéo MP4), montrés aussi dans la rangée « Vidéos »
 const VIDEO_TPLS = new Set(['countdown', 'v_drop', 'ticker', 'v_reveal', 'xmas_snow', 'jul_fireworks', 'ny_countdown']);
