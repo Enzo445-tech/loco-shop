@@ -65,7 +65,7 @@ async function samples(db) {
 const samplesTag = (list) => html`<script type="application/json" data-at-samples>${json(list)}</script>`;
 const TPL_KEYS = TEMPLATES.map((t) => t[0]);
 const json = (x) => raw(JSON.stringify(x).replace(/</g, '\\u003c'));
-const V = 20; // version de atelier.js / atelier.css
+const V = 21; // version de atelier.js / atelier.css
 
 // Modèles animés (exportés en vidéo MP4), montrés aussi dans la rangée « Vidéos »
 const VIDEO_TPLS = new Set(['countdown', 'v_drop', 'ticker', 'v_reveal', 'xmas_snow', 'jul_fireworks', 'ny_countdown']);
